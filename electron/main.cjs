@@ -85,6 +85,16 @@ const {routes: apiRoutes} = require('./api/routes.json');
 // to bind the automation API port, stranding the user on "not ready" instead of
 // focusing the window they already had.
 const DEEP_LINK_SCHEME = 'scout';
+// The pre-rebrand scheme, still honoured. The website's /auth/desktop page
+// forwards Google sign-in to monti://auth, so dropping it in the Monti -> Scout
+// rename meant the code never reached the app. Kept so sign-in works whichever
+// scheme the site sends, and so links from before the rename still land.
+const LEGACY_DEEP_LINK_SCHEMES = ['monti'];
+const DEEP_LINK_SCHEMES = [DEEP_LINK_SCHEME, ...LEGACY_DEEP_LINK_SCHEMES];
+
+function isDeepLink(raw) {
+  return typeof raw === 'string' && DEEP_LINK_SCHEMES.some((scheme) => raw.startsWith(`${scheme}://`));
+}
 
 // Must track --surface in src/styles.css: this is what the native window paints
 // behind the renderer, so a mismatch shows as a flash on launch and resize.
@@ -97,7 +107,7 @@ let deepLinkQueue = [];
 let deepLinkReady = false;
 
 function parseDeepLink(raw) {
-  if (typeof raw !== 'string' || !raw.startsWith(`${DEEP_LINK_SCHEME}://`)) {
+  if (!isDeepLink(raw)) {
     return null;
   }
   let parsed;
@@ -163,7 +173,7 @@ function flushDeepLinkQueue() {
 }
 
 function deepLinkFromArgv(argv) {
-  return (argv || []).find((arg) => typeof arg === 'string' && arg.startsWith(`${DEEP_LINK_SCHEME}://`)) || null;
+  return (argv || []).find(isDeepLink) || null;
 }
 
 // When the project is named on the command line (`electron .`, and the Windows
@@ -173,12 +183,14 @@ function deepLinkFromArgv(argv) {
 // dev bundle carries its app at Contents/Resources/app instead (see
 // scripts/ensure-macos-app.cjs), which makes defaultApp false and sends it down
 // the same branch as a packaged build, where registering the bundle is right.
-if (process.defaultApp) {
-  if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+for (const scheme of DEEP_LINK_SCHEMES) {
+  if (process.defaultApp) {
+    if (process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient(scheme, process.execPath, [path.resolve(process.argv[1])]);
+    }
+  } else {
+    app.setAsDefaultProtocolClient(scheme);
   }
-} else {
-  app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -2857,6 +2869,10 @@ ipcMain.handle('scout:check-proxy', async (_event, proxy) => {
 // value is a command-injection surface (file:, and on Windows anything the
 // shell knows how to run). Only ever pass through https: URLs on a host we own.
 const EXTERNAL_URL_HOSTS = new Set([
+  // The current site (SITE_URL in src/lib/auth.ts). Both hosts: the apex 308s
+  // to www, and a VITE_SITE_URL override may name either.
+  'www.scoutweb.one',
+  'scoutweb.one',
   'browser.chatkit.cc',
   'referral.chatkit.cc',
   // Kept alongside the new hosts: builds already installed still point at the

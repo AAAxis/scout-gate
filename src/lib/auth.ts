@@ -8,8 +8,14 @@
 //
 // The main process independently allowlists which hosts it will open, so
 // pointing this at some other origin does not widen what can be launched.
+//
+// `${SITE_URL}/auth/desktop` must be listed under Supabase -> Authentication ->
+// URL Configuration -> Redirect URLs, exactly (host included). If it is not,
+// Supabase silently falls back to the Site URL, the website's own callback
+// tries to exchange a code whose PKCE verifier lives here in the launcher, and
+// the user lands on /login?error=auth. Use the www host: the apex 308s to it.
 export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'https://browser.chatkit.cc';
+  'https://www.scoutweb.one';
 
 // Supabase's per-address cooldown between sending one code and the next.
 export const OTP_RESEND_COOLDOWN_MS = 60_000;

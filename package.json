@@ -53,7 +53,8 @@
       {
         "name": "Scout Web",
         "schemes": [
-          "scout"
+          "scout",
+          "monti"
         ]
       }
     ],

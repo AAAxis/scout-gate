@@ -20,6 +20,9 @@ env:
   # .com (monti-web): sign-in bounces through the site's /auth/desktop, so a
   # launcher built against any other project cannot exchange the code it gets
   # back.
+  # Where Google sign-in returns (/auth/desktop) and the account pages live.
+  # Must be in Supabase's Redirect URLs allowlist -- see src/lib/auth.ts.
+  VITE_SITE_URL: https://www.scoutweb.one
   VITE_SUPABASE_URL: https://vnuxmsqezlyxthvdcdxz.supabase.co
   VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZudXhtc3Flemx5eHRodmRjZHh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5NTUzMTEsImV4cCI6MjA5NDUzMTMxMX0.IixlgTvOQNRaTiqrX6q1tlJlS5Ays57gTubVjlOsv98
 
