@@ -2873,13 +2873,9 @@ const EXTERNAL_URL_HOSTS = new Set([
   // to www, and a VITE_SITE_URL override may name either.
   'www.scoutweb.one',
   'scoutweb.one',
-  'browser.chatkit.cc',
-  'referral.chatkit.cc',
-  // Kept alongside the new hosts: builds already installed still point at the
-  // old site, and dropping it here would break sign-in for them before they
-  // have taken this update.
-  'montigate.com',
-  'www.montigate.com',
+  // The old site hosts (browser.chatkit.cc, montigate.com) are gone on
+  // purpose: nothing in this build links to them, and this list is shipped
+  // with the build, so an installed copy keeps its own list whatever we do.
   // The notification bot's deep link (t.me/<bot>?start=<code>). Telegram's
   // short domain only -- linking never needs telegram.org itself.
   't.me',

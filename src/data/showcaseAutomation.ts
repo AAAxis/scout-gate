@@ -23,7 +23,7 @@ import type {ScoutAutomation} from '../types';
 
 export const SHOWCASE_AUTOMATION: Omit<ScoutAutomation, 'id'> = {
   name: 'Search Google for Scout Web',
-  description: 'Opens Google, searches for us, and ends on montigate.com with a ' +
+  description: 'Opens Google, searches for us, and ends on scoutweb.one with a ' +
     'screenshot. Edit it, rename it or delete it — it is a normal automation.',
   // Matches newAutomation(): a run that hangs on a bot check should fail on the
   // clock rather than hold the profile open indefinitely.
@@ -72,7 +72,7 @@ export const SHOWCASE_AUTOMATION: Omit<ScoutAutomation, 'id'> = {
       type: 'type',
       label: 'Search for us',
       selector: 'textarea[name=q], input[name=q]',
-      text: 'monti browser',
+      text: 'scout web browser',
       clear: true,
       delayMs: 120,
       pressEnter: true,
@@ -81,39 +81,37 @@ export const SHOWCASE_AUTOMATION: Omit<ScoutAutomation, 'id'> = {
     {id: 's7', type: 'wait', minMs: 1200, maxMs: 2200},
 
     // The else branch is not a fallback nobody expects to hit -- as of writing
-    // it is the branch that always runs. montigate.com is not indexed (no
-    // robots.txt, no sitemap.xml, absent from results for this query), and the
-    // page-one hit for "monti browser" is a different company at
-    // montibrowser.com. The demo still has to end on our site rather than
-    // dead-ending on a results page in front of whoever is watching, so it
-    // navigates directly instead.
+    // it may well be the branch that always runs: scoutweb.one is a new domain
+    // and is not on page one for this query. The demo still has to end on our
+    // site rather than dead-ending on a results page in front of whoever is
+    // watching, so it navigates directly instead.
     //
-    // Note the selector cannot match the competitor: 'montibrowser.com' does
-    // not contain the substring 'montigate.com'.
+    // The selector matches on our exact host, so a similarly named product in
+    // the results cannot be mistaken for us.
     {
       id: 's8',
       type: 'if',
       label: 'Open our result, or go direct if it is not on page one',
-      condition: {left: 'a[href*=\'montigate.com\']', op: 'selectorExists'},
+      condition: {left: 'a[href*=\'scoutweb.one\']', op: 'selectorExists'},
       then: [
         {
           id: 's9',
           type: 'extract',
-          selector: 'a[href*=\'montigate.com\']',
+          selector: 'a[href*=\'scoutweb.one\']',
           what: 'attr',
           attr: 'href',
           into: 'foundUrl',
         },
-        {id: 's10', type: 'click', selector: 'a[href*=\'montigate.com\']'},
+        {id: 's10', type: 'click', selector: 'a[href*=\'scoutweb.one\']'},
       ],
       else: [
-        {id: 's11', type: 'goto', url: 'https://www.montigate.com/', waitUntil: 'load'},
+        {id: 's11', type: 'goto', url: 'https://www.scoutweb.one/', waitUntil: 'load'},
       ],
     },
 
     // Both branches converge here, so the run proves it arrived rather than
     // proving which path it took.
-    {id: 's12', type: 'waitFor', for: 'url', url: 'montigate.com'},
+    {id: 's12', type: 'waitFor', for: 'url', url: 'scoutweb.one'},
     {id: 's13', type: 'screenshot', fullPage: true},
   ],
 };

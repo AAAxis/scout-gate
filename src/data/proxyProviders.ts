@@ -12,7 +12,7 @@ import webshareLogo from '../assets/providers/webshare.svg';
 // the words "bright data" is the name twice. Providers without one keep the
 // Lucide glyph and the heading.
 export type ProxyProvider = {
-  // Also the path segment: montigate.com/go/<slug>.
+  // Also the path segment: www.scoutweb.one/go/<slug>.
   slug: string;
   name: string;
   // Pool types, in the vocabulary the providers themselves use.

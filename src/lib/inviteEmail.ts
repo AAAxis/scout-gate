@@ -101,7 +101,7 @@ export function describeSendResponse(
 // The website authorises the send from the caller's own session -- every policy
 // on org_invites is is_org_owner, so RLS decides whether this token is theirs to
 // send. The access token is what carries that identity across; there is no
-// cookie shared between a file:// renderer and montigate.com.
+// cookie shared between a file:// renderer and the website.
 //
 // Never throws. Every caller has already committed an invite row.
 export async function sendInviteEmail(token: string): Promise<InviteEmailResult> {

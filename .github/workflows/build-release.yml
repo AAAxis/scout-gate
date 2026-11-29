@@ -16,8 +16,8 @@ env:
   R2_BUCKET: dima
   UPDATE_FEED_URL: ${{ vars.R2_PUBLIC_URL || 'https://pub-ab898453f3794cc8b9d0117b4111a778.r2.dev' }}
   # Public client-side values, deliberately hardcoded (they are baked into the
-  # shipped bundle either way). MUST be the same Supabase project as montigate
-  # .com (monti-web): sign-in bounces through the site's /auth/desktop, so a
+  # shipped bundle either way). MUST be the same Supabase project as the site
+  # (www.scoutweb.one, scout-web): sign-in bounces through its /auth/desktop, so a
   # launcher built against any other project cannot exchange the code it gets
   # back.
   # Where Google sign-in returns (/auth/desktop) and the account pages live.
