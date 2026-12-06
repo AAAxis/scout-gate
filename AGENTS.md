@@ -685,9 +685,14 @@ This app runs the queue -- there is no separate bridge process.
   `readPosts` is the one place to fix.
 - `src/db/leadJobs.ts` holds every query; `LeadJobRow` / `LeadRow` are in
   `rows.ts`. `database.types.ts` gained only these two tables by hand -- a full
-  `supabase gen types` against vnuxmsqezlyxthvdcdxz today also renames
-  `profiles` to `browser_profiles` and fails `rows.schema-check.ts`; that drift
-  is not this feature's to fix.
+  `supabase gen types` against vnuxmsqezlyxthvdcdxz today also brings in
+  `browser_profiles` (which src/db/profiles.ts already queries) and an unrelated
+  `profiles` table, and fails `rows.schema-check.ts`; that drift is not this
+  feature's to fix.
+- Verified 2026-12-06 against the live project with the dev build: a job queued
+  while the app was signed out ran on sign-in, and one inserted while open was
+  closed 0.36 s later via Realtime (both on the no-profile failure path; no real
+  network search has been run from the app yet).
 
 ## Verification Checklist
 
