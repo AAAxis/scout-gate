@@ -48,6 +48,11 @@ contextBridge.exposeInMainWorld('scoutNative', {
   waitForCdp: (port, timeoutMs) =>
     ipcRenderer.invoke('scout:wait-for-cdp', {port, timeoutMs}),
   startAutomationRun: (payload) => ipcRenderer.invoke('scout:start-automation-run', payload),
+  // Lead finder (src/hooks/useLeadFinder.ts). The renderer owns the job and
+  // the writes; main only drives the browser.
+  deviceLabel: () => ipcRenderer.invoke('scout:device-label'),
+  profileWindowOpen: (profileId) => ipcRenderer.invoke('scout:profile-window-open', {profileId}),
+  runLeadSearch: (payload) => ipcRenderer.invoke('scout:run-lead-search', payload),
   cancelAutomationRun: (runId) => ipcRenderer.invoke('scout:cancel-automation-run', {runId}),
   activeAutomationRuns: () => ipcRenderer.invoke('scout:active-automation-runs'),
   readRunScreenshot: (runId, name) =>

@@ -467,3 +467,45 @@ export type AutomationRunRow = {
   vars: Record<string, unknown> | null;
   log: unknown[];
 };
+
+// Lead finder (supabase/migrations/20261206000000_lead_finder.sql). The site
+// queues a search as a `lead_jobs` row; this app claims it with the
+// claim_lead_job RPC, runs it in a browser profile and closes it. Network is
+// one of 'linkedin' | 'facebook' | 'instagram' (a CHECK, not an enum type).
+export type LeadJobRow = {
+  id: string;
+  org_id: string;
+  chat_id: string | null;
+  network: string;
+  query: string;
+  status: string; // queued | running | done | failed
+  found: number;
+  error: string | null;
+  // Which install ran it, and in which browser profile.
+  runner: string | null;
+  profile_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+// One post a search found. dedupe_key is unique per org: re-finding a post
+// (including one the user archived) is a no-op rather than a second lead.
+export type LeadRow = {
+  id: string;
+  org_id: string;
+  job_id: string | null;
+  network: string;
+  query: string | null;
+  name: string | null;
+  headline: string | null;
+  url: string | null;
+  profile_url: string | null;
+  body: string | null;
+  photo: string | null;
+  status: string; // new | archived
+  draft: string | null;
+  dedupe_key: string;
+  created_at: string;
+};

@@ -655,6 +655,40 @@ nothing attached — the proxy panel needs it. Those carry `cdpPort: null` and a
 empty automations list, and `authorize()` looks every requested id up in that
 list, so such a token can re-check and nothing else.
 
+## Lead Finder
+
+scoutweb.one turns a chat into a social-network search and queues it as a
+`lead_jobs` row (schema: `supabase/migrations/20261206000000_lead_finder.sql`;
+plans base/pro/team/enterprise only, enforced by `org_can_find_leads` on insert).
+This app runs the queue -- there is no separate bridge process.
+
+- `src/hooks/useLeadFinder.ts` (mounted in `App.tsx`): Realtime INSERTs on
+  `lead_jobs` for the active org, plus a re-read of `status='queued'` on every
+  (re)subscribe and every 60s, so jobs queued while the app was closed run when
+  it opens. One job at a time: `claim_lead_job` (compare-and-set) → pick a
+  profile → open it → search → `leads` upsert on `(org_id, dedupe_key)` ignoring
+  duplicates → job `done` with the count of NEW leads, or `failed` with a
+  sentence. Jobs this install left `running` for >5 min are failed on start.
+- Profile per network: Settings → Lead finder (localStorage, per org, per
+  device), else the first profile whose name or tags mention the network
+  (`src/lib/leadProfiles.ts`). Never "any profile".
+- Opening the profile is the automation-run path: reuse a debuggable window, or
+  `buildLaunchPayload` + `--remote-debugging-port` (it mints a run token, which
+  `sessionPanelContract.test.ts` checks). A window open WITHOUT a debugging
+  port fails the job instead of being relaunched, because the launch pkills it.
+  A window the search launched is closed afterwards; one that was open is left.
+- `electron/leads/search.cjs` drives the browser over `cdp-core` (no Playwright):
+  a new tab, signed-in check on `li_at` / `c_user` / `sessionid`, the search URL,
+  four scrolls, `readPosts`, tab closed. Selectors and dedupe key
+  (sha1(url||text), 24 hex) are ported from the old Firebase bridge
+  (`easyweb-dashboard/bridge/scout-bridge.mjs`). When a network changes its DOM,
+  `readPosts` is the one place to fix.
+- `src/db/leadJobs.ts` holds every query; `LeadJobRow` / `LeadRow` are in
+  `rows.ts`. `database.types.ts` gained only these two tables by hand -- a full
+  `supabase gen types` against vnuxmsqezlyxthvdcdxz today also renames
+  `profiles` to `browser_profiles` and fails `rows.schema-check.ts`; that drift
+  is not this feature's to fix.
+
 ## Verification Checklist
 
 Before handing back UI/app changes:

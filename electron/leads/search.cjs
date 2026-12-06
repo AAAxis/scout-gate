@@ -1,0 +1,198 @@
+// Lead finder: one social-network search, run in an open browser profile.
+//
+// The renderer owns the job (src/hooks/useLeadFinder.ts): it claims the
+// lead_jobs row, picks and launches the profile the same way an automation run
+// does, and writes the leads. This file only drives the browser -- the main
+// process still never talks to Supabase (docs/process-boundary.md).
+//
+// Ported from the Firebase-era bridge (easyweb-dashboard bridge/scout-bridge.mjs):
+// same search URLs, same per-network selectors, same signed-in check, same
+// dedupe key. Spoken over raw CDP through cdp-core rather than Playwright,
+// which the launcher does not ship.
+//
+// The search runs in a NEW tab that is closed afterwards, so a profile the
+// user already had open keeps the page they were on.
+
+const crypto = require('node:crypto');
+const http = require('node:http');
+const {Session, connect, loopback} = require('../cdp-core.cjs');
+
+const NAV_TIMEOUT_MS = 45000;
+const SETTLE_MS = 5000;
+const SCROLLS = 4;
+const SCROLL_PAUSE_MS = 1800;
+const MAX_POSTS = 30;
+
+const SEARCH_URL = {
+  linkedin: (q) => `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(q)}&sortBy=%22date_posted%22`,
+  facebook: (q) => `https://www.facebook.com/search/posts/?q=${encodeURIComponent(q)}`,
+  instagram: (q) => `https://www.instagram.com/explore/tags/${encodeURIComponent(q.replace(/[^\p{L}\p{N}_]/gu, '').toLowerCase() || 'business')}/`,
+};
+
+// Each network's signed-in session cookie. Without it the search page shows a
+// login wall or a bare "Not Found", which would otherwise read as "0 posts".
+const SESSION_COOKIE = {linkedin: 'li_at', facebook: 'c_user', instagram: 'sessionid'};
+
+const NETWORK_LABEL = {linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram'};
+
+// Runs in the page (serialized with toString), so it must be self-contained.
+// Reads post cards with generic, network-tolerant selectors: every card yields
+// an author, their link, the post text and the post's own link.
+function readPosts(network) {
+  const clean = (s) => String(s ?? '').replace(/\s+\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
+  const abs = (h) => {
+    try {
+      return new URL(h, location.href).href.split('?')[0];
+    } catch {
+      return null;
+    }
+  };
+  const out = [];
+  if (network === 'linkedin') {
+    for (const el of document.querySelectorAll('[data-urn^="urn:li:activity"], .feed-shared-update-v2')) {
+      const urn = el.getAttribute('data-urn') || el.querySelector('[data-urn]')?.getAttribute('data-urn');
+      const actor = el.querySelector('.update-components-actor__title span[aria-hidden="true"], .update-components-actor__name span[aria-hidden="true"], .update-components-actor__title');
+      const link = el.querySelector('a[href*="/in/"], a[href*="/company/"]');
+      const text = el.querySelector('.update-components-text, .feed-shared-update-v2__description, .feed-shared-text');
+      out.push({
+        name: clean(actor?.textContent).split('\n')[0],
+        headline: clean(el.querySelector('.update-components-actor__description')?.textContent).split('\n')[0],
+        profileUrl: link ? abs(link.getAttribute('href')) : null,
+        url: urn ? `https://www.linkedin.com/feed/update/${urn}/` : null,
+        text: clean(text?.innerText ?? ''),
+        photo: el.querySelector('.update-components-actor__avatar img, img.presence-entity__image')?.src ?? null,
+      });
+    }
+  } else if (network === 'facebook') {
+    for (const el of document.querySelectorAll('[role="article"]')) {
+      if (el.parentElement?.closest('[role="article"]')) continue; // comments inside posts
+      const author = el.querySelector('h2 a, h3 a, h4 a, strong a');
+      const post = el.querySelector('a[href*="/posts/"], a[href*="/permalink/"], a[href*="story_fbid"], a[href*="/groups/"][href*="/posts/"]');
+      const msg = el.querySelector('[data-ad-preview="message"], [data-ad-comet-preview="message"]');
+      out.push({
+        name: clean(author?.textContent),
+        profileUrl: author ? abs(author.getAttribute('href')) : null,
+        url: post ? abs(post.getAttribute('href')) : null,
+        text: clean(msg?.innerText ?? el.innerText).slice(0, 3000),
+      });
+    }
+  } else {
+    for (const a of document.querySelectorAll('a[href^="/p/"], a[href^="/reel/"]')) {
+      out.push({name: '', url: abs(a.getAttribute('href')), text: clean(a.querySelector('img')?.alt ?? '')});
+    }
+  }
+  return out.filter((p) => (p.text && p.text.length > 15) || p.url);
+}
+
+// The same key the bridge used: a post found twice is one lead.
+function dedupeKey(post) {
+  return crypto.createHash('sha1').update(post.url || post.text || '').digest('hex').slice(0, 24);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// /json/new must be PUT on current Chromium; /json/close is happy either way.
+function devtoolsHttp(cdpUrl, method, pathname) {
+  const base = new URL(loopback(cdpUrl));
+  return new Promise((resolve, reject) => {
+    const request = http.request({
+      host: base.hostname, port: base.port, path: pathname, method, timeout: 10000,
+    }, (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        body += chunk;
+      });
+      response.on('end', () => {
+        if (response.statusCode !== 200) {
+          reject(new Error(`${pathname} answered ${response.statusCode}`));
+          return;
+        }
+        try {
+          resolve(body ? JSON.parse(body) : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+    request.on('timeout', () => request.destroy(new Error(`Timed out on ${pathname}`)));
+    request.on('error', reject);
+    request.end();
+  });
+}
+
+async function evaluate(session, expression) {
+  const result = await session.send('Runtime.evaluate', {
+    expression, returnByValue: true, awaitPromise: true,
+  });
+  if (result.exceptionDetails) {
+    throw new Error(result.exceptionDetails.exception?.description ||
+      result.exceptionDetails.text || 'The page threw');
+  }
+  return result.result?.value;
+}
+
+function notSignedIn(profileName, network) {
+  return new Error(`Profile "${profileName}" isn't signed in to ${NETWORK_LABEL[network] || network}`);
+}
+
+// Searches `network` for `query` in the browser at `cdpUrl` and returns the
+// posts it read, each with its dedupe key. Throws a sentence a person can act
+// on ("Profile X isn't signed in to LinkedIn") rather than a protocol error
+// where it can.
+async function runLeadSearch({cdpUrl, network, query, profileName}) {
+  if (!SEARCH_URL[network]) {
+    throw new Error(`Unknown network: ${network}`);
+  }
+  const target = await devtoolsHttp(cdpUrl, 'PUT', '/json/new?about:blank');
+  if (!target?.webSocketDebuggerUrl) {
+    throw new Error('The browser did not open a tab for the search');
+  }
+  const session = new Session(await connect(target.webSocketDebuggerUrl));
+  try {
+    await session.send('Page.enable');
+    await session.send('Runtime.enable');
+    await session.send('Network.enable');
+
+    const host = `https://www.${network}.com`;
+    const {cookies = []} = await session.send('Network.getCookies', {urls: [host]});
+    if (!cookies.some((cookie) => cookie.name === SESSION_COOKIE[network])) {
+      throw notSignedIn(profileName, network);
+    }
+
+    const loaded = session.once('Page.loadEventFired', NAV_TIMEOUT_MS).catch(() => undefined);
+    const nav = await session.send('Page.navigate', {url: SEARCH_URL[network](query)}, NAV_TIMEOUT_MS);
+    if (nav.errorText) {
+      throw new Error(`Could not open ${NETWORK_LABEL[network]}: ${nav.errorText}`);
+    }
+    await loaded;
+    await sleep(SETTLE_MS);
+
+    const href = String(await evaluate(session, 'location.href') || '');
+    if (/login|checkpoint|signin|authwall/i.test(href)) {
+      throw notSignedIn(profileName, network);
+    }
+    for (let i = 0; i < SCROLLS; i++) {
+      await evaluate(session, 'window.scrollBy(0, 2500)');
+      await sleep(SCROLL_PAUSE_MS);
+    }
+
+    const posts = await evaluate(session,
+        `(${readPosts.toString()})(${JSON.stringify(network)})`) || [];
+    const seen = new Set();
+    const out = [];
+    for (const post of posts) {
+      const key = dedupeKey(post);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({...post, dedupeKey: key});
+      if (out.length >= MAX_POSTS) break;
+    }
+    return out;
+  } finally {
+    session.close();
+    await devtoolsHttp(cdpUrl, 'GET', `/json/close/${target.id}`).catch(() => undefined);
+  }
+}
+
+module.exports = {SEARCH_URL, SESSION_COOKIE, dedupeKey, readPosts, runLeadSearch};

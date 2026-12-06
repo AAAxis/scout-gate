@@ -22,6 +22,7 @@ export * as connectors from './connectors';
 export * as cookieSets from './cookieSets';
 export * as extensions from './extensions';
 export * as folders from './folders';
+export * as leadJobs from './leadJobs';
 export * as notifications from './notifications';
 export * as orgs from './orgs';
 export * as profileNotes from './profileNotes';

@@ -60,6 +60,7 @@ const automationAi = require('./automation/ai.cjs');
 const automationConnectors = require('./automation/connectors.cjs');
 const telegramLink = require('./telegram-link.cjs');
 const automationNotify = require('./automation/notify.cjs');
+const {runLeadSearch} = require('./leads/search.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
   createRunTokens, handleAutomationListFromPage, handleCancelRunFromPage,
@@ -4668,6 +4669,48 @@ ipcMain.handle('scout:test-connector', async (_event, {connector}) => {
 
 // A run that is in flight right now, so a reopened window can rejoin one that
 // started before it mounted rather than showing nothing.
+// ── lead finder ─────────────────────────────────────────────────────────────
+//
+// The renderer drains the workspace's lead_jobs queue (src/hooks/useLeadFinder.ts)
+// and does every Supabase write; this side only drives the browser, the same
+// split automation runs use. The renderer has already launched the profile
+// (or found it open) and hands over its debugging address.
+
+// What a job's `runner` column says ran it.
+ipcMain.handle('scout:device-label', async () => `Scout Web on ${os.hostname()}`.slice(0, 120));
+
+// Is a window for this profile open at all, debuggable or not? A lead search
+// must not launch over one: the launch path pkills the profile first, which
+// would close a window the user opened by hand (those get no debugging port
+// unless they carry automations). Unknown on Windows, where it answers false.
+ipcMain.handle('scout:profile-window-open', async (_event, {profileId}) => {
+  if (!profileId || process.platform === 'win32') {
+    return false;
+  }
+  const result = spawnSync('/usr/bin/pgrep', ['-f', `monti-profile-id=${profileId}`], {encoding: 'utf8'});
+  return result.status === 0 && Boolean(result.stdout.trim());
+});
+
+ipcMain.handle('scout:run-lead-search',
+    async (_event, {profileId, profileName, cdpUrl, network, query, closeAfter}) => {
+      drivingState.runActive(profileId, 'Lead search');
+      try {
+        const posts = await runLeadSearch({cdpUrl, network, query, profileName});
+        return {ok: true, posts};
+      } catch (error) {
+        return {ok: false, error: error?.message || String(error)};
+      } finally {
+        drivingState.idle(profileId);
+        // Only a window this search opened. One the user already had open is
+        // theirs; the search used its own tab and has closed it.
+        if (closeAfter) {
+          if (!killAutomationLaunch(profileId)) {
+            killStaleProfileProcess(profileId);
+          }
+        }
+      }
+    });
+
 ipcMain.handle('scout:active-automation-runs', async () => automationRunner.activeRuns());
 
 ipcMain.handle('scout:read-run-screenshot', async (_event, {runId, name}) => {

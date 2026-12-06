@@ -67,6 +67,7 @@ import {isPlanKey, PLANS, showsPlanPicker} from './plans';
 import {TRASH_FOLDER_ID} from './lib/trash';
 import {useApiKeys, useIntegrations} from './hooks/useApiKeys';
 import {useAutomationBridge} from './hooks/useAutomationBridge';
+import {useLeadFinder} from './hooks/useLeadFinder';
 import {
   useBackgroundProxyChecks, useFaviconWarmer, useOAuthApproval,
 } from './hooks/useBackgroundWork';
@@ -172,6 +173,8 @@ export function App() {
   const [acknowledgedPlan, setAcknowledgedPlan] = useState<string | null | undefined>(undefined);
 
   useAutomationBridge(workspace);
+  // Runs the lead searches scoutweb.one queues for this workspace.
+  useLeadFinder(workspace);
   useFaviconWarmer(workspace);
   useBackgroundProxyChecks(workspace, Boolean(org.email));
 
