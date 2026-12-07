@@ -26,7 +26,7 @@ env:
 jobs:
   build-mac:
     name: Build macOS DMG
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
