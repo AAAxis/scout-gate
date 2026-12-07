@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
   openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),
   closePhoneTunnel: (phoneId) => ipcRenderer.invoke('scout:phone-tunnel-close', {phoneId}),
   phoneTunnels: () => ipcRenderer.invoke('scout:phone-tunnels'),
+  phoneView: (payload) => ipcRenderer.invoke('scout:phone-view', payload),
   onLeadStep: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('scout:lead-step', listener);

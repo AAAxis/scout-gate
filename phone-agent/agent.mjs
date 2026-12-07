@@ -126,10 +126,53 @@ async function readJson(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+// A JPEG of the screen, small enough for a live preview (~1 fps).
+async function screenJpeg(port) {
+  await run('adb', ['connect', adbTarget(port)], {timeout: 5000}).catch(() => undefined);
+  const {stdout} = await run('sh', ['-c',
+    `adb -s ${adbTarget(port)} exec-out screencap -p | convert png:- -resize 540x -quality 60 jpg:-`],
+  {timeout: 15000, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024});
+  return stdout;
+}
+
+const KEYS = {back: 'KEYCODE_BACK', home: 'KEYCODE_HOME', recents: 'KEYCODE_APP_SWITCH'};
+
+// The desktop app's live view: same ticket as the ADB tunnel.
+//   GET  /view/:id/screen?ticket=   -> JPEG
+//   POST /view/:id/input?ticket=  {tap:[x,y]} | {key:'back'|'home'|'recents'} | {text}
+//   (x, y are 0..1 of the screen; the phone is 720x1280.)
+async function handleView(req, res, url) {
+  const match = url.pathname.match(/^\/view\/([a-z0-9-]{8,64})\/(screen|input)$/);
+  const ticket = match && readTicket(url.searchParams.get('ticket'));
+  const port = ticket && ticket.phone === match[1] ? await portOf(match[1]) : null;
+  if (!port) return send(res, 401, {error: 'UNAUTHORIZED'});
+  if (match[2] === 'screen' && req.method === 'GET') return send(res, 200, await screenJpeg(port), 'image/jpeg');
+  if (match[2] === 'input' && req.method === 'POST') {
+    const body = await readJson(req);
+    const target = ['-s', adbTarget(port), 'shell', 'input'];
+    if (Array.isArray(body.tap)) {
+      const x = Math.round(Math.min(1, Math.max(0, Number(body.tap[0]))) * 720);
+      const y = Math.round(Math.min(1, Math.max(0, Number(body.tap[1]))) * 1280);
+      await run('adb', [...target, 'tap', String(x), String(y)], {timeout: 8000});
+    } else if (KEYS[body.key]) {
+      await run('adb', [...target, 'keyevent', KEYS[body.key]], {timeout: 8000});
+    } else if (typeof body.text === 'string' && body.text.length <= 500) {
+      // adb input text: spaces as %s, and nothing the device shell would expand.
+      const text = body.text.replace(/[^\p{L}\p{N} .,@_+-]/gu, '').replace(/ /g, '%s');
+      if (text) await run('adb', [...target, 'text', text], {timeout: 8000});
+    } else {
+      return send(res, 400, {error: 'BAD_INPUT'});
+    }
+    return send(res, 200, {ok: true});
+  }
+  return send(res, 404, {error: 'NOT_FOUND'});
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://agent');
   try {
     if (url.pathname === '/health') return send(res, 200, {ok: true});
+    if (url.pathname.startsWith('/view/')) return await handleView(req, res, url);
     if (!authorized(req)) return send(res, 401, {error: 'UNAUTHORIZED'});
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'phones') return send(res, 404, {error: 'NOT_FOUND'});

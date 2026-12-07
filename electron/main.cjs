@@ -4777,6 +4777,7 @@ ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(p
 ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
 ipcMain.handle('scout:phone-tunnel-close', async (_event, {phoneId}) => phones.closeTunnel(phoneId));
 ipcMain.handle('scout:phone-tunnels', async () => phones.openTunnels());
+ipcMain.handle('scout:phone-view', async (_event, payload) => phones.phoneView(payload || {}));
 app.on('will-quit', () => phones.closeAll());
 
 ipcMain.handle('scout:active-automation-runs', async () => automationRunner.activeRuns());

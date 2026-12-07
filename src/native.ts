@@ -463,6 +463,8 @@ type ScoutNative = {
   openPhoneTunnel?(phoneId: string, url: string): Promise<{ok: true; port: number} | {ok: false; error: string}>;
   closePhoneTunnel?(phoneId: string): Promise<void>;
   phoneTunnels?(): Promise<Record<string, number>>;
+  phoneView?(payload: {ticketUrl: string; action: 'screen' | 'input'; body?: unknown}):
+    Promise<{ok: true; jpeg?: string} | {ok: false; status?: number; error: string}>;
   onLeadStep?(callback: (payload: {jobId: string; step: number; label: string; jpeg: string | null}) => void): () => void;
   // Returns as soon as the run is registered, NOT when it finishes: a real run
   // is minutes long, so anything that awaited completion would look like a hang.

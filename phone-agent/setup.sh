@@ -3,7 +3,7 @@
 #   AGENT_SECRET=... HOST_NAME=135-225-127-70.sslip.io bash setup.sh
 set -euo pipefail
 : "${AGENT_SECRET:?}" "${HOST_NAME:?}"
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" docker.io adb debian-keyring debian-archive-keyring apt-transport-https curl >/dev/null
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "linux-modules-extra-$(uname -r)" docker.io adb imagemagick debian-keyring debian-archive-keyring apt-transport-https curl >/dev/null
 echo binder_linux | sudo tee /etc/modules-load.d/redroid.conf >/dev/null
 echo 'options binder_linux devices=binder,hwbinder,vndbinder' | sudo tee /etc/modprobe.d/redroid.conf >/dev/null
 sudo modprobe binder_linux devices=binder,hwbinder,vndbinder

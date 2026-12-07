@@ -67,3 +67,6 @@
  * features/profile-editor.css writes to `.profile-modal header`, so only source
  * order decides which of the two draws the editors' sticky bar. */
 @import './styles/features/editor-head.css';
+
+/* Phones tab (cloud Android phones). */
+@import './styles/features/phones.css';

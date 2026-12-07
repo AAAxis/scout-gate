@@ -85,10 +85,35 @@ function closeTunnel(phoneId) {
   entry.server.close();
 }
 
+// The live preview: the host's /view endpoints, authorized by the same ticket
+// as the tunnel. `ticketUrl` is the wss://host/adb/<id>?ticket=... the site gave.
+async function phoneView({ticketUrl, action, body}) {
+  const m = String(ticketUrl || '').match(/^wss:\/\/([^/]+)\/adb\/([0-9a-f-]{36})\?ticket=([A-Za-z0-9_.-]+)$/);
+  if (!m || !['screen', 'input'].includes(action)) {
+    return {ok: false, error: 'Bad view request'};
+  }
+  const [, host, phoneId, ticket] = m;
+  try {
+    const res = await fetch(`https://${host}/view/${phoneId}/${action}?ticket=${ticket}`, {
+      method: action === 'screen' ? 'GET' : 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: action === 'input' ? JSON.stringify(body || {}) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) return {ok: false, status: res.status, error: `Phone host answered ${res.status}`};
+    if (action === 'screen') {
+      return {ok: true, jpeg: Buffer.from(await res.arrayBuffer()).toString('base64')};
+    }
+    return {ok: true};
+  } catch (error) {
+    return {ok: false, error: error.message};
+  }
+}
+
 const openTunnels = () => Object.fromEntries([...tunnels].map(([id, t]) => [id, t.port]));
 
 function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {phonesApi, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {phoneView, phonesApi, openTunnel, closeTunnel, openTunnels, closeAll};
