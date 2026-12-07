@@ -101,13 +101,9 @@ async function ensureUser(user) {
     // The password goes through the environment, never a command line.
     await ps(`$p = ConvertTo-SecureString $env:SW_PW -AsPlainText -Force; ` +
       `New-LocalUser -Name '${user}' -Password $p -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Scout Web cloud runner' | Out-Null`, {SW_PW: pw});
-    // Allowed to run a batch job (the scheduled task), nothing interactive.
-    await ps(`$tmp = New-TemporaryFile; secedit /export /cfg $tmp.FullName /areas USER_RIGHTS | Out-Null; ` +
-      `$c = Get-Content $tmp.FullName; $sid = (New-Object System.Security.Principal.NTAccount('${user}')).Translate([System.Security.Principal.SecurityIdentifier]).Value; ` +
-      `$c = $c -replace '^(SeBatchLogonRight = .*)$', ('$1,*' + $sid); ` +
-      `if (-not ($c -match '^SeBatchLogonRight')) { $c = $c -replace '^\\[Privilege Rights\\]$', ('[Privilege Rights]' + [Environment]::NewLine + 'SeBatchLogonRight = *' + $sid) }; ` +
-      `Set-Content $tmp.FullName $c; secedit /configure /db secedit.sdb /cfg $tmp.FullName /areas USER_RIGHTS | Out-Null; Remove-Item $tmp.FullName`);
+    // ScoutRunners may log on as a batch job (setup.ps1); nothing interactive.
   }
+  await ps(`foreach ($g in 'Users', 'ScoutRunners') { Add-LocalGroupMember -Group $g -Member '${user}' -ErrorAction SilentlyContinue }`).catch(() => {});
   return pw;
 }
 

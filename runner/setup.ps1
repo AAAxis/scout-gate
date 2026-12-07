@@ -30,6 +30,29 @@ icacls "$root\orgs" /grant 'Users:(X)' | Out-Null
 [System.IO.File]::WriteAllText("$root\machine.json", $MachineJson)
 [System.IO.File]::WriteAllBytes("$root\supervisor.mjs", [Convert]::FromBase64String($SupervisorB64))
 
+# Workspace users run Scout Web as a scheduled (batch) task: they join this
+# group, and the group -- only -- may log on as a batch job.
+if (-not (Get-LocalGroup -Name 'ScoutRunners' -ErrorAction SilentlyContinue)) {
+  New-LocalGroup -Name 'ScoutRunners' -Description 'Scout Web cloud runner workspaces' | Out-Null
+}
+$groupSid = (Get-LocalGroup -Name 'ScoutRunners').SID.Value
+$inf = Join-Path $env:TEMP 'rights.inf'
+secedit /export /cfg $inf /areas USER_RIGHTS | Out-Null
+$lines = Get-Content $inf
+$batch = $lines | Where-Object { $_ -like 'SeBatchLogonRight*' }
+if (-not $batch) {
+  $members = '*S-1-5-32-544,*S-1-5-32-551,*S-1-5-32-559'
+} else {
+  $members = ($batch -split '=', 2)[1].Trim()
+}
+if ($members -notlike "*$groupSid*") {
+  $members = "$members,*$groupSid"
+  $out = @('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1', '[Privilege Rights]', "SeBatchLogonRight = $members")
+  Set-Content -Path $inf -Value $out -Encoding Unicode
+  secedit /configure /db (Join-Path $env:TEMP 'rights.sdb') /cfg $inf /areas USER_RIGHTS | Out-Null
+}
+Remove-Item $inf -ErrorAction SilentlyContinue
+
 $task = 'ScoutRunnerSupervisor'
 Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
 $action = New-ScheduledTaskAction -Execute $node -Argument "`"$root\supervisor.mjs`"" -WorkingDirectory $root
