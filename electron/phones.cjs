@@ -1,0 +1,119 @@
+// Cloud Android phones: the website's /api/phones, called from main (the
+// renderer can't: the site sends no CORS headers), and the local ADB tunnel.
+//
+// A tunnel is a TCP server on 127.0.0.1:<port>. Each connection adb opens
+// becomes one WebSocket to the phone host's /adb/<id>, authorized by a ticket
+// the website signed; the renderer refreshes the ticket (they last 5 minutes)
+// so a reconnect still gets in. Nothing listens beyond loopback.
+
+const net = require('node:net');
+const WebSocket = require('ws');
+
+const SITE = 'https://www.scoutweb.one';
+const tunnels = new Map(); // phoneId -> {server, port, url, sockets:Set}
+
+async function phonesApi({method = 'GET', path = '', token, body}) {
+  if (!/^(\/[0-9a-f-]{36}(\/ticket)?)?$/.test(path) || !['GET', 'POST', 'DELETE'].includes(method)) {
+    return {ok: false, status: 400, body: {message: 'Bad request'}};
+  }
+  if (!token) {
+    return {ok: false, status: 401, body: {message: 'Sign in first.'}};
+  }
+  try {
+    const res = await fetch(`${SITE}/api/phones${path}`, {
+      method,
+      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(90000),
+    });
+    return {ok: res.ok, status: res.status, body: await res.json().catch(() => ({}))};
+  } catch (error) {
+    return {ok: false, status: 0, body: {message: `Can't reach Scout Web: ${error.message}`}};
+  }
+}
+
+function pipe(sock, url) {
+  const ws = new WebSocket(url, {handshakeTimeout: 15000});
+  const pending = [];
+  ws.on('open', () => {
+    for (const chunk of pending) ws.send(chunk);
+    pending.length = 0;
+  });
+  sock.on('data', (data) => (ws.readyState === WebSocket.OPEN ? ws.send(data) : pending.push(data)));
+  ws.on('message', (data) => sock.write(data));
+  const close = () => {
+    sock.destroy();
+    ws.terminate();
+  };
+  ws.on('close', close);
+  ws.on('error', close);
+  sock.on('close', close);
+  sock.on('error', close);
+}
+
+// Start (or refresh the ticket of) a phone's tunnel. Resolves with its port.
+function openTunnel(phoneId, url) {
+  if (!/^[0-9a-f-]{36}$/.test(String(phoneId)) || !/^wss:\/\/[^/]+\/adb\//.test(String(url))) {
+    return Promise.resolve({ok: false, error: 'Bad tunnel request'});
+  }
+  const existing = tunnels.get(phoneId);
+  if (existing) {
+    existing.url = url;
+    return Promise.resolve({ok: true, port: existing.port});
+  }
+  return new Promise((resolve) => {
+    const entry = {url, port: 0, sockets: new Set(), server: null};
+    entry.server = net.createServer((sock) => {
+      entry.sockets.add(sock);
+      sock.on('close', () => entry.sockets.delete(sock));
+      pipe(sock, entry.url);
+    });
+    entry.server.on('error', (error) => resolve({ok: false, error: error.message}));
+    entry.server.listen(0, '127.0.0.1', () => {
+      entry.port = entry.server.address().port;
+      tunnels.set(phoneId, entry);
+      resolve({ok: true, port: entry.port});
+    });
+  });
+}
+
+function closeTunnel(phoneId) {
+  const entry = tunnels.get(phoneId);
+  if (!entry) return;
+  tunnels.delete(phoneId);
+  for (const sock of entry.sockets) sock.destroy();
+  entry.server.close();
+}
+
+// The live preview: the host's /view endpoints, authorized by the same ticket
+// as the tunnel. `ticketUrl` is the wss://host/adb/<id>?ticket=... the site gave.
+async function phoneView({ticketUrl, action, body}) {
+  const m = String(ticketUrl || '').match(/^wss:\/\/([^/]+)\/adb\/([0-9a-f-]{36})\?ticket=([A-Za-z0-9_.-]+)$/);
+  if (!m || !['screen', 'input'].includes(action)) {
+    return {ok: false, error: 'Bad view request'};
+  }
+  const [, host, phoneId, ticket] = m;
+  try {
+    const res = await fetch(`https://${host}/view/${phoneId}/${action}?ticket=${ticket}`, {
+      method: action === 'screen' ? 'GET' : 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: action === 'input' ? JSON.stringify(body || {}) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) return {ok: false, status: res.status, error: `Phone host answered ${res.status}`};
+    if (action === 'screen') {
+      return {ok: true, jpeg: Buffer.from(await res.arrayBuffer()).toString('base64')};
+    }
+    return {ok: true};
+  } catch (error) {
+    return {ok: false, error: error.message};
+  }
+}
+
+const openTunnels = () => Object.fromEntries([...tunnels].map(([id, t]) => [id, t.port]));
+
+function closeAll() {
+  for (const id of [...tunnels.keys()]) closeTunnel(id);
+}
+
+module.exports = {phoneView, phonesApi, openTunnel, closeTunnel, openTunnels, closeAll};

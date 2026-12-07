@@ -13,6 +13,7 @@ import {CookiesTab} from './components/tabs/CookiesTab';
 import {StartPageTab} from './components/tabs/StartPageTab';
 import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {ExtensionsTab} from './components/tabs/ExtensionsTab';
+import {PhonesTab} from './components/tabs/PhonesTab';
 import {IntegrationsTab} from './components/tabs/IntegrationsTab';
 import {TeamTab} from './components/tabs/TeamTab';
 import type {TeamView} from './components/tabs/TeamTab';
@@ -992,6 +993,8 @@ export function App() {
         );
       case 'extensions':
         return <ExtensionsTab onAddExtension={() => editors.setExtensionAddOpen(true)} />;
+      case 'phones':
+        return <PhonesTab />;
       case 'integrations':
         return (
           <IntegrationsTab

@@ -456,6 +456,19 @@ type ScoutNative = {
     query: string;
     closeAfter: boolean;
   }): Promise<{ok: true; posts: LeadSearchPost[]} | {ok: false; error: string}>;
+  // Cloud Android phones (electron/phones.cjs): the website's /api/phones with
+  // the session token, and a loopback ADB tunnel per phone.
+  phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
+    Promise<{ok: boolean; status: number; body: any}>;
+  openPhoneTunnel?(phoneId: string, url: string): Promise<{ok: true; port: number} | {ok: false; error: string}>;
+  closePhoneTunnel?(phoneId: string): Promise<void>;
+  phoneTunnels?(): Promise<Record<string, number>>;
+  /** True in a copy that runs a workspace on a Scout cloud machine. */
+  isRunner?: boolean;
+  runnerSession?():
+    Promise<{ok: true; org: string; access_token: string; refresh_token: string} | {ok: false; error: string} | null>;
+  phoneView?(payload: {ticketUrl: string; action: 'screen' | 'input'; body?: unknown}):
+    Promise<{ok: true; jpeg?: string} | {ok: false; status?: number; error: string}>;
   onLeadStep?(callback: (payload: {jobId: string; step: number; label: string; jpeg: string | null}) => void): () => void;
   // Returns as soon as the run is registered, NOT when it finishes: a real run
   // is minutes long, so anything that awaited completion would look like a hang.

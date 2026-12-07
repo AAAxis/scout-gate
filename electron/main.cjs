@@ -2,6 +2,24 @@ const {
   app, BrowserWindow, Notification, dialog, ipcMain, nativeImage, nativeTheme, shell,
 } = require('electron');
 const {autoUpdater} = require('electron-updater');
+
+// Runner mode: this copy runs one workspace on a Scout cloud machine, under a
+// Windows user of its own (see runner/supervisor.mjs). SCOUT_RUNNER_CONFIG
+// names a JSON file only that user can read: {api, runner, org, token}. The
+// renderer trades the token for the workspace runner's Supabase session; the
+// machine's supervisor, not electron-updater, keeps the app current; and the
+// local automation API stays off, since a loopback port on a shared machine
+// would be reachable from every other workspace's Windows user.
+const RUNNER_CONFIG = (() => {
+  const file = process.env.SCOUT_RUNNER_CONFIG;
+  if (!file) return null;
+  try {
+    const cfg = JSON.parse(require('fs').readFileSync(file, 'utf8'));
+    return cfg && cfg.runner && cfg.org && cfg.token && cfg.api ? cfg : null;
+  } catch {
+    return null;
+  }
+})();
 const {spawn, spawnSync} = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -61,6 +79,7 @@ const automationConnectors = require('./automation/connectors.cjs');
 const telegramLink = require('./telegram-link.cjs');
 const automationNotify = require('./automation/notify.cjs');
 const {runLeadSearch} = require('./leads/search.cjs');
+const phones = require('./phones.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
   createRunTokens, handleAutomationListFromPage, handleCancelRunFromPage,
@@ -4770,6 +4789,32 @@ ipcMain.handle('scout:run-lead-search',
       }
     });
 
+// Cloud Android phones: the website's API (main has no CORS problem) and the
+// local ADB tunnel. electron/phones.cjs.
+ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
+ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
+ipcMain.handle('scout:phone-tunnel-close', async (_event, {phoneId}) => phones.closeTunnel(phoneId));
+ipcMain.handle('scout:phone-tunnels', async () => phones.openTunnels());
+ipcMain.handle('scout:runner-session', async () => {
+  if (!RUNNER_CONFIG) return null;
+  try {
+    const res = await fetch(`${RUNNER_CONFIG.api.replace(/\/$/, '')}/api/runners/session`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({runner: RUNNER_CONFIG.runner, org: RUNNER_CONFIG.org, token: RUNNER_CONFIG.token}),
+      signal: AbortSignal.timeout(20000),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return {ok: false, error: body.message || body.error || `HTTP ${res.status}`};
+    return {ok: true, org: RUNNER_CONFIG.org, access_token: body.access_token, refresh_token: body.refresh_token};
+  } catch (error) {
+    return {ok: false, error: error instanceof Error ? error.message : String(error)};
+  }
+});
+
+ipcMain.handle('scout:phone-view', async (_event, payload) => phones.phoneView(payload || {}));
+app.on('will-quit', () => phones.closeAll());
+
 ipcMain.handle('scout:active-automation-runs', async () => automationRunner.activeRuns());
 
 ipcMain.handle('scout:read-run-screenshot', async (_event, {runId, name}) => {
@@ -6141,7 +6186,7 @@ function startAutomationApiServer() {
 }
 
 app.whenReady().then(() => {
-  configureAutoUpdater();
+  if (!RUNNER_CONFIG) configureAutoUpdater();
   createWindow();
   // Name the installed build before any network call, so the Updates page has
   // something true to show offline instead of a blank.
@@ -6165,7 +6210,9 @@ app.whenReady().then(() => {
     handleDeepLink(initialLink);
   }
 });
-app.whenReady().then(startAutomationApiServer);
+app.whenReady().then(() => {
+  if (!RUNNER_CONFIG) startAutomationApiServer();
+});
 
 // Run artifacts are PNGs, so they get a shorter life than the 30-day Trash
 // contract rows do. Deferred off the startup path: this walks a directory that

@@ -54,6 +54,11 @@ export function useAutomationScheduler(
       if (!org || !signed) {
         return;
       }
+      // Schedules fire on whichever install runs the workspace's jobs: its
+      // cloud machine, or members' desktop apps when it chose the desktop.
+      if (!(await db.runners.shouldRunJobs(org).catch(() => false))) {
+        return;
+      }
       const now = new Date();
       for (const automation of cloud.automations) {
         const schedule = automation.schedule;
