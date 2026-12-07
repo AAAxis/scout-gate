@@ -17,6 +17,7 @@ import {
 import * as orgsDb from './db/orgs';
 import {describeDbError} from './db/errors';
 import {supabase} from './supabase';
+import {native} from './native';
 import type {ScoutOrg, OrgMembership, OrgRole} from './types';
 import type {TableLayouts} from './tables/columns';
 
@@ -254,9 +255,25 @@ export function OrgProvider({children}: {children: ReactNode}) {
         applyUser(next);
       }
     };
-    void supabase.auth.getUser().then(({data}) => apply(data.user || null));
-    const {data: subscription} = supabase.auth.onAuthStateChange((_event, session) => {
+    // A cloud runner signs itself in as its workspace's runner user, and again
+    // whenever that session is lost; nobody is there to see a sign-in screen.
+    const client = supabase;
+    const runnerSignIn = async () => {
+      const out = await native?.runnerSession?.();
+      if (out && out.ok) {
+        await client.auth.setSession({access_token: out.access_token, refresh_token: out.refresh_token});
+      } else if (!cancelled) {
+        setTimeout(() => void runnerSignIn(), 30_000);
+      }
+    };
+    if (native?.isRunner) {
+      void client.auth.getUser().then(({data}) => (data.user ? apply(data.user) : runnerSignIn()));
+    } else {
+      void client.auth.getUser().then(({data}) => apply(data.user || null));
+    }
+    const {data: subscription} = client.auth.onAuthStateChange((event, session) => {
       apply(session?.user || null);
+      if (native?.isRunner && event === 'SIGNED_OUT' && !cancelled) void runnerSignIn();
     });
     return () => {
       cancelled = true;
