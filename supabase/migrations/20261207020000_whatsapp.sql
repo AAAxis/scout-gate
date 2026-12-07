@@ -34,8 +34,10 @@ create table if not exists public.whatsapp_messages (
 create index if not exists whatsapp_messages_org_idx on public.whatsapp_messages (org_id, created_at desc);
 create index if not exists whatsapp_messages_thread_idx on public.whatsapp_messages (org_id, phone, created_at desc);
 -- The bridge replays on reconnect; its message id is the stable identity.
+-- Not partial (NULLs stay distinct), so ON CONFLICT (org_id, provider_id) can use it.
+drop index if exists public.whatsapp_messages_once;
 create unique index if not exists whatsapp_messages_once
-  on public.whatsapp_messages (org_id, provider_id) where provider_id is not null;
+  on public.whatsapp_messages (org_id, provider_id);
 
 alter table public.whatsapp_accounts enable row level security;
 alter table public.whatsapp_messages enable row level security;
