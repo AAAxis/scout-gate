@@ -178,7 +178,7 @@ export function subscribeQueued(
 }
 
 // One step of a running search, for the website's live view: the screenshot
-// goes to the private lead-shots bucket at <org>/<job>/<step>.jpg, then a
+// goes to the private lead-shots bucket at <org>/<job>/<step>-<time>.jpg, then a
 // lead_job_steps row points at it. Schema: 20261207060000_lead_job_steps.sql.
 export async function addStep(
     orgId: string, jobId: string, step: number, label: string, jpegBase64: string | null): Promise<void> {
@@ -186,7 +186,8 @@ export async function addStep(
   let shotPath: string | null = null;
   if (jpegBase64) {
     const bytes = Uint8Array.from(atob(jpegBase64), (c) => c.charCodeAt(0));
-    const path = `${orgId}/${jobId}/${step}.jpg`;
+    // Unique per capture: a re-run job must not collide with its earlier shots.
+    const path = `${orgId}/${jobId}/${step}-${Date.now()}.jpg`;
     const {error} = await client.storage.from('lead-shots')
         .upload(path, bytes, {contentType: 'image/jpeg', upsert: false});
     if (!error) {

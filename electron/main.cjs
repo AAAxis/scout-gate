@@ -4197,7 +4197,35 @@ async function resolveProfileCdp(profileId) {
   } catch {
     // No file, unreadable, or nothing listening -- not running.
   }
+  // A window launched with a fixed --remote-debugging-port writes no
+  // DevToolsActivePort, so after a restart of this app it looked undrivable
+  // ("open in a window Scout Web can't drive"). Its port is in its own
+  // command line: read it from there.
+  const port = debugPortFromProcess(profileId);
+  if (port && await cdpAlive(port)) {
+    automationLaunches.set(profileId, {pid: null, port, launchedByKeyId: null});
+    return {running: true, cdpUrl: `http://127.0.0.1:${port}`, pid: null, launchedByKeyId: null};
+  }
   return {running: false, cdpUrl: null, pid: null, launchedByKeyId: null};
+}
+
+// The --remote-debugging-port of this profile's browser process, if any.
+// macOS and Linux only (ps); Windows answers null.
+function debugPortFromProcess(profileId) {
+  if (process.platform === 'win32' || !/^[A-Za-z0-9-]{8,64}$/.test(String(profileId || ''))) {
+    return null;
+  }
+  const result = spawnSync('/bin/ps', ['-axww', '-o', 'command='], {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024});
+  for (const line of (result.stdout || '').split('\n')) {
+    if (!line.includes(`--monti-profile-id=${profileId}`) || line.includes('--type=')) {
+      continue;
+    }
+    const match = line.match(/--remote-debugging-port=(\d{2,5})/);
+    if (match) {
+      return Number(match[1]);
+    }
+  }
+  return null;
 }
 
 // May this key see (drive, close, re-adopt) this running session?

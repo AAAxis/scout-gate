@@ -49,6 +49,29 @@ function readPosts(network) {
   };
   const out = [];
   if (network === 'linkedin') {
+    // Current LinkedIn (late 2026): obfuscated classes; a post is a list item
+    // whose componentkey starts "update-card", its text an expandable box. The
+    // card carries no link to the post itself, so the author's link stands in.
+    const isTime = (t) => /^\d+\s*(s|m|h|d|w|mo|y|yr)\b/i.test(t);
+    for (const el of document.querySelectorAll('[role="listitem"][componentkey^="update-card"]')) {
+      const people = [...el.querySelectorAll('a[href*="/in/"], a[href*="/company/"]')];
+      const author = people[0] ? people[0].getAttribute('href') : null;
+      const own = people.filter((a) => a.getAttribute('href') === author)
+          .map((a) => clean(a.innerText).split('\n')[0]).filter(Boolean);
+      const name = own.find((t) => !isTime(t)) || '';
+      const headline = own.find((t) => t !== name && !isTime(t) && t.length > 15) || '';
+      const text = el.querySelector('[data-testid="expandable-text-box"]');
+      const photo = [...el.querySelectorAll('img')].find((img) => /^View /.test(img.alt || ''));
+      out.push({
+        name,
+        headline,
+        profileUrl: author ? abs(author) : null,
+        url: null,
+        text: clean(text?.innerText ?? ''),
+        photo: photo?.src ?? null,
+      });
+    }
+    // The older markup, while LinkedIn still serves it to some accounts.
     for (const el of document.querySelectorAll('[data-urn^="urn:li:activity"], .feed-shared-update-v2')) {
       const urn = el.getAttribute('data-urn') || el.querySelector('[data-urn]')?.getAttribute('data-urn');
       const actor = el.querySelector('.update-components-actor__title span[aria-hidden="true"], .update-components-actor__name span[aria-hidden="true"], .update-components-actor__title');
@@ -86,8 +109,20 @@ function readPosts(network) {
 
 // The same key the bridge used: a post found twice is one lead.
 function dedupeKey(post) {
-  return crypto.createHash('sha1').update(post.url || post.text || '').digest('hex').slice(0, 24);
+  const basis = post.url || (post.profileUrl || '') + '\n' + (post.text || '');
+  return crypto.createHash('sha1').update(basis).digest('hex').slice(0, 24);
 }
+
+// Scroll whatever actually scrolls: LinkedIn now scrolls <main id="workspace">,
+// not the window, so window.scrollBy alone moved nothing.
+const SCROLL_JS = `(() => {
+  const all = [document.scrollingElement, ...document.querySelectorAll('main, [role="main"], div')];
+  const box = all.filter((e) => e && e.scrollHeight > e.clientHeight + 200 &&
+      (e === document.scrollingElement || /(auto|scroll)/.test(getComputedStyle(e).overflowY)))
+      .sort((a, b) => b.clientHeight - a.clientHeight)[0];
+  (box || document.scrollingElement).scrollBy(0, 2500);
+  window.scrollBy(0, 2500);
+})()`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -192,7 +227,7 @@ async function runLeadSearch({cdpUrl, network, query, profileName, onStep}) {
       throw notSignedIn(profileName, network);
     }
     for (let i = 0; i < SCROLLS; i++) {
-      await evaluate(session, 'window.scrollBy(0, 2500)');
+      await evaluate(session, SCROLL_JS);
       await sleep(SCROLL_PAUSE_MS);
       await step(`Scrolled results (${i + 1}/${SCROLLS})`);
     }

@@ -36,6 +36,7 @@ import type {WorkspaceValue} from '../workspace/WorkspaceProvider';
 // keeps a free workspace from holding a Realtime channel it can never use.
 const LEAD_PLANS = new Set(['base', 'pro', 'team', 'enterprise']);
 
+const PROFILES_WAIT_MS = 20_000;
 const ABANDONED_AFTER_MS = 5 * 60 * 1000;
 
 function trimmed(value: string | null | undefined, max: number): string | null {
@@ -153,6 +154,16 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       if (!NETWORK_LABEL[network]) {
         await fail(`Unknown network "${job.network}".`);
         return;
+      }
+      // A job queued while the app was closed is claimed on start, often before
+      // the workspace's profiles have loaded: wait for them (bounded) rather
+      // than fail it as "no profile for LinkedIn".
+      for (let waited = 0; waited < PROFILES_WAIT_MS; waited += 500) {
+        const {data} = workspaceRef.current;
+        if (data.orgId === activeOrgId && !data.loading && data.state.profiles.length > 0) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
       }
       const {state} = workspaceRef.current.data;
       const profile = pickLeadProfile(state.profiles, network, readLeadProfileDefaults(activeOrgId));
