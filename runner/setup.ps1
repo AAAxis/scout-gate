@@ -31,7 +31,7 @@ icacls "$root\orgs" /grant 'Users:(X)' | Out-Null
 [System.IO.File]::WriteAllBytes("$root\supervisor.mjs", [Convert]::FromBase64String($SupervisorB64))
 
 $task = 'ScoutRunnerSupervisor'
-schtasks /End /TN $task 2>$null | Out-Null
+Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
 $action = New-ScheduledTaskAction -Execute $node -Argument "`"$root\supervisor.mjs`"" -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable
