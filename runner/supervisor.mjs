@@ -43,9 +43,9 @@ function log(...args) {
   } catch {}
 }
 
-async function sh(file, args, {ok = [0]} = {}) {
+async function sh(file, args, {ok = [0], env} = {}) {
   try {
-    const out = await run(file, args, {windowsHide: true, maxBuffer: 8 * 1024 * 1024});
+    const out = await run(file, args, {windowsHide: true, maxBuffer: 8 * 1024 * 1024, env: env ? {...process.env, ...env} : process.env});
     return {code: 0, out: out.stdout};
   } catch (error) {
     if (ok.includes(error.code)) return {code: error.code, out: error.stdout || ''};
@@ -53,7 +53,7 @@ async function sh(file, args, {ok = [0]} = {}) {
   }
 }
 
-const ps = (script) => sh('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+const ps = (script, env) => sh('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {env});
 
 async function call(method, route, body) {
   const res = await fetch(`${api}${route}`, {
@@ -98,8 +98,9 @@ async function ensureUser(user) {
   const exists = (await localUsers()).includes(user);
   if (!exists) {
     log('creating user', user);
-    await sh('net.exe', ['user', user, pw, '/add', '/passwordchg:no', '/expires:never', '/comment:Scout Web cloud runner']);
-    await sh('wmic.exe', ['useraccount', 'where', `name='${user}'`, 'set', 'PasswordExpires=false'], {ok: [0, 1]});
+    // The password goes through the environment, never a command line.
+    await ps(`$p = ConvertTo-SecureString $env:SW_PW -AsPlainText -Force; ` +
+      `New-LocalUser -Name '${user}' -Password $p -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires -Description 'Scout Web cloud runner' | Out-Null`, {SW_PW: pw});
     // Allowed to run a batch job (the scheduled task), nothing interactive.
     await ps(`$tmp = New-TemporaryFile; secedit /export /cfg $tmp.FullName /areas USER_RIGHTS | Out-Null; ` +
       `$c = Get-Content $tmp.FullName; $sid = (New-Object System.Security.Principal.NTAccount('${user}')).Translate([System.Security.Principal.SecurityIdentifier]).Value; ` +
@@ -134,7 +135,10 @@ async function taskState(user) {
 async function ensureTask(user, pw, launcher) {
   if ((await taskState(user)) === null) {
     log('creating task for', user);
-    await sh('schtasks.exe', ['/Create', '/TN', taskName(user), '/TR', `"${launcher}"`, '/SC', 'ONSTART', '/RU', user, '/RP', pw, '/RL', 'LIMITED', '/F']);
+    await ps(`$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c ""${launcher}""'; ` +
+      `$t = New-ScheduledTaskTrigger -AtStartup; ` +
+      `$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1); ` +
+      `Register-ScheduledTask -TaskName '${taskName(user)}' -Action $a -Trigger $t -Settings $s -User '${user}' -Password $env:SW_PW -RunLevel Limited -Force | Out-Null`, {SW_PW: pw});
   }
   if ((await taskState(user)) !== 'running') {
     log('starting', user);
