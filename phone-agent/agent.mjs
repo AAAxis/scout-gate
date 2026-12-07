@@ -1,0 +1,190 @@
+// Scout Web phone agent: one per phone host VM.
+//
+// Runs Android phones as Redroid containers and carries their ADB over an
+// authenticated WebSocket, so no ADB port is ever open to the internet (Redroid
+// ADB has no login: an open port is a phone anyone can take over).
+//
+//   Only scoutweb.one's server calls the HTTP API (Bearer AGENT_SECRET):
+//     GET    /health
+//     GET    /phones                  -> [{id, port, state, booted}]
+//     POST   /phones {id, android?}   -> {id, port}
+//     DELETE /phones/:id
+//     GET    /phones/:id/screen       -> PNG
+//   The desktop app opens the tunnel with a short-lived ticket Scout Web signs:
+//     GET    /adb/:id?ticket=<payload>.<sig>   (WebSocket; bytes <-> 127.0.0.1:port)
+//   ticket payload = base64url(JSON {phone, exp}); sig = HMAC-SHA256(AGENT_SECRET).
+//
+// Listens on 127.0.0.1:8090 behind Caddy, which terminates TLS.
+
+import http from 'node:http';
+import net from 'node:net';
+import crypto from 'node:crypto';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {WebSocketServer} from 'ws';
+
+const run = promisify(execFile);
+const SECRET = process.env.AGENT_SECRET || '';
+const PORT = Number(process.env.AGENT_PORT || 8090);
+const MAX_PHONES = Number(process.env.MAX_PHONES || 8);
+const PORT_BASE = 5600;
+const IMAGES = {
+  '13': 'redroid/redroid:13.0.0-latest',
+  '12': 'redroid/redroid:12.0.0_64only-latest',
+  '11': 'redroid/redroid:11.0.0-latest',
+};
+const ID = /^[a-z0-9-]{8,64}$/;
+
+if (SECRET.length < 32) {
+  console.error('AGENT_SECRET (32+ chars) is required');
+  process.exit(1);
+}
+
+const name = (id) => `phone-${id}`;
+const docker = (...args) => run('docker', args, {timeout: 120000, maxBuffer: 32 * 1024 * 1024});
+const adbTarget = (port) => `127.0.0.1:${port}`;
+
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+function authorized(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') && safeEqual(header.slice(7), SECRET);
+}
+
+function readTicket(ticket) {
+  const [payload, sig] = String(ticket || '').split('.');
+  if (!payload || !sig) return null;
+  const want = crypto.createHmac('sha256', SECRET).update(payload).digest('base64url');
+  if (!safeEqual(sig, want)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return data.exp * 1000 > Date.now() ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+// Every phone container: name phone-<id>, ADB published on 127.0.0.1:<port>.
+async function listPhones() {
+  const {stdout} = await docker('ps', '-a', '--filter', 'name=^phone-', '--format', '{{.Names}}\t{{.State}}\t{{.Ports}}');
+  return stdout.split('\n').filter(Boolean).map((line) => {
+    const [n, state, ports] = line.split('\t');
+    const port = Number((ports.match(/127\.0\.0\.1:(\d+)->5555/) || [])[1]) || null;
+    return {id: n.slice('phone-'.length), state, port};
+  });
+}
+
+async function booted(port) {
+  try {
+    await run('adb', ['connect', adbTarget(port)], {timeout: 5000});
+    const {stdout} = await run('adb', ['-s', adbTarget(port), 'shell', 'getprop', 'sys.boot_completed'], {timeout: 5000});
+    return stdout.trim() === '1';
+  } catch {
+    return false;
+  }
+}
+
+async function createPhone(id, android) {
+  const phones = await listPhones();
+  if (phones.some((p) => p.id === id)) return phones.find((p) => p.id === id);
+  if (phones.length >= MAX_PHONES) throw Object.assign(new Error('HOST_FULL'), {status: 409});
+  const used = new Set(phones.map((p) => p.port));
+  let port = PORT_BASE;
+  while (used.has(port)) port++;
+  const image = IMAGES[String(android || '13')] || IMAGES['13'];
+  await docker('run', '-d', '--privileged', '--restart', 'unless-stopped', '--name', name(id),
+      '--memory', '3g', '--cpus', '1.5', '-p', `127.0.0.1:${port}:5555`,
+      '-v', `phone-data-${id}:/data`, image,
+      'androidboot.redroid_width=720', 'androidboot.redroid_height=1280', 'androidboot.redroid_dpi=320');
+  return {id, port};
+}
+
+async function deletePhone(id) {
+  await docker('rm', '-f', name(id)).catch(() => undefined);
+  await docker('volume', 'rm', '-f', `phone-data-${id}`).catch(() => undefined);
+}
+
+async function portOf(id) {
+  return (await listPhones()).find((p) => p.id === id)?.port ?? null;
+}
+
+const send = (res, status, body, type = 'application/json') => {
+  res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store'});
+  res.end(type === 'application/json' ? JSON.stringify(body) : body);
+};
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 10000) throw Object.assign(new Error('TOO_LARGE'), {status: 413});
+  }
+  return raw ? JSON.parse(raw) : {};
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://agent');
+  try {
+    if (url.pathname === '/health') return send(res, 200, {ok: true});
+    if (!authorized(req)) return send(res, 401, {error: 'UNAUTHORIZED'});
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts[0] !== 'phones') return send(res, 404, {error: 'NOT_FOUND'});
+    if (parts.length === 1 && req.method === 'GET') {
+      const phones = await listPhones();
+      for (const p of phones) p.booted = p.port && p.state === 'running' ? await booted(p.port) : false;
+      return send(res, 200, {phones, max: MAX_PHONES});
+    }
+    if (parts.length === 1 && req.method === 'POST') {
+      const {id, android} = await readJson(req);
+      if (!ID.test(String(id))) return send(res, 400, {error: 'BAD_ID'});
+      return send(res, 201, await createPhone(id, android));
+    }
+    const id = parts[1];
+    if (!ID.test(String(id))) return send(res, 400, {error: 'BAD_ID'});
+    if (parts.length === 2 && req.method === 'DELETE') {
+      await deletePhone(id);
+      return send(res, 200, {ok: true});
+    }
+    if (parts[2] === 'screen' && req.method === 'GET') {
+      const port = await portOf(id);
+      if (!port) return send(res, 404, {error: 'NOT_FOUND'});
+      await run('adb', ['connect', adbTarget(port)], {timeout: 5000}).catch(() => undefined);
+      const {stdout} = await run('adb', ['-s', adbTarget(port), 'exec-out', 'screencap', '-p'],
+          {timeout: 15000, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024});
+      return send(res, 200, stdout, 'image/png');
+    }
+    return send(res, 404, {error: 'NOT_FOUND'});
+  } catch (error) {
+    console.error(req.method, url.pathname, error.message);
+    return send(res, error.status || 500, {error: error.status ? error.message : 'AGENT_ERROR'});
+  }
+});
+
+// ADB tunnel: the WebSocket carries raw ADB bytes to the phone's local port.
+const wss = new WebSocketServer({noServer: true, maxPayload: 4 * 1024 * 1024});
+server.on('upgrade', async (req, socket, head) => {
+  const url = new URL(req.url, 'http://agent');
+  const match = url.pathname.match(/^\/adb\/([a-z0-9-]{8,64})$/);
+  const ticket = match && readTicket(url.searchParams.get('ticket'));
+  const port = ticket && ticket.phone === match[1] ? await portOf(match[1]) : null;
+  if (!port) {
+    socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const tcp = net.connect(port, '127.0.0.1');
+    tcp.on('data', (data) => ws.readyState === ws.OPEN && ws.send(data));
+    ws.on('message', (data) => tcp.write(data));
+    const close = () => { tcp.destroy(); ws.close(); };
+    tcp.on('error', close);
+    tcp.on('close', close);
+    ws.on('close', close);
+    ws.on('error', close);
+  });
+});
+
+server.listen(PORT, '127.0.0.1', () => console.log(`phone agent on 127.0.0.1:${PORT}`));

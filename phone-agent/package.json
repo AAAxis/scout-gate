@@ -1,0 +1,10 @@
+{
+  "name": "scout-phone-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs Redroid Android phones on a host VM for Scout Web; ADB over an authenticated WebSocket.",
+  "main": "agent.mjs",
+  "type": "module",
+  "scripts": { "start": "node agent.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -61,6 +61,10 @@ contextBridge.exposeInMainWorld('scoutNative', {
   quitReady: () => ipcRenderer.send('scout:quit-ready'),
   profileWindowOpen: (profileId) => ipcRenderer.invoke('scout:profile-window-open', {profileId}),
   runLeadSearch: (payload) => ipcRenderer.invoke('scout:run-lead-search', payload),
+  phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
+  openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),
+  closePhoneTunnel: (phoneId) => ipcRenderer.invoke('scout:phone-tunnel-close', {phoneId}),
+  phoneTunnels: () => ipcRenderer.invoke('scout:phone-tunnels'),
   onLeadStep: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('scout:lead-step', listener);

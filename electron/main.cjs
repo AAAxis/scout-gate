@@ -61,6 +61,7 @@ const automationConnectors = require('./automation/connectors.cjs');
 const telegramLink = require('./telegram-link.cjs');
 const automationNotify = require('./automation/notify.cjs');
 const {runLeadSearch} = require('./leads/search.cjs');
+const phones = require('./phones.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
   createRunTokens, handleAutomationListFromPage, handleCancelRunFromPage,
@@ -4769,6 +4770,14 @@ ipcMain.handle('scout:run-lead-search',
         }
       }
     });
+
+// Cloud Android phones: the website's API (main has no CORS problem) and the
+// local ADB tunnel. electron/phones.cjs.
+ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
+ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
+ipcMain.handle('scout:phone-tunnel-close', async (_event, {phoneId}) => phones.closeTunnel(phoneId));
+ipcMain.handle('scout:phone-tunnels', async () => phones.openTunnels());
+app.on('will-quit', () => phones.closeAll());
 
 ipcMain.handle('scout:active-automation-runs', async () => automationRunner.activeRuns());
 
