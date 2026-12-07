@@ -95,6 +95,18 @@ export type SessionPanelData = {
   automations: Array<{id: string; name: string}>;
 };
 
+// One post a lead search read off a network's search page. electron/leads/search.cjs.
+export type LeadSearchPost = {
+  name?: string;
+  headline?: string;
+  url?: string | null;
+  profileUrl?: string | null;
+  text?: string;
+  photo?: string | null;
+  // sha1(url || text), the leads.dedupe_key.
+  dedupeKey: string;
+};
+
 export type CookieFileSelection = {
   path: string;
   name?: string;
@@ -418,6 +430,33 @@ type ScoutNative = {
     cdpUrl?: string;
     error?: string;
   }>;
+  // Lead finder. `deviceLabel` is what a claimed lead_jobs row's `runner`
+  // says. `runLeadSearch` searches one network in a profile that is already
+  // open at `cdpUrl` (in a tab of its own, closed afterwards) and resolves when
+  // the search is over -- tens of seconds, not minutes. `closeAfter` closes the
+  // window too, for a profile the search itself launched.
+  deviceLabel?(): Promise<string>;
+  // Desktop devices: this install's stable id and what the website lists it
+  // as. `onAppQuitting` fires once when the app is quitting; answer with
+  // `quitReady` (main waits at most 1.5 s).
+  deviceInfo?(): Promise<{deviceId: string; name: string; platform: string; version: string}>;
+  onAppQuitting?(callback: () => void): () => void;
+  quitReady?(): void;
+  // Whether any window of this profile is open, debuggable or not (pgrep on
+  // the launch marker; always false on Windows).
+  profileWindowOpen?(profileId: string): Promise<boolean>;
+  runLeadSearch?(payload: {
+    // When given, each step of the search arrives on onLeadStep with a JPEG
+    // (base64) of the tab, for the website's live view.
+    jobId?: string;
+    profileId: string;
+    profileName: string;
+    cdpUrl: string;
+    network: string;
+    query: string;
+    closeAfter: boolean;
+  }): Promise<{ok: true; posts: LeadSearchPost[]} | {ok: false; error: string}>;
+  onLeadStep?(callback: (payload: {jobId: string; step: number; label: string; jpeg: string | null}) => void): () => void;
   // Returns as soon as the run is registered, NOT when it finishes: a real run
   // is minutes long, so anything that awaited completion would look like a hang.
   startAutomationRun?(payload: {

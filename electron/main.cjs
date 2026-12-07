@@ -60,6 +60,7 @@ const automationAi = require('./automation/ai.cjs');
 const automationConnectors = require('./automation/connectors.cjs');
 const telegramLink = require('./telegram-link.cjs');
 const automationNotify = require('./automation/notify.cjs');
+const {runLeadSearch} = require('./leads/search.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
   createRunTokens, handleAutomationListFromPage, handleCancelRunFromPage,
@@ -3549,6 +3550,8 @@ ipcMain.handle('scout:install-update', async () => {
       return {ok: false, cancelled: true};
     }
   }
+  // The quit handshake below would hold this quit; an update install must not wait.
+  quitHandshakeDone = true;
   autoUpdater.quitAndInstall(false, true);
   return {ok: true};
 });
@@ -4194,7 +4197,35 @@ async function resolveProfileCdp(profileId) {
   } catch {
     // No file, unreadable, or nothing listening -- not running.
   }
+  // A window launched with a fixed --remote-debugging-port writes no
+  // DevToolsActivePort, so after a restart of this app it looked undrivable
+  // ("open in a window Scout Web can't drive"). Its port is in its own
+  // command line: read it from there.
+  const port = debugPortFromProcess(profileId);
+  if (port && await cdpAlive(port)) {
+    automationLaunches.set(profileId, {pid: null, port, launchedByKeyId: null});
+    return {running: true, cdpUrl: `http://127.0.0.1:${port}`, pid: null, launchedByKeyId: null};
+  }
   return {running: false, cdpUrl: null, pid: null, launchedByKeyId: null};
+}
+
+// The --remote-debugging-port of this profile's browser process, if any.
+// macOS and Linux only (ps); Windows answers null.
+function debugPortFromProcess(profileId) {
+  if (process.platform === 'win32' || !/^[A-Za-z0-9-]{8,64}$/.test(String(profileId || ''))) {
+    return null;
+  }
+  const result = spawnSync('/bin/ps', ['-axww', '-o', 'command='], {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024});
+  for (const line of (result.stdout || '').split('\n')) {
+    if (!line.includes(`--monti-profile-id=${profileId}`) || line.includes('--type=')) {
+      continue;
+    }
+    const match = line.match(/--remote-debugging-port=(\d{2,5})/);
+    if (match) {
+      return Number(match[1]);
+    }
+  }
+  return null;
 }
 
 // May this key see (drive, close, re-adopt) this running session?
@@ -4668,6 +4699,77 @@ ipcMain.handle('scout:test-connector', async (_event, {connector}) => {
 
 // A run that is in flight right now, so a reopened window can rejoin one that
 // started before it mounted rather than showing nothing.
+// ── lead finder ─────────────────────────────────────────────────────────────
+//
+// The renderer drains the workspace's lead_jobs queue (src/hooks/useLeadFinder.ts)
+// and does every Supabase write; this side only drives the browser, the same
+// split automation runs use. The renderer has already launched the profile
+// (or found it open) and hands over its debugging address.
+
+// What a job's `runner` column says ran it.
+ipcMain.handle('scout:device-label', async () => `Scout Web on ${os.hostname()}`.slice(0, 120));
+
+// This install's identity for the website's device list (desktop_heartbeat,
+// src/hooks/useDesktopHeartbeat.ts). A random id made once and kept in
+// settings.json, so it survives restarts and updates but is never derived from
+// anything about the machine.
+function desktopDeviceId() {
+  const settings = readSettings();
+  if (typeof settings.deviceId === 'string' && settings.deviceId.length >= 8) {
+    return settings.deviceId;
+  }
+  const deviceId = crypto.randomUUID();
+  writeSettings({...settings, deviceId});
+  return deviceId;
+}
+
+ipcMain.handle('scout:device-info', async () => ({
+  deviceId: desktopDeviceId(),
+  name: os.hostname().slice(0, 120),
+  platform: process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : 'Linux',
+  version: app.getVersion(),
+}));
+
+// Is a window for this profile open at all, debuggable or not? A lead search
+// must not launch over one: the launch path pkills the profile first, which
+// would close a window the user opened by hand (those get no debugging port
+// unless they carry automations). Unknown on Windows, where it answers false.
+ipcMain.handle('scout:profile-window-open', async (_event, {profileId}) => {
+  if (!profileId || process.platform === 'win32') {
+    return false;
+  }
+  const result = spawnSync('/usr/bin/pgrep', ['-f', `monti-profile-id=${profileId}`], {encoding: 'utf8'});
+  return result.status === 0 && Boolean(result.stdout.trim());
+});
+
+ipcMain.handle('scout:run-lead-search',
+    async (event, {jobId, profileId, profileName, cdpUrl, network, query, closeAfter}) => {
+      drivingState.runActive(profileId, 'Lead search');
+      let stepNo = 0;
+      // Each step, with its screenshot, goes to the renderer, which uploads it
+      // for the website's live view of the search.
+      const onStep = jobId ? (label, jpeg) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('scout:lead-step', {jobId, step: stepNo++, label, jpeg});
+        }
+      } : undefined;
+      try {
+        const posts = await runLeadSearch({cdpUrl, network, query, profileName, onStep});
+        return {ok: true, posts};
+      } catch (error) {
+        return {ok: false, error: error?.message || String(error)};
+      } finally {
+        drivingState.idle(profileId);
+        // Only a window this search opened. One the user already had open is
+        // theirs; the search used its own tab and has closed it.
+        if (closeAfter) {
+          if (!killAutomationLaunch(profileId)) {
+            killStaleProfileProcess(profileId);
+          }
+        }
+      }
+    });
+
 ipcMain.handle('scout:active-automation-runs', async () => automationRunner.activeRuns());
 
 ipcMain.handle('scout:read-run-screenshot', async (_event, {runId, name}) => {
@@ -6081,6 +6183,28 @@ app.whenReady().then(() => {
 // Tokens live in memory only -- they are never written to automation-keys.json
 // and never logged -- so quitting is already the end of them. Cleared
 // explicitly so a future change that persists this map has to think about it.
+// On quit, give the renderer a moment to tell the website this device signed
+// off (desktop_signed_out) -- main never talks to Supabase. Held at most 1.5 s;
+// a renderer that never answers only means the site shows "last seen" a minute
+// later than it could.
+let quitHandshakeDone = false;
+app.on('before-quit', (event) => {
+  const win = mainWindow;
+  if (quitHandshakeDone || !win || win.isDestroyed()) {
+    return;
+  }
+  quitHandshakeDone = true;
+  event.preventDefault();
+  const finish = () => {
+    clearTimeout(timer);
+    ipcMain.removeListener('scout:quit-ready', finish);
+    app.quit();
+  };
+  const timer = setTimeout(finish, 1500);
+  ipcMain.once('scout:quit-ready', finish);
+  win.webContents.send('scout:app-quitting');
+});
+
 app.on('will-quit', () => {
   runTokens.clear();
   // The border states are NOT memory only: each is a file in a profile's tree,

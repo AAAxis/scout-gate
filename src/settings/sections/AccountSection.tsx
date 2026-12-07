@@ -7,6 +7,7 @@
 import {useRef, useState} from 'react';
 import {Camera, LogOut, Trash2} from 'lucide-react';
 import * as account from '../../db/account';
+import {reportDesktopSignedOut} from '../../hooks/useDesktopHeartbeat';
 import {formatDate, initials} from '../../lib/text';
 import {useOrg} from '../../org';
 import {SettingsGroup, SettingsRow, SettingsValue} from '../rows';
@@ -110,6 +111,8 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
   async function signOutEverywhere() {
     setSignOutBusy(true);
     try {
+      // While the session still exists: the device list hears this sign-off.
+      await reportDesktopSignedOut();
       await account.signOutEverywhere();
       // signOut({scope: 'global'}) ends this session too, so the app has to run
       // the same teardown it does for an ordinary sign-out.

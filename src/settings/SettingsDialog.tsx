@@ -10,7 +10,7 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  CreditCard, PackageOpen, Palette, SlidersHorizontal, User, X,
+  CreditCard, PackageOpen, Palette, Search, SlidersHorizontal, User, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ReleaseNotes, ResourceState, UpdateState} from '../native';
@@ -19,11 +19,12 @@ import {useWorkspace} from '../workspace/WorkspaceProvider';
 import {AccountSection} from './sections/AccountSection';
 import {AppearanceSection} from './sections/AppearanceSection';
 import {GeneralSection} from './sections/GeneralSection';
+import {LeadFinderSection} from './sections/LeadFinderSection';
 import {PlanUsageSection} from './sections/PlanUsageSection';
 import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'appearance' | 'general' | 'updates';
+  'account' | 'plan' | 'appearance' | 'general' | 'leads' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -40,6 +41,7 @@ const SECTIONS: SectionDef[] = [
   // and moved to Automations → Connectors, taking the group with them.
   {id: 'appearance', label: 'Appearance', group: 'App', icon: Palette},
   {id: 'general', label: 'General', group: 'App', icon: SlidersHorizontal},
+  {id: 'leads', label: 'Lead finder', group: 'App', icon: Search},
   // Both programs live here now -- the launcher and the browser it starts --
   // so the label names the job rather than one of the two things it covers.
   {id: 'updates', label: 'Updates', group: 'App', icon: PackageOpen},
@@ -206,6 +208,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 browserPath={props.resourceState?.browserPath || ''}
               />
             )}
+            {active === 'leads' && <LeadFinderSection />}
             {active === 'updates' && (
               <UpdatesSection
                 onCheckBrowser={props.onCheckBrowser}

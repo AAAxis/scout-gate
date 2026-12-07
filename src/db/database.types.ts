@@ -568,6 +568,141 @@ export type Database = {
           },
         ]
       }
+      lead_jobs: {
+        Row: {
+          chat_id: string | null
+          created_at: string
+          created_by: string | null
+          error: string | null
+          finished_at: string | null
+          found: number
+          id: string
+          network: string
+          org_id: string
+          profile_id: string | null
+          query: string
+          runner: string | null
+          started_at: string | null
+          status: string
+        }
+        Insert: {
+          chat_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          network: string
+          org_id: string
+          profile_id?: string | null
+          query: string
+          runner?: string | null
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          chat_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          network?: string
+          org_id?: string
+          profile_id?: string | null
+          query?: string
+          runner?: string | null
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_jobs_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "lead_chats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_jobs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads: {
+        Row: {
+          body: string | null
+          created_at: string
+          dedupe_key: string
+          draft: string | null
+          headline: string | null
+          id: string
+          job_id: string | null
+          name: string | null
+          network: string
+          org_id: string
+          photo: string | null
+          profile_url: string | null
+          query: string | null
+          status: string
+          url: string | null
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          dedupe_key: string
+          draft?: string | null
+          headline?: string | null
+          id?: string
+          job_id?: string | null
+          name?: string | null
+          network: string
+          org_id: string
+          photo?: string | null
+          profile_url?: string | null
+          query?: string | null
+          status?: string
+          url?: string | null
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          dedupe_key?: string
+          draft?: string | null
+          headline?: string | null
+          id?: string
+          job_id?: string | null
+          name?: string | null
+          network?: string
+          org_id?: string
+          photo?: string | null
+          profile_url?: string | null
+          query?: string | null
+          status?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "lead_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_reads: {
         Row: {
           notification_id: string

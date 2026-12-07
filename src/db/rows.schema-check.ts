@@ -34,6 +34,8 @@ import type {
   CustomStatusRow,
   FolderRow,
   HandoffRow,
+  LeadJobRow,
+  LeadRow,
   NotificationReadRow,
   NotificationRow,
   OrgInviteRow,
@@ -75,6 +77,8 @@ const _automationStars: ColumnsExist<AutomationStarRow, Tables['automation_stars
 const _telegramPrefs: ColumnsExist<
   AutomationTelegramPrefRow, Tables['automation_telegram_prefs']['Row']> = true;
 const _userTelegram: ColumnsExist<UserTelegramRow, Tables['user_telegram']['Row']> = true;
+const _leadJobs: ColumnsExist<LeadJobRow, Tables['lead_jobs']['Row']> = true;
+const _leads: ColumnsExist<LeadRow, Tables['leads']['Row']> = true;
 /* eslint-enable @typescript-eslint/no-unused-vars */
 
 // OrgMemberIdentityRow is deliberately absent: it shapes the return of the
