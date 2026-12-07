@@ -3550,6 +3550,8 @@ ipcMain.handle('scout:install-update', async () => {
       return {ok: false, cancelled: true};
     }
   }
+  // The quit handshake below would hold this quit; an update install must not wait.
+  quitHandshakeDone = true;
   autoUpdater.quitAndInstall(false, true);
   return {ok: true};
 });
@@ -4678,6 +4680,27 @@ ipcMain.handle('scout:test-connector', async (_event, {connector}) => {
 
 // What a job's `runner` column says ran it.
 ipcMain.handle('scout:device-label', async () => `Scout Web on ${os.hostname()}`.slice(0, 120));
+
+// This install's identity for the website's device list (desktop_heartbeat,
+// src/hooks/useDesktopHeartbeat.ts). A random id made once and kept in
+// settings.json, so it survives restarts and updates but is never derived from
+// anything about the machine.
+function desktopDeviceId() {
+  const settings = readSettings();
+  if (typeof settings.deviceId === 'string' && settings.deviceId.length >= 8) {
+    return settings.deviceId;
+  }
+  const deviceId = crypto.randomUUID();
+  writeSettings({...settings, deviceId});
+  return deviceId;
+}
+
+ipcMain.handle('scout:device-info', async () => ({
+  deviceId: desktopDeviceId(),
+  name: os.hostname().slice(0, 120),
+  platform: process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : 'Linux',
+  version: app.getVersion(),
+}));
 
 // Is a window for this profile open at all, debuggable or not? A lead search
 // must not launch over one: the launch path pkills the profile first, which
@@ -6124,6 +6147,28 @@ app.whenReady().then(() => {
 // Tokens live in memory only -- they are never written to automation-keys.json
 // and never logged -- so quitting is already the end of them. Cleared
 // explicitly so a future change that persists this map has to think about it.
+// On quit, give the renderer a moment to tell the website this device signed
+// off (desktop_signed_out) -- main never talks to Supabase. Held at most 1.5 s;
+// a renderer that never answers only means the site shows "last seen" a minute
+// later than it could.
+let quitHandshakeDone = false;
+app.on('before-quit', (event) => {
+  const win = mainWindow;
+  if (quitHandshakeDone || !win || win.isDestroyed()) {
+    return;
+  }
+  quitHandshakeDone = true;
+  event.preventDefault();
+  const finish = () => {
+    clearTimeout(timer);
+    ipcMain.removeListener('scout:quit-ready', finish);
+    app.quit();
+  };
+  const timer = setTimeout(finish, 1500);
+  ipcMain.once('scout:quit-ready', finish);
+  win.webContents.send('scout:app-quitting');
+});
+
 app.on('will-quit', () => {
   runTokens.clear();
   // The border states are NOT memory only: each is a file in a profile's tree,

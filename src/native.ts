@@ -436,6 +436,12 @@ type ScoutNative = {
   // the search is over -- tens of seconds, not minutes. `closeAfter` closes the
   // window too, for a profile the search itself launched.
   deviceLabel?(): Promise<string>;
+  // Desktop devices: this install's stable id and what the website lists it
+  // as. `onAppQuitting` fires once when the app is quitting; answer with
+  // `quitReady` (main waits at most 1.5 s).
+  deviceInfo?(): Promise<{deviceId: string; name: string; platform: string; version: string}>;
+  onAppQuitting?(callback: () => void): () => void;
+  quitReady?(): void;
   // Whether any window of this profile is open, debuggable or not (pgrep on
   // the launch marker; always false on Windows).
   profileWindowOpen?(profileId: string): Promise<boolean>;

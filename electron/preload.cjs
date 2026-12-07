@@ -51,6 +51,14 @@ contextBridge.exposeInMainWorld('scoutNative', {
   // Lead finder (src/hooks/useLeadFinder.ts). The renderer owns the job and
   // the writes; main only drives the browser.
   deviceLabel: () => ipcRenderer.invoke('scout:device-label'),
+  // Desktop devices (src/hooks/useDesktopHeartbeat.ts).
+  deviceInfo: () => ipcRenderer.invoke('scout:device-info'),
+  onAppQuitting: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('scout:app-quitting', listener);
+    return () => ipcRenderer.removeListener('scout:app-quitting', listener);
+  },
+  quitReady: () => ipcRenderer.send('scout:quit-ready'),
   profileWindowOpen: (profileId) => ipcRenderer.invoke('scout:profile-window-open', {profileId}),
   runLeadSearch: (payload) => ipcRenderer.invoke('scout:run-lead-search', payload),
   cancelAutomationRun: (runId) => ipcRenderer.invoke('scout:cancel-automation-run', {runId}),

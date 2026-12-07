@@ -68,6 +68,7 @@ import {TRASH_FOLDER_ID} from './lib/trash';
 import {useApiKeys, useIntegrations} from './hooks/useApiKeys';
 import {useAutomationBridge} from './hooks/useAutomationBridge';
 import {useLeadFinder} from './hooks/useLeadFinder';
+import {reportDesktopSignedOut, useDesktopHeartbeat} from './hooks/useDesktopHeartbeat';
 import {
   useBackgroundProxyChecks, useFaviconWarmer, useOAuthApproval,
 } from './hooks/useBackgroundWork';
@@ -175,6 +176,8 @@ export function App() {
   useAutomationBridge(workspace);
   // Runs the lead searches scoutweb.one queues for this workspace.
   useLeadFinder(workspace);
+  // Reports this computer to scoutweb.one's device list while signed in.
+  useDesktopHeartbeat();
   useFaviconWarmer(workspace);
   useBackgroundProxyChecks(workspace, Boolean(org.email));
 
@@ -183,6 +186,7 @@ export function App() {
   const openAccountPage = (pathname: string) => void native?.openExternal?.(`${SITE_URL}${pathname}`);
 
   async function signOut() {
+    await reportDesktopSignedOut();
     await supabase?.auth.signOut();
     setSettingsOpen(false);
     editors.closeAll();

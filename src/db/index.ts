@@ -20,6 +20,7 @@ export * as automations from './automations';
 export * as bookmarks from './bookmarks';
 export * as connectors from './connectors';
 export * as cookieSets from './cookieSets';
+export * as desktopDevices from './desktopDevices';
 export * as extensions from './extensions';
 export * as folders from './folders';
 export * as leadJobs from './leadJobs';
