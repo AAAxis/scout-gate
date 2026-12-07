@@ -132,6 +132,12 @@ export function useLeadFinder(workspace: WorkspaceValue) {
     }
 
     async function runJob(activeOrgId: string, jobId: string) {
+      // The workspace runs its jobs on a cloud machine (or this is a person's
+      // app and it chose another): leave the job for the install that should.
+      if (!(await db.runners.shouldRunJobs(activeOrgId))) {
+        seen.delete(jobId);
+        return;
+      }
       const job = await db.leadJobs.claim(activeOrgId, jobId, runnerLabel);
       if (!job) {
         return; // another install took it, or it is no longer queued
