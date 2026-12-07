@@ -176,3 +176,31 @@ export function subscribeQueued(
     void client.removeChannel(channel);
   };
 }
+
+// One step of a running search, for the website's live view: the screenshot
+// goes to the private lead-shots bucket at <org>/<job>/<step>.jpg, then a
+// lead_job_steps row points at it. Schema: 20261207060000_lead_job_steps.sql.
+export async function addStep(
+    orgId: string, jobId: string, step: number, label: string, jpegBase64: string | null): Promise<void> {
+  const client = requireClient();
+  let shotPath: string | null = null;
+  if (jpegBase64) {
+    const bytes = Uint8Array.from(atob(jpegBase64), (c) => c.charCodeAt(0));
+    const path = `${orgId}/${jobId}/${step}.jpg`;
+    const {error} = await client.storage.from('lead-shots')
+        .upload(path, bytes, {contentType: 'image/jpeg', upsert: false});
+    if (!error) {
+      shotPath = path;
+    } else {
+      console.warn('[leads] screenshot upload failed', error.message);
+    }
+  }
+  const {error} = await client.from('lead_job_steps').insert({
+    org_id: orgId,
+    job_id: jobId,
+    step,
+    label: label.slice(0, 200),
+    shot_path: shotPath,
+  });
+  raise(error, 'leadJobs.addStep');
+}

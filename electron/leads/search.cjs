@@ -140,7 +140,9 @@ function notSignedIn(profileName, network) {
 // posts it read, each with its dedupe key. Throws a sentence a person can act
 // on ("Profile X isn't signed in to LinkedIn") rather than a protocol error
 // where it can.
-async function runLeadSearch({cdpUrl, network, query, profileName}) {
+// `onStep(label, jpegBase64)` is told about each step with a screenshot of the
+// tab, for the website's live view. Never fatal: a failed capture is skipped.
+async function runLeadSearch({cdpUrl, network, query, profileName, onStep}) {
   if (!SEARCH_URL[network]) {
     throw new Error(`Unknown network: ${network}`);
   }
@@ -149,6 +151,21 @@ async function runLeadSearch({cdpUrl, network, query, profileName}) {
     throw new Error('The browser did not open a tab for the search');
   }
   const session = new Session(await connect(target.webSocketDebuggerUrl));
+  const step = async (label) => {
+    if (!onStep) return;
+    let jpeg = null;
+    try {
+      const shot = await session.send('Page.captureScreenshot', {format: 'jpeg', quality: 55}, 10000);
+      jpeg = shot?.data || null;
+    } catch {
+      // A tab that can't paint right now still reports the step.
+    }
+    try {
+      await onStep(label, jpeg);
+    } catch {
+      // The live view is best effort.
+    }
+  };
   try {
     await session.send('Page.enable');
     await session.send('Runtime.enable');
@@ -167,14 +184,17 @@ async function runLeadSearch({cdpUrl, network, query, profileName}) {
     }
     await loaded;
     await sleep(SETTLE_MS);
+    await step(`Opened ${NETWORK_LABEL[network]} search for "${query}"`);
 
     const href = String(await evaluate(session, 'location.href') || '');
     if (/login|checkpoint|signin|authwall/i.test(href)) {
+      await step(`Not signed in to ${NETWORK_LABEL[network]}`);
       throw notSignedIn(profileName, network);
     }
     for (let i = 0; i < SCROLLS; i++) {
       await evaluate(session, 'window.scrollBy(0, 2500)');
       await sleep(SCROLL_PAUSE_MS);
+      await step(`Scrolled results (${i + 1}/${SCROLLS})`);
     }
 
     const posts = await evaluate(session,
@@ -188,6 +208,7 @@ async function runLeadSearch({cdpUrl, network, query, profileName}) {
       out.push({...post, dedupeKey: key});
       if (out.length >= MAX_POSTS) break;
     }
+    await step(out.length === 1 ? 'Read 1 post' : `Read ${out.length} posts`);
     return out;
   } finally {
     session.close();

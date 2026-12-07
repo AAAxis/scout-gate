@@ -446,6 +446,9 @@ type ScoutNative = {
   // the launch marker; always false on Windows).
   profileWindowOpen?(profileId: string): Promise<boolean>;
   runLeadSearch?(payload: {
+    // When given, each step of the search arrives on onLeadStep with a JPEG
+    // (base64) of the tab, for the website's live view.
+    jobId?: string;
     profileId: string;
     profileName: string;
     cdpUrl: string;
@@ -453,6 +456,7 @@ type ScoutNative = {
     query: string;
     closeAfter: boolean;
   }): Promise<{ok: true; posts: LeadSearchPost[]} | {ok: false; error: string}>;
+  onLeadStep?(callback: (payload: {jobId: string; step: number; label: string; jpeg: string | null}) => void): () => void;
   // Returns as soon as the run is registered, NOT when it finishes: a real run
   // is minutes long, so anything that awaited completion would look like a hang.
   startAutomationRun?(payload: {

@@ -4715,10 +4715,18 @@ ipcMain.handle('scout:profile-window-open', async (_event, {profileId}) => {
 });
 
 ipcMain.handle('scout:run-lead-search',
-    async (_event, {profileId, profileName, cdpUrl, network, query, closeAfter}) => {
+    async (event, {jobId, profileId, profileName, cdpUrl, network, query, closeAfter}) => {
       drivingState.runActive(profileId, 'Lead search');
+      let stepNo = 0;
+      // Each step, with its screenshot, goes to the renderer, which uploads it
+      // for the website's live view of the search.
+      const onStep = jobId ? (label, jpeg) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('scout:lead-step', {jobId, step: stepNo++, label, jpeg});
+        }
+      } : undefined;
       try {
-        const posts = await runLeadSearch({cdpUrl, network, query, profileName});
+        const posts = await runLeadSearch({cdpUrl, network, query, profileName, onStep});
         return {ok: true, posts};
       } catch (error) {
         return {ok: false, error: error?.message || String(error)};

@@ -80,6 +80,16 @@ export function useLeadFinder(workspace: WorkspaceValue) {
     const seen = new Set<string>();
     let draining = false;
     let runnerLabel = '';
+    // Steps of the running search, uploaded in order for the website's live view.
+    let steps = Promise.resolve();
+    const offStep = bridge.onLeadStep?.(({jobId, step, label, jpeg}) => {
+      const activeOrg = orgIdRef.current;
+      if (!activeOrg) {
+        return;
+      }
+      steps = steps.then(() => db.leadJobs.addStep(activeOrg, jobId, step, label, jpeg))
+          .catch((error) => console.warn('[leads] step', jobId, step, error));
+    });
 
     const enqueue = (job: Pick<LeadJobRow, 'id' | 'status'>) => {
       if (job.status !== 'queued' || seen.has(job.id)) {
@@ -159,6 +169,7 @@ export function useLeadFinder(workspace: WorkspaceValue) {
         return;
       }
       const result = await bridge.runLeadSearch!({
+        jobId: job.id,
         profileId: profile.id,
         profileName: profile.name,
         cdpUrl: session.cdpUrl,
@@ -247,6 +258,7 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       stopped = true;
       clearInterval(poll);
       unsubscribe();
+      offStep?.();
     };
   }, [orgId, eligible]);
 }

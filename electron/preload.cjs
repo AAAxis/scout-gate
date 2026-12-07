@@ -61,6 +61,11 @@ contextBridge.exposeInMainWorld('scoutNative', {
   quitReady: () => ipcRenderer.send('scout:quit-ready'),
   profileWindowOpen: (profileId) => ipcRenderer.invoke('scout:profile-window-open', {profileId}),
   runLeadSearch: (payload) => ipcRenderer.invoke('scout:run-lead-search', payload),
+  onLeadStep: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:lead-step', listener);
+    return () => ipcRenderer.removeListener('scout:lead-step', listener);
+  },
   cancelAutomationRun: (runId) => ipcRenderer.invoke('scout:cancel-automation-run', {runId}),
   activeAutomationRuns: () => ipcRenderer.invoke('scout:active-automation-runs'),
   readRunScreenshot: (runId, name) =>
