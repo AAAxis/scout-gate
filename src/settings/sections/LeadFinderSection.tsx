@@ -10,10 +10,10 @@ import {
   NETWORK_LABEL, pickLeadProfile, readLeadProfileDefaults, writeLeadProfileDefaults,
 } from '../../lib/leadProfiles';
 import {useOrg} from '../../org';
+import {canFindLeads} from '../../plans';
 import {useWorkspace} from '../../workspace/WorkspaceProvider';
 import {SettingsGroup, SettingsRow} from '../rows';
 
-const LEAD_PLANS = new Set(['base', 'pro', 'team', 'enterprise']);
 
 export function LeadFinderSection() {
   const org = useOrg();
@@ -21,7 +21,7 @@ export function LeadFinderSection() {
   const orgId = org.orgId;
   const [defaults, setDefaults] = useState(() => readLeadProfileDefaults(orgId));
   const profiles = data.state.profiles.filter((profile) => !profile.deleted_at);
-  const eligible = Boolean(org.org && LEAD_PLANS.has(org.org.plan));
+  const eligible = Boolean(org.org && canFindLeads(org.org.plan));
 
   function choose(network: LeadNetwork, profileId: string) {
     if (!orgId) {
@@ -44,7 +44,7 @@ export function LeadFinderSection() {
           label="Searches from scoutweb.one"
           description={eligible ?
             'While Scout Web is open it runs the lead searches your workspace queues on scoutweb.one, one at a time, in the profile chosen below. The profile must be signed in to that network.' :
-            'The lead finder is included in Base and higher plans.'}
+            'The lead finder is included in every plan.'}
         />
       </SettingsGroup>
       <SettingsGroup title="Profile per network">

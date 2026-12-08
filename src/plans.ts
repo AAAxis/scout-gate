@@ -13,8 +13,11 @@
 // allows 5 -- and a plan picker is the one screen where that gap turns into a
 // customer discovering the limit after paying attention to the wrong number.
 //
-// Note the labels deliberately differ from the keys: `pro` is sold as "Team" and
-// `team` as "Enterprise" (founder's decision, recorded in landing/lib).
+// Note the labels deliberately differ from the keys: `base` is sold as
+// "Starter", `pro` as "Team" and `team` as "Business". Enterprise was retired in
+// the Dec 2026 repricing ($0/$20/$100/$200,
+// supabase/migrations/20261208200000_pricing_0_20_100_200.sql); its workspaces
+// kept the `team` key and are the Business tier now.
 export type PlanKey = 'free' | 'base' | 'pro' | 'team';
 
 export type PlanInfo = {
@@ -40,13 +43,13 @@ export type PlanInfo = {
   // unreadable.
   carriesOver?: PlanKey;
   // The banner over the card, and the reason it is there: "Most popular" on
-  // Team, "Most valuable" on Enterprise. A tier that carries one also gets the
+  // Team, "Most valuable" on Business. A tier that carries one also gets the
   // accent border, the tinted card and the filled button.
   //
   // It is copy rather than a boolean because the two recommended tiers are
   // recommended for different reasons -- Team is what most workspaces buy,
-  // Enterprise is what buys the most -- and a shared "Most popular" on both
-  // would be the same claim made twice, which is no claim at all. Base has no
+  // Business is what buys the most -- and a shared "Most popular" on both
+  // would be the same claim made twice, which is no claim at all. Starter has no
   // ribbon: it is the way in, not a recommendation.
   ribbon?: string;
 };
@@ -62,23 +65,25 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
     automations: 2,
     features: [
       '5 browser profiles',
+      '$5 free credit to find leads',
       'Fingerprint spoofing',
       '2 automations',
       'Proxy manager',
     ],
   },
-  // One seat, deliberately: teams are what the next tier up buys, so a Base
+  // One seat, deliberately: teams are what the next tier up buys, so a Starter
   // workspace gets the Team tab's upsell rather than a roster of one.
   base: {
     key: 'base',
-    label: 'Base',
-    tagline: 'For one person, at scale',
-    priceMonthly: 89,
-    profiles: 100,
+    label: 'Starter',
+    tagline: 'For solos getting started',
+    priceMonthly: 20,
+    profiles: 50,
     seats: 1,
     automations: 10,
     features: [
-      '100 browser profiles',
+      '50 browser profiles',
+      '1,000 credits a month',
       '10 automations',
       'Cloud sync across your machines',
       'Cookie library and proxy manager',
@@ -87,14 +92,15 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
   pro: {
     key: 'pro',
     label: 'Team',
-    tagline: 'For the bigger teams',
-    priceMonthly: 159,
+    tagline: 'For growing teams',
+    priceMonthly: 100,
     profiles: 300,
     seats: 10,
     automations: 10,
     features: [
       '300 browser profiles',
       'Up to 10 people, sharing one workspace',
+      '5,000 credits a month',
       'Hand a profile to a colleague',
       'Cloud sync across your machines',
       '10 automations',
@@ -104,9 +110,9 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
   },
   team: {
     key: 'team',
-    label: 'Enterprise',
+    label: 'Business',
     tagline: 'For large teams and companies',
-    priceMonthly: 299,
+    priceMonthly: 200,
     profiles: 1000,
     seats: 25,
     automations: 100,
@@ -114,6 +120,7 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
     features: [
       '1000 browser profiles',
       'Up to 25 people, sharing one workspace',
+      '12,000 credits a month',
       '100 automations',
     ],
     ribbon: 'Most valuable',
@@ -163,4 +170,13 @@ export function hasUpgrade(plan: string | null | undefined): boolean {
 //     buy something they may already have.
 export function showsPlanPicker(plan: string | null | undefined): boolean {
   return plan === 'free';
+}
+
+// Plans that run the lead finder. Every plan since the Dec 2026 repricing: a
+// search spends credits, and Free starts with a $5 welcome credit. Mirrors
+// public.org_can_find_leads; 'starter' and 'enterprise' are legacy keys an old
+// row may still carry. Anything else (an unloaded org) answers false.
+const LEAD_PLANS = new Set(['free', 'base', 'pro', 'team', 'starter', 'enterprise']);
+export function canFindLeads(plan: string | null | undefined): boolean {
+  return typeof plan === 'string' && LEAD_PLANS.has(plan);
 }
