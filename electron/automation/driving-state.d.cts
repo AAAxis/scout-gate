@@ -4,6 +4,10 @@
 // change the other. Same contract as progress.d.cts and redact.d.cts.
 
 export const FILE_NAME: string;
+/** The pre-rebrand name the published browser builds still watch. */
+export const LEGACY_FILE_NAME: string;
+/** Every name written and cleared: FILE_NAME and LEGACY_FILE_NAME. */
+export const FILE_NAMES: readonly string[];
 export const TTL_MS: number;
 export const HEARTBEAT_MS: number;
 export const AI_IDLE_MS: number;
@@ -24,7 +28,9 @@ export interface DrivingStateFile {
 export interface DrivingState {
   AI_IDLE_MS: number;
   FILE_NAME: string;
+  FILE_NAMES: readonly string[];
   HEARTBEAT_MS: number;
+  LEGACY_FILE_NAME: string;
   TTL_MS: number;
   /** A run started, or logged a step. Idempotent; refreshes `expiresAt` and
    *  arms the heartbeat that keeps refreshing it for as long as the run lasts,
