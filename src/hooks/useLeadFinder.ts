@@ -28,12 +28,12 @@ import {NETWORK_LABEL, pickLeadProfile, readLeadProfileDefaults} from '../lib/le
 import {native} from '../native';
 import type {LeadSearchPost} from '../native';
 import {useOrg} from '../org';
+import {canFindLeads} from '../plans';
 import type {WorkspaceValue} from '../workspace/WorkspaceProvider';
 
-// The plans whose workspaces may queue searches -- the same list as
-// public.org_can_find_leads(). The database is what enforces it; this only
-// keeps a free workspace from holding a Realtime channel it can never use.
-const LEAD_PLANS = new Set(['base', 'pro', 'team', 'enterprise']);
+// Which plans may queue searches lives in src/plans.ts (canFindLeads), the
+// same rule as public.org_can_find_leads(). The database enforces it; this only
+// keeps a workspace from holding a Realtime channel it can never use.
 
 const PROFILES_WAIT_MS = 20_000;
 const ABANDONED_AFTER_MS = 5 * 60 * 1000;
@@ -63,7 +63,7 @@ function toLead(job: LeadJobRow, network: LeadNetwork, post: LeadSearchPost): Le
 export function useLeadFinder(workspace: WorkspaceValue) {
   const org = useOrg();
   const orgId = org.orgId;
-  const eligible = Boolean(org.org && LEAD_PLANS.has(org.org.plan));
+  const eligible = Boolean(org.org && canFindLeads(org.org.plan));
 
   // Read through refs so the queue loop always sees the latest cloud state
   // (profiles, proxies) without resubscribing whenever it changes.
