@@ -133,12 +133,18 @@ function readPosts(network) {
       }
       const post = el.querySelector('a[href*="/posts/"], a[href*="/permalink/"], a[href*="story_fbid"], a[href*="/groups/"][href*="/posts/"]');
       const msg = el.querySelector('[data-ad-preview="message"], [data-ad-comet-preview="message"]');
+      // The post's own photos (rent listings show them): big CDN images, not
+      // avatars, emoji or the photos inside nested comments.
+      const images = [...el.querySelectorAll('img')]
+        .filter((img) => !img.closest('[role="article"] [role="article"]') && /scontent|fbcdn/.test(img.src) && (img.naturalWidth || img.width) >= 200)
+        .map((img) => img.src);
       out.push({
         kind: 'post',
         name: clean(author?.textContent),
         profileUrl: author ? abs(author.getAttribute('href')) : null,
         url: post ? abs(post.getAttribute('href')) : null,
         text: clean(msg?.innerText ?? own(el)).slice(0, 3000),
+        images: [...new Set(images)].slice(0, 8),
       });
     }
   } else {

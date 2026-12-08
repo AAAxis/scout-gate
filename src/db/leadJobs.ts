@@ -124,6 +124,7 @@ export type LeadInsert = {
   profile_url: string | null;
   body: string | null;
   photo: string | null;
+  images?: string[];
   dedupe_key: string;
   // 'comment' when the lead is a comment on a post; context = that post's text.
   kind?: 'post' | 'comment';

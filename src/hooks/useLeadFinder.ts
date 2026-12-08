@@ -54,6 +54,7 @@ function toLead(job: LeadJobRow, network: LeadNetwork, post: LeadSearchPost): Le
     profile_url: post.profileUrl || null,
     body: trimmed(post.text, 4000),
     photo: post.photo || null,
+    images: (post.images ?? []).filter((u) => /^https:\/\//.test(u)).slice(0, 8),
     dedupe_key: post.dedupeKey,
     kind: post.kind === 'comment' ? 'comment' : 'post',
     context: trimmed(post.context, 1000),

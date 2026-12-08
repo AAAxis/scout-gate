@@ -656,6 +656,7 @@ export type Database = {
           network: string
           org_id: string
           photo: string | null
+          images: string[]
           kind: string
           context: string | null
           details: Json | null
@@ -676,6 +677,7 @@ export type Database = {
           network: string
           org_id: string
           photo?: string | null
+          images?: string[]
           kind?: string
           context?: string | null
           details?: Json | null
@@ -696,6 +698,7 @@ export type Database = {
           network?: string
           org_id?: string
           photo?: string | null
+          images?: string[]
           kind?: string
           context?: string | null
           details?: Json | null

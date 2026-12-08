@@ -3,6 +3,9 @@
 -- the poster's name. Works like the job board (20261208170000_job_board.sql):
 -- the published email/phone live in a separate table only signed-in users read.
 
+-- The photos a search saw on each post (Facebook CDN URLs, which expire: the
+-- board copies the ones it publishes to storage).
+alter table public.leads add column if not exists images text[] not null default '{}';
 -- A search can now look for rentals as well as customers and jobs.
 alter table public.lead_jobs drop constraint if exists lead_jobs_purpose_check;
 alter table public.lead_jobs add constraint lead_jobs_purpose_check check (purpose in ('leads', 'jobs', 'rent'));
@@ -23,6 +26,7 @@ create table if not exists public.rent_listings (
   entry_date date,
   furnished boolean,                         -- null = the post doesn't say
   features text[] not null default '{}',     -- parking, balcony, mamad, elevator, pets...
+  images text[] not null default '{}',       -- public URLs of the post's photos, copied to storage bucket rent-photos
   country text,
   language text,
   network text not null,
@@ -51,6 +55,12 @@ create policy rent_listing_contacts_signed_in on public.rent_listing_contacts fo
   using (exists (select 1 from public.rent_listings l where l.id = listing_id and not l.hidden));
 grant select on public.rent_listing_contacts to authenticated;
 revoke all on public.rent_listing_contacts from anon;
+
+-- Listing photos, copied from the post when it's published (Facebook's own image
+-- links expire after a few days). Public read; only the service role writes.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('rent-photos', 'rent-photos', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 -- The finish hook (POST /api/jobs/hook) now fires for rent searches too; the
 -- route publishes each search to its own board.

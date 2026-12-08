@@ -103,6 +103,8 @@ export type LeadSearchPost = {
   profileUrl?: string | null;
   text?: string;
   photo?: string | null;
+  // The post's own photos (Facebook CDN links, which expire).
+  images?: string[];
   // A comment on a post (leads are often there), with the post's text.
   kind?: 'post' | 'comment';
   context?: string | null;
