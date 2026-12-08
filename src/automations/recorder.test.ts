@@ -172,10 +172,11 @@ describe('a field that swaps itself while typing', () => {
       ['goto', undefined],
       ['waitFor', '#searchInput'],
       ['click', '#searchInput'],
+      ['wait', undefined],
       ['waitFor', 'input[title="Search"]'],
       ['type', 'input[title="Search"]'],
     ]);
-    expect(steps[4]).toMatchObject({text: 'Ada Lovelace', pressEnter: true});
+    expect(steps[5]).toMatchObject({text: 'Ada Lovelace', pressEnter: true, delayMs: 50});
     expect(validateSteps(steps, schema)).toEqual([]);
   });
 });

@@ -138,6 +138,10 @@ function toSteps(actions, {profile} = {}) {
             typeof prev.text === 'string' && prev.text && !prev.text.startsWith('{{') && text.startsWith(prev.text)) {
           const at = steps.indexOf(prev);
           steps[at] = {id: prev.id, type: 'click', selector: prev.selector, label: prev.label.replace(/^Type into/, 'Click')};
+          // The new field's selector often matches the old one too (same name),
+          // so a waitFor alone passes before the swap; give the page's script
+          // a moment, as the person's own typing did.
+          steps.splice(at + 1, 0, {id: newId(), type: 'wait', ms: 1500, label: 'Let the field open'});
           mayHaveChanged = true;
         }
         waitBefore(action);
@@ -149,6 +153,9 @@ function toSteps(actions, {profile} = {}) {
         const prev = last();
         if (prev && prev.type === 'type') {
           prev.pressEnter = true;
+          // Real keystrokes rather than one paste: a typeahead that submits on
+          // Enter needs to have seen the text arrive first.
+          if (!prev.delayMs) prev.delayMs = 50;
         } else {
           notes.push('An Enter key press outside a typed field was left out.');
         }
