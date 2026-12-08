@@ -21,7 +21,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {WebSocketServer} from 'ws';
+import WebSocket, {WebSocketServer} from 'ws';
 
 const run = promisify(execFile);
 const SECRET = process.env.AGENT_SECRET || '';
@@ -137,19 +137,81 @@ async function screenJpeg(port) {
 
 const KEYS = {back: 'KEYCODE_BACK', home: 'KEYCODE_HOME', recents: 'KEYCODE_APP_SWITCH', enter: 'KEYCODE_ENTER'};
 
+// --- page text over the WebView's DevTools socket ---------------------------
+// Screenshots miss what's below the fold and blur small text; the page itself
+// has the exact words, comments included. The phone's browser is a WebView on a
+// debuggable (userdebug) image, so it exposes a DevTools socket: forward it,
+// evaluate one read-only script (plus optional clicks on "See more" / "View
+// comments"), and drop the forward.
+const PAGE_SCRIPT = `(async (expand) => {
+  const near = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > -400 && r.top < innerHeight + 1600; };
+  let clicked = 0;
+  if (expand) {
+    const re = /^(see more|\\u05e8\\u05d0\\u05d4 \\u05e2\\u05d5\\u05d3|\\u05e2\\u05d5\\u05d3|view (all |more )?(\\d+ )?(more )?(comments?|replies)|\\d+ (comments?|replies)|\\u05d4\\u05e6\\u05d2 \\u05e2\\u05d5\\u05d3 \\u05ea\\u05d2\\u05d5\\u05d1\\u05d5\\u05ea|\\d+ \\u05ea\\u05d2\\u05d5\\u05d1\\u05d5\\u05ea|\\d+ \\u05ea\\u05e9\\u05d5\\u05d1\\u05d5\\u05ea|\\u05ea\\u05d2\\u05d5\\u05d1\\u05d5\\u05ea \\u05e0\\u05d5\\u05e1\\u05e4\\u05d5\\u05ea)$/i;
+    for (const el of document.querySelectorAll('[role=button], a, span, div')) {
+      if (clicked >= 12) break;
+      if (el.children.length > 2) continue;
+      const t = (el.innerText || '').trim();
+      if (t.length < 40 && re.test(t) && near(el)) { el.click(); clicked++; }
+    }
+    if (clicked) await new Promise((r) => setTimeout(r, 1800));
+  }
+  const own = (a) => { const c = a.cloneNode(true); c.querySelectorAll('[role=article]').forEach((n) => n.remove()); return (c.innerText || '').trim(); };
+  const items = [...document.querySelectorAll('[role=article]')].filter(near).slice(0, 40).map((a) => {
+    let depth = 0; for (let p = a.parentElement; p; p = p.parentElement) if (p.getAttribute && p.getAttribute('role') === 'article') depth++;
+    const author = (a.querySelector('h2, h3, h4, strong, [data-ad-rendering-role=profile_name]')?.innerText || '').trim().slice(0, 200);
+    const link = [...a.querySelectorAll('a[href]')].map((x) => x.href).find((h) => /\\/posts\\/|story_fbid|permalink|comment_id|\\/groups\\/[^/]+\\/(posts|permalink)\\//.test(h)) || null;
+    return { kind: depth ? 'comment' : 'post', author, text: own(a).slice(0, 4000), link };
+  });
+  return { url: location.href, title: document.title, clicked, items, text: (document.body.innerText || '').slice(0, 14000) };
+})`;
+
+async function pageOf(port, expand) {
+  const target = ['-s', adbTarget(port)];
+  const {stdout} = await run('adb', [...target, 'shell', 'cat', '/proc/net/unix'], {timeout: 8000, maxBuffer: 8 * 1024 * 1024});
+  const socket = [...new Set(stdout.match(/webview_devtools_remote_\d+|chrome_devtools_remote/g) || [])].pop();
+  if (!socket) throw Object.assign(new Error('NO_BROWSER'), {status: 409});
+  const fwd = (await run('adb', [...target, 'forward', 'tcp:0', `localabstract:${socket}`], {timeout: 8000})).stdout.trim();
+  try {
+    const pages = await (await fetch(`http://127.0.0.1:${fwd}/json`, {signal: AbortSignal.timeout(5000)})).json();
+    const page = pages.find((p) => p.type === 'page' && /"visible":true/.test(p.description || '')) || pages.find((p) => p.type === 'page');
+    if (!page?.webSocketDebuggerUrl) throw Object.assign(new Error('NO_PAGE'), {status: 409});
+    return await new Promise((resolve, reject) => {
+      const ws = new WebSocket(page.webSocketDebuggerUrl);
+      const timer = setTimeout(() => { ws.terminate(); reject(new Error('PAGE_TIMEOUT')); }, 15000);
+      ws.on('open', () => ws.send(JSON.stringify({id: 1, method: 'Runtime.evaluate', params: {expression: `${PAGE_SCRIPT}(${expand ? 'true' : 'false'})`, awaitPromise: true, returnByValue: true}})));
+      ws.on('message', (m) => {
+        const msg = JSON.parse(String(m));
+        if (msg.id !== 1) return;
+        clearTimeout(timer); ws.close();
+        if (msg.result?.result?.value) resolve(msg.result.result.value); else reject(new Error('PAGE_EVAL_FAILED'));
+      });
+      ws.on('error', (e) => { clearTimeout(timer); reject(e); });
+    });
+  } finally {
+    await run('adb', [...target, 'forward', '--remove', `tcp:${fwd}`], {timeout: 8000}).catch(() => {});
+  }
+}
+
 // The desktop app's live view: same ticket as the ADB tunnel.
 //   GET  /view/:id/screen?ticket=   -> JPEG
 //   POST /view/:id/input?ticket=  {tap:[x,y]} | {swipe:[x1,y1,x2,y2]} | {key:'back'|'home'|'recents'|'enter'}
 //                                 | {text} | {open:'https://...'}
+//   POST /view/:id/page?ticket=   {expand?:true} -> {url, title, items:[{kind,author,text,link}], text}
 //   (x, y are 0..1 of the screen; the phone is 720x1280. `open` views an
 //   http(s) URL in the phone's browser or the app that handles it; scoutweb.one's
 //   AI lead search uses swipe and open.)
 async function handleView(req, res, url) {
-  const match = url.pathname.match(/^\/view\/([a-z0-9-]{8,64})\/(screen|input)$/);
+  const match = url.pathname.match(/^\/view\/([a-z0-9-]{8,64})\/(screen|input|page)$/);
   const ticket = match && readTicket(url.searchParams.get('ticket'));
   const port = ticket && ticket.phone === match[1] ? await portOf(match[1]) : null;
   if (!port) return send(res, 401, {error: 'UNAUTHORIZED'});
   if (match[2] === 'screen' && req.method === 'GET') return send(res, 200, await screenJpeg(port), 'image/jpeg');
+  if (match[2] === 'page' && req.method === 'POST') {
+    const body = await readJson(req);
+    try { return send(res, 200, await pageOf(port, body.expand === true)); }
+    catch (e) { return send(res, e.status || 502, {error: e.message}); }
+  }
   if (match[2] === 'input' && req.method === 'POST') {
     const body = await readJson(req);
     const target = ['-s', adbTarget(port), 'shell', 'input'];
