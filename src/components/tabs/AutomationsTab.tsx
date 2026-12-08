@@ -18,7 +18,7 @@
 // per action.
 import {useEffect, useMemo, useState} from 'react';
 import {
-  Bot, BookOpen, CircleCheck, CircleSlash, CircleX, Clock, FolderInput, FolderPlus,
+  Bot, BookOpen, Circle, CircleCheck, CircleSlash, CircleX, Clock, FolderInput, FolderPlus,
   History, LoaderCircle, MonitorSmartphone, Pencil, Play, Plus, Rocket, Share2,
   Sparkles, Star, Trash2, TriangleAlert, Undo2, Workflow,
 } from 'lucide-react';
@@ -77,7 +77,7 @@ const RUN_GLYPH: Record<RunStatus, typeof CircleCheck> = {
 
 export function AutomationsTab({
   folderId, onFolderId, onNewFolder, onEditFolder,
-  onEdit, onNew, onLoadExample, onCreateDemoProfile, onRun, onHistory, onShare, onOpenSite,
+  onEdit, onNew, onRecord, onLoadExample, onCreateDemoProfile, onRun, onHistory, onShare, onOpenSite,
   onNewConnector, onEditConnector, newIds,
 }: {
   // '' is All automations and TRASH_FOLDER_ID is Trash; anything else is a
@@ -90,6 +90,8 @@ export function AutomationsTab({
   onEditFolder: (folder: ScoutFolder) => void;
   onEdit: (automation: ScoutAutomation) => void;
   onNew: () => void;
+  // Opens the Record dialog: do it once in a profile, get the steps.
+  onRecord: () => void;
   // Inserts the pre-written example and opens it. Unlike onNew it writes a row
   // before the editor opens, which is what makes it a normal automation from
   // the first moment rather than a draft with special provenance.
@@ -292,6 +294,9 @@ export function AutomationsTab({
                   same reason: loading the example is an INSERT, so an org with
                   no automation slots left must not be offered it only to be
                   refused by trg_automation_limit after the click. */}
+              <button className="ghost" onClick={onRecord}>
+                <Circle size={14} className="record-dot" /> Record one
+              </button>
               <button className="ghost" onClick={onLoadExample}>
                 <Sparkles size={18} /> Load the example
               </button>
@@ -378,6 +383,17 @@ export function AutomationsTab({
                 <Trash2 size={16} /> Empty Trash
               </button>
             ) : (
+              <>
+              <button
+                className="ghost"
+                disabled={atCap}
+                onClick={onRecord}
+                title={atCap ?
+                  'Your plan doesn\'t include any more automations.' :
+                  'Do it once in a browser profile and get the steps'}
+              >
+                <Circle size={14} className="record-dot" /> Record
+              </button>
               <button
                 className="ghost"
                 disabled={atCap}
@@ -388,6 +404,7 @@ export function AutomationsTab({
               >
                 <Plus size={16} /> New automation
               </button>
+              </>
             )}
           </div>
         )}

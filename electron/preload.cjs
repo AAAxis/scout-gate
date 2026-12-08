@@ -61,6 +61,22 @@ contextBridge.exposeInMainWorld('scoutNative', {
   quitReady: () => ipcRenderer.send('scout:quit-ready'),
   profileWindowOpen: (profileId) => ipcRenderer.invoke('scout:profile-window-open', {profileId}),
   runLeadSearch: (payload) => ipcRenderer.invoke('scout:run-lead-search', payload),
+  // Record → automation (electron/recorder/). Start opens nothing itself: the
+  // renderer hands over the CDP address of a window it opened.
+  startRecording: (payload) => ipcRenderer.invoke('scout:recorder-start', payload),
+  stopRecording: (recordingId) => ipcRenderer.invoke('scout:recorder-stop', {recordingId}),
+  cancelRecording: (recordingId) => ipcRenderer.invoke('scout:recorder-cancel', {recordingId}),
+  buildRecordedAutomation: (payload) => ipcRenderer.invoke('scout:recorder-build', payload),
+  onRecorderAction: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:recorder-action', listener);
+    return () => ipcRenderer.removeListener('scout:recorder-action', listener);
+  },
+  onRecorderEnded: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:recorder-ended', listener);
+    return () => ipcRenderer.removeListener('scout:recorder-ended', listener);
+  },
   phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
   openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),
   closePhoneTunnel: (phoneId) => ipcRenderer.invoke('scout:phone-tunnel-close', {phoneId}),

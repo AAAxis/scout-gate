@@ -20,6 +20,7 @@ import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
 import {AutomationModal} from './components/modals/AutomationModal';
 import {ConnectorModal} from './components/modals/ConnectorModal';
+import {RecordAutomationModal} from './components/modals/RecordAutomationModal';
 import {RunAutomationModal} from './components/modals/RunAutomationModal';
 import {RunLogModal} from './components/modals/RunLogModal';
 import {CookieSetModal} from './components/modals/CookieSetModal';
@@ -142,6 +143,8 @@ export function App() {
   // The automation being edited, and whether it already exists -- create and
   // replace are separate writes on purpose (see src/db/automations.ts), so the
   // dialog has to carry which one this is rather than infer it.
+  // The Record dialog (RecordAutomationModal), filed in this folder on create.
+  const [recordOpen, setRecordOpen] = useState(false);
   const [automationDraft, setAutomationDraft] =
     useState<{automation: ScoutAutomation; exists: boolean} | null>(null);
   // The connector being added or edited, on the automationDraft pattern and
@@ -726,6 +729,16 @@ export function App() {
           onClose={() => setConnectorDraft(null)}
         />
       )}
+      {recordOpen && (
+        <RecordAutomationModal
+          folderId={automationFolderId && automationFolderId !== TRASH_FOLDER_ID ? automationFolderId : null}
+          onClose={() => setRecordOpen(false)}
+          onCreated={(automation) => {
+            setRecordOpen(false);
+            setAutomationDraft({automation, exists: true});
+          }}
+        />
+      )}
       {automationDraft && (
         <AutomationModal
           automation={automationDraft.automation}
@@ -976,6 +989,7 @@ export function App() {
               },
               exists: false,
             })}
+            onRecord={() => setRecordOpen(true)}
             onLoadExample={() => void loadExampleAutomation()}
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}

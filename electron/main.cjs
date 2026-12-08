@@ -79,6 +79,8 @@ const automationConnectors = require('./automation/connectors.cjs');
 const telegramLink = require('./telegram-link.cjs');
 const automationNotify = require('./automation/notify.cjs');
 const {runLeadSearch} = require('./leads/search.cjs');
+const recorder = require('./recorder/recorder.cjs');
+const recorderConvert = require('./recorder/convert.cjs');
 const phones = require('./phones.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
@@ -4788,6 +4790,116 @@ ipcMain.handle('scout:run-lead-search',
         }
       }
     });
+
+// Record: a person uses a profile, the recorder keeps what they did, and the
+// build turns it into steps (electron/recorder/). The renderer opens the
+// window (it owns profiles and proxies) and saves the automation (it owns
+// Supabase); this process only watches the browser and talks to the model.
+const recorderOwners = new Map(); // recordingId -> {profileId, closeAfter}
+
+function endRecordingWindow(recordingId) {
+  const owner = recorderOwners.get(recordingId);
+  recorderOwners.delete(recordingId);
+  // Only a window the recording opened, and only when it is being thrown
+  // away: after Stop the person may want to keep browsing -- or run the
+  // automation in the very same window.
+  if (owner?.closeAfter && !killAutomationLaunch(owner.profileId)) {
+    killStaleProfileProcess(owner.profileId);
+  }
+}
+
+ipcMain.handle('scout:recorder-start', async (event, {profileId, cdpUrl, startUrl, closeAfter}) => {
+  try {
+    const recording = await recorder.startRecording({
+      cdpUrl,
+      startUrl,
+      onAction: (action, jpeg) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('scout:recorder-action', {recordingId: recording.id, action, jpeg});
+        }
+      },
+      onEnded: (reason) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('scout:recorder-ended', {recordingId: recording.id, reason});
+        }
+      },
+    });
+    recorderOwners.set(recording.id, {profileId, closeAfter: Boolean(closeAfter)});
+    return {ok: true, recordingId: recording.id};
+  } catch (error) {
+    if (closeAfter) {
+      if (!killAutomationLaunch(profileId)) killStaleProfileProcess(profileId);
+    }
+    return {ok: false, error: error?.message || String(error)};
+  }
+});
+
+ipcMain.handle('scout:recorder-stop', async (_event, {recordingId}) => {
+  try {
+    const actions = await recorder.stopRecording(recordingId);
+    recorderOwners.delete(recordingId);
+    return {ok: true, actions};
+  } catch (error) {
+    return {ok: false, error: error?.message || String(error)};
+  }
+});
+
+ipcMain.handle('scout:recorder-cancel', async (_event, {recordingId}) => {
+  await recorder.cancelRecording(recordingId).catch(() => undefined);
+  endRecordingWindow(recordingId);
+  return {ok: true};
+});
+
+// Actions in, a proposed automation out. The AI clean-up goes through the
+// workspace's default AI connector when it has one (the key stays in this
+// process), else through Scout Web's own model with the member's session
+// (`siteToken`), else it is skipped -- the deterministic steps are a complete
+// answer on their own, and a note says which happened.
+const RECORDER_REFINE_URL = 'https://www.scoutweb.one/api/automations/refine';
+
+function siteRefiner(token) {
+  return async ({actions, draft}) => {
+    const res = await fetch(RECORDER_REFINE_URL, {
+      method: 'POST',
+      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      body: JSON.stringify({actions, draft}),
+      signal: AbortSignal.timeout(90000),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(body?.message || `Scout Web answered ${res.status}`);
+    }
+    return body.answer;
+  };
+}
+
+ipcMain.handle('scout:recorder-build', async (_event, {actions, profile, useAi, siteToken}) => {
+  try {
+    let refine = null;
+    if (useAi !== false) {
+      let provider = null;
+      try {
+        provider = automationConnectors.resolve(null, 'ai');
+      } catch {
+        provider = null;
+      }
+      if (provider) {
+        refine = recorderConvert.connectorRefiner((args) => automationAi.complete({provider, ...args}));
+      } else if (typeof siteToken === 'string' && siteToken) {
+        refine = siteRefiner(siteToken);
+      }
+    }
+    const built = await recorderConvert.buildAutomation({
+      actions: Array.isArray(actions) ? actions : [],
+      profile: profile && typeof profile === 'object' ? {email: String(profile.email || '')} : null,
+      schema: stepSchema,
+      refine,
+    });
+    return {ok: true, ...built};
+  } catch (error) {
+    return {ok: false, error: error?.message || String(error)};
+  }
+});
 
 // Cloud Android phones: the website's API (main has no CORS problem) and the
 // local ADB tunnel. electron/phones.cjs.

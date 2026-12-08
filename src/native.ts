@@ -107,6 +107,42 @@ export type LeadSearchPost = {
   dedupeKey: string;
 };
 
+// One thing a person did while recording (electron/recorder/recorder.cjs).
+// A secret field's `value` is always empty: the page never sends it.
+export type RecordedAction = {
+  index: number;
+  kind: 'navigate' | 'click' | 'type' | 'key' | 'select' | 'scroll' | 'extract';
+  url?: string;
+  title?: string;
+  ts?: number;
+  cause?: 'start' | 'action' | 'typed';
+  selector?: string;
+  nth?: number;
+  tag?: string;
+  text?: string;
+  label?: string;
+  href?: string;
+  rect?: {x: number; y: number; w: number; h: number};
+  vw?: number;
+  vh?: number;
+  fieldType?: string;
+  secret?: boolean;
+  value?: string;
+  length?: number;
+  key?: string;
+  optionText?: string;
+  atBottom?: boolean;
+};
+
+export type RecordedBuild = {
+  name: string;
+  description: string;
+  steps: unknown[];
+  parameters: Array<{name: string; label?: string; kind: 'text'; default?: string}>;
+  notes: string[];
+  usedAi: boolean;
+};
+
 export type CookieFileSelection = {
   path: string;
   name?: string;
@@ -456,6 +492,23 @@ type ScoutNative = {
     query: string;
     closeAfter: boolean;
   }): Promise<{ok: true; posts: LeadSearchPost[]} | {ok: false; error: string}>;
+  // Record → automation. `startRecording` attaches to a window the renderer
+  // opened (closeAfter: it launched it, so Cancel closes it); actions stream
+  // on onRecorderAction with a small JPEG; `buildRecordedAutomation` turns
+  // the stopped recording into steps, through the default AI connector when
+  // there is one.
+  startRecording?(payload: {profileId: string; cdpUrl: string; startUrl: string; closeAfter: boolean}):
+    Promise<{ok: true; recordingId: string} | {ok: false; error: string}>;
+  stopRecording?(recordingId: string): Promise<{ok: true; actions: RecordedAction[]} | {ok: false; error: string}>;
+  cancelRecording?(recordingId: string): Promise<{ok: boolean}>;
+  buildRecordedAutomation?(payload: {
+    actions: RecordedAction[]; profile: {email?: string | null} | null; useAi?: boolean;
+    // The member's Supabase session, for Scout Web's model when the workspace has no AI connector.
+    siteToken?: string;
+  }):
+    Promise<({ok: true} & RecordedBuild) | {ok: false; error: string}>;
+  onRecorderAction?(callback: (payload: {recordingId: string; action: RecordedAction; jpeg: string | null}) => void): () => void;
+  onRecorderEnded?(callback: (payload: {recordingId: string; reason: string}) => void): () => void;
   // Cloud Android phones (electron/phones.cjs): the website's /api/phones with
   // the session token, and a loopback ADB tunnel per phone.
   phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
