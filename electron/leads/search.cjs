@@ -22,6 +22,11 @@ const SETTLE_MS = 5000;
 const SCROLLS = 4;
 const SCROLL_PAUSE_MS = 1800;
 const MAX_POSTS = 30;
+// A job search reads deeper: job groups are long and contacts sit in comments.
+const JOB_SCROLLS = 10;
+const JOB_MAX_POSTS = 120;
+// A pasted link must stay on the network it searches.
+const START_URL = /^https:\/\/([a-z0-9-]+\.)*(facebook|linkedin|instagram)\.com\//;
 
 const SEARCH_URL = {
   linkedin: (q) => `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(q)}&sortBy=%22date_posted%22`,
@@ -86,17 +91,54 @@ function readPosts(network) {
         photo: el.querySelector('.update-components-actor__avatar img, img.presence-entity__image')?.src ?? null,
       });
     }
+    // Comments under the posts (both markups name them comments-comment-*).
+    for (const el of document.querySelectorAll('article[class*="comments-comment-entity"], article.comments-comment-item, [componentkey*="comment"][role="article"]')) {
+      const who = el.querySelector('a[href*="/in/"], a[href*="/company/"]');
+      const body = el.querySelector('.comments-comment-item__main-content, [class*="comment-item__main-content"], [data-testid="expandable-text-box"], .update-components-text');
+      const card = el.closest('[role="listitem"], [data-urn^="urn:li:activity"], .feed-shared-update-v2');
+      out.push({
+        kind: 'comment',
+        name: clean(el.querySelector('.comments-comment-meta__description-title, .comments-post-meta__name-text, [class*="comment-meta__description-title"]')?.textContent || who?.innerText).split('\n')[0],
+        profileUrl: who ? abs(who.getAttribute('href')) : null,
+        url: null,
+        text: clean(body?.innerText ?? '').slice(0, 2000),
+        context: clean(card?.querySelector('[data-testid="expandable-text-box"], .update-components-text')?.innerText ?? '').slice(0, 600),
+      });
+    }
   } else if (network === 'facebook') {
+    // A card's own text, without the comments nested inside it.
+    const own = (el) => {
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll('[role="article"]').forEach((n) => n.remove());
+      return copy.innerText;
+    };
     for (const el of document.querySelectorAll('[role="article"]')) {
-      if (el.parentElement?.closest('[role="article"]')) continue; // comments inside posts
-      const author = el.querySelector('h2 a, h3 a, h4 a, strong a');
+      const parent = el.parentElement?.closest('[role="article"]');
+      const author = el.querySelector('h2 a, h3 a, h4 a, strong a, a[role="link"] span[dir="auto"]')?.closest('a') || el.querySelector('a[role="link"]');
+      if (parent) {
+        // A comment: leads and job contacts are often here. Its link is the
+        // comment's own (comment_id) when Facebook gives one.
+        const link = el.querySelector('a[href*="comment_id"]');
+        const top = parent.closest('[role="article"]:not([role="article"] [role="article"])') || parent;
+        const name = clean(author?.textContent || el.getAttribute('aria-label')?.replace(/^Comment by /, '').split(/ \d/)[0]);
+        out.push({
+          kind: 'comment',
+          name,
+          profileUrl: author ? abs(author.getAttribute('href')) : null,
+          url: link ? new URL(link.getAttribute('href'), location.href).href : null,
+          text: clean(own(el)).replace(name, '').trim().slice(0, 2000),
+          context: clean(top.querySelector('[data-ad-preview="message"], [data-ad-comet-preview="message"]')?.innerText ?? own(top)).slice(0, 600),
+        });
+        continue;
+      }
       const post = el.querySelector('a[href*="/posts/"], a[href*="/permalink/"], a[href*="story_fbid"], a[href*="/groups/"][href*="/posts/"]');
       const msg = el.querySelector('[data-ad-preview="message"], [data-ad-comet-preview="message"]');
       out.push({
+        kind: 'post',
         name: clean(author?.textContent),
         profileUrl: author ? abs(author.getAttribute('href')) : null,
         url: post ? abs(post.getAttribute('href')) : null,
-        text: clean(msg?.innerText ?? el.innerText).slice(0, 3000),
+        text: clean(msg?.innerText ?? own(el)).slice(0, 3000),
       });
     }
   } else {
@@ -104,12 +146,28 @@ function readPosts(network) {
       out.push({name: '', url: abs(a.getAttribute('href')), text: clean(a.querySelector('img')?.alt ?? '')});
     }
   }
-  return out.filter((p) => (p.text && p.text.length > 15) || p.url);
+  return out.filter((p) => (p.kind === 'comment' ? p.text && p.text.length > 3 : (p.text && p.text.length > 15) || p.url));
 }
+
+// Opens what is folded: "See more" on long posts and the comments under them
+// (Hebrew and English labels), at most a dozen clicks a pass.
+const EXPAND_JS = `(async () => {
+  const re = /^(see more|\u05e8\u05d0\u05d4 \u05e2\u05d5\u05d3|\u05e2\u05d5\u05d3|view (all |more )?(\\d+ )?(more )?(comments?|replies)|\\d+ (comments?|replies)|\u05d4\u05e6\u05d2 \u05e2\u05d5\u05d3 \u05ea\u05d2\u05d5\u05d1\u05d5\u05ea|\\d+ \u05ea\u05d2\u05d5\u05d1\u05d5\u05ea|\\d+ \u05ea\u05e9\u05d5\u05d1\u05d5\u05ea|\u05ea\u05d2\u05d5\u05d1\u05d5\u05ea \u05e0\u05d5\u05e1\u05e4\u05d5\u05ea|load more comments|show more comments|\u2026more|\u2026 more)$/i;
+  let n = 0;
+  for (const el of document.querySelectorAll('[role="button"], button, a, span, div')) {
+    if (n >= 12) break;
+    if (el.children.length > 2) continue;
+    const t = (el.innerText || '').trim();
+    const r = el.getBoundingClientRect();
+    if (t.length < 40 && re.test(t) && r.height > 0 && r.bottom > -400 && r.top < innerHeight + 1600 && !el.closest('a[href*="/hashtag/"]')) { el.click(); n++; }
+  }
+  return n;
+})()`;
 
 // The same key the bridge used: a post found twice is one lead.
 function dedupeKey(post) {
-  const basis = post.url || (post.profileUrl || '') + '\n' + (post.text || '');
+  // A comment's link may be missing or shared with its post: key it by its text.
+  const basis = (post.kind !== 'comment' && post.url) || (post.profileUrl || '') + '\n' + (post.text || '');
   return crypto.createHash('sha1').update(basis).digest('hex').slice(0, 24);
 }
 
@@ -193,7 +251,11 @@ async function hideHeadless(session) {
   }
 }
 
-async function runLeadSearch({cdpUrl, network, query, profileName, onStep}) {
+async function runLeadSearch({cdpUrl, network, query, profileName, onStep, startUrl, purpose}) {
+  const jobs = purpose === 'jobs';
+  const scrolls = jobs ? JOB_SCROLLS : SCROLLS;
+  const maxPosts = jobs ? JOB_MAX_POSTS : MAX_POSTS;
+  const openUrl = startUrl && START_URL.test(startUrl) && startUrl.length <= 2000 ? startUrl : SEARCH_URL[network] && SEARCH_URL[network](query);
   if (!SEARCH_URL[network]) {
     throw new Error(`Unknown network: ${network}`);
   }
@@ -230,37 +292,44 @@ async function runLeadSearch({cdpUrl, network, query, profileName, onStep}) {
     }
 
     const loaded = session.once('Page.loadEventFired', NAV_TIMEOUT_MS).catch(() => undefined);
-    const nav = await session.send('Page.navigate', {url: SEARCH_URL[network](query)}, NAV_TIMEOUT_MS);
+    const nav = await session.send('Page.navigate', {url: openUrl}, NAV_TIMEOUT_MS);
     if (nav.errorText) {
       throw new Error(`Could not open ${NETWORK_LABEL[network]}: ${nav.errorText}`);
     }
     await loaded;
     await sleep(SETTLE_MS);
-    await step(`Opened ${NETWORK_LABEL[network]} search for "${query}"`);
+    await step(openUrl === startUrl ? `Opened the pasted ${NETWORK_LABEL[network]} link` : `Opened ${NETWORK_LABEL[network]} search for "${query}"`);
 
     const href = String(await evaluate(session, 'location.href') || '');
     if (/login|checkpoint|signin|authwall/i.test(href)) {
       await step(`Not signed in to ${NETWORK_LABEL[network]}`);
       throw notSignedIn(profileName, network);
     }
-    for (let i = 0; i < SCROLLS; i++) {
-      await evaluate(session, SCROLL_JS);
-      await sleep(SCROLL_PAUSE_MS);
-      await step(`Scrolled results (${i + 1}/${SCROLLS})`);
-    }
-
-    const posts = await evaluate(session,
-        `(${readPosts.toString()})(${JSON.stringify(network)})`) || [];
+    // Read after every scroll: feeds drop cards that scroll far away, so a
+    // single read at the end would miss the first posts and their comments.
     const seen = new Set();
     const out = [];
-    for (const post of posts) {
-      const key = dedupeKey(post);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({...post, dedupeKey: key});
-      if (out.length >= MAX_POSTS) break;
+    const read = async () => {
+      await evaluate(session, EXPAND_JS).catch(() => 0);
+      await sleep(1200);
+      const posts = await evaluate(session, `(${readPosts.toString()})(${JSON.stringify(network)})`) || [];
+      for (const post of posts) {
+        const key = dedupeKey(post);
+        if (seen.has(key) || out.length >= maxPosts) continue;
+        seen.add(key);
+        out.push({...post, dedupeKey: key});
+      }
+    };
+    await read();
+    for (let i = 0; i < scrolls && out.length < maxPosts; i++) {
+      await evaluate(session, SCROLL_JS);
+      await sleep(SCROLL_PAUSE_MS);
+      await read();
+      const comments = out.filter((p) => p.kind === 'comment').length;
+      await step(`Scrolled results (${i + 1}/${scrolls}) · ${out.length - comments} posts, ${comments} comments`);
     }
-    await step(out.length === 1 ? 'Read 1 post' : `Read ${out.length} posts`);
+    const comments = out.filter((p) => p.kind === 'comment').length;
+    await step(`Read ${out.length - comments} ${out.length - comments === 1 ? 'post' : 'posts'} and ${comments} ${comments === 1 ? 'comment' : 'comments'}`);
     return out;
   } finally {
     session.close();

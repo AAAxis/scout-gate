@@ -577,6 +577,8 @@ export type Database = {
           finished_at: string | null
           found: number
           headless: boolean
+          purpose: string
+          start_url: string | null
           id: string
           network: string
           org_id: string
@@ -594,6 +596,8 @@ export type Database = {
           finished_at?: string | null
           found?: number
           headless?: boolean
+          purpose?: string
+          start_url?: string | null
           id?: string
           network: string
           org_id: string
@@ -611,6 +615,8 @@ export type Database = {
           finished_at?: string | null
           found?: number
           headless?: boolean
+          purpose?: string
+          start_url?: string | null
           id?: string
           network?: string
           org_id?: string
@@ -650,6 +656,9 @@ export type Database = {
           network: string
           org_id: string
           photo: string | null
+          kind: string
+          context: string | null
+          details: Json | null
           profile_url: string | null
           query: string | null
           status: string
@@ -667,6 +676,9 @@ export type Database = {
           network: string
           org_id: string
           photo?: string | null
+          kind?: string
+          context?: string | null
+          details?: Json | null
           profile_url?: string | null
           query?: string | null
           status?: string
@@ -684,6 +696,9 @@ export type Database = {
           network?: string
           org_id?: string
           photo?: string | null
+          kind?: string
+          context?: string | null
+          details?: Json | null
           profile_url?: string | null
           query?: string | null
           status?: string
