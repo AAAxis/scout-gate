@@ -32,6 +32,7 @@ function Preview() {
           onEditFolder={() => {}}
           onEdit={(automation) => setEditing(automation)}
           onNew={() => {}}
+          onRecord={() => {}}
           onLoadExample={() => {}}
           onCreateDemoProfile={() => {}}
           onRun={() => {}}

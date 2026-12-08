@@ -206,7 +206,7 @@ describe('every path that launches a profile mints a run token', () => {
     // Load-bearing, like the glyph parse above: a walk that stopped finding
     // files would turn the assertion below into a loop over nothing.
     expect(callers.map((file) => file.split(/[\\/]/).pop()).sort()).toEqual(
-        ['useAutomationActions.ts', 'useAutomationBridge.ts', 'useLeadFinder.ts',
+        ['profileSession.ts', 'useAutomationActions.ts', 'useAutomationBridge.ts',
           'useProfileActions.ts']);
   });
 
@@ -214,7 +214,8 @@ describe('every path that launches a profile mints a run token', () => {
     'useProfileActions.ts',
     'useAutomationActions.ts',
     'useAutomationBridge.ts',
-    'useLeadFinder.ts',
+    // The lead finder's and Record's launch (src/lib/profileSession.ts).
+    'profileSession.ts',
   ])('%s mints one before it launches', (name) => {
     const file = callers.find((candidate) => candidate.endsWith(name));
     expect(file, `${name} no longer calls buildLaunchPayload`).toBeTruthy();

@@ -23,14 +23,11 @@ import {useEffect, useRef} from 'react';
 import * as db from '../db';
 import type {LeadInsert, LeadNetwork} from '../db/leadJobs';
 import type {LeadJobRow} from '../db/rows';
-import {buildLaunchPayload} from '../lib/launch';
+import {openProfileSession} from '../lib/profileSession';
 import {NETWORK_LABEL, pickLeadProfile, readLeadProfileDefaults} from '../lib/leadProfiles';
-import {startPageAutomations} from '../lib/startPageAutomations';
-import {buildRunTile} from '../lib/runTile';
 import {native} from '../native';
 import type {LeadSearchPost} from '../native';
 import {useOrg} from '../org';
-import type {ScoutProfile} from '../types';
 import type {WorkspaceValue} from '../workspace/WorkspaceProvider';
 
 // The plans whose workspaces may queue searches -- the same list as
@@ -192,7 +189,8 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       }
       await db.leadJobs.setProfile(activeOrgId, job.id, profile.id).catch(() => undefined);
 
-      const session = await openSession(profile, Boolean(job.headless));
+      const session = await openProfileSession(
+          workspaceRef.current, orgId || '', profile, 'search again', {headless: Boolean(job.headless)});
       if (!session.ok) {
         await fail(session.error);
         return;
@@ -213,54 +211,6 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       const found = await db.leadJobs.insertLeads(
           activeOrgId, result.posts.map((post) => toLead(job, network, post)));
       await db.leadJobs.finish(activeOrgId, job.id, {status: 'done', found});
-    }
-
-    // A debuggable window for the profile: the one already open, or a fresh
-    // launch through the same seam as an automation run. `headless` launches
-    // the fresh browser with no window; one already open is reused as it is.
-    async function openSession(profile: ScoutProfile, headless = false): Promise<
-        {ok: true; cdpUrl: string; launched: boolean} | {ok: false; error: string}> {
-      const existing = await bridge.resolveProfileCdp?.(profile.id);
-      if (existing?.running && existing.cdpUrl) {
-        return {ok: true, cdpUrl: existing.cdpUrl, launched: false};
-      }
-      if (await bridge.profileWindowOpen?.(profile.id)) {
-        return {
-          ok: false,
-          error: `Profile "${profile.name}" is open in a window Scout Web can't drive. Close it and search again.`,
-        };
-      }
-      const {state} = workspaceRef.current.data;
-      let proxy = null;
-      if ((profile.proxy_mode || 'assigned') === 'assigned') {
-        proxy = workspaceRef.current.profiles.proxyFor(profile);
-        if (!proxy?.host || !proxy.port) {
-          return {ok: false, error: `Profile "${profile.name}" has no working proxy assigned.`};
-        }
-      }
-      const port = await bridge.reserveCdpPort?.();
-      if (!port || !bridge.launchProfile) {
-        return {ok: false, error: 'Could not open a browser for the search.'};
-      }
-      // The start-page credential, minted as every launch mints one, so the
-      // window behaves like any other Scout window (proxy card, cookie sync).
-      const tiles = startPageAutomations(state.automations, profile)
-          .map((tile) => buildRunTile(tile, profile, state.automations));
-      const runToken = await bridge.mintRunToken?.(
-          profile.id, profile.name, orgId || '', port, tiles) || '';
-      const apiPort = runToken ? (await bridge.getApiStatus?.())?.port : 0;
-      const launched = await bridge.launchProfile(
-          buildLaunchPayload(profile, proxy, state,
-              runToken && apiPort ? {port: apiPort, token: runToken} : null),
-          [`--remote-debugging-port=${port}`, ...(headless ? ['--headless=new'] : [])]);
-      if (!launched.ok) {
-        return {ok: false, error: launched.error || `Profile "${profile.name}" did not open.`};
-      }
-      const ready = await bridge.waitForCdp?.(port, 20000);
-      if (!ready?.ok || !ready.cdpUrl) {
-        return {ok: false, error: `Profile "${profile.name}" opened but never answered. Try again.`};
-      }
-      return {ok: true, cdpUrl: ready.cdpUrl, launched: true};
     }
 
     let unsubscribe: () => void = () => undefined;

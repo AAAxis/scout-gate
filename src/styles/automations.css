@@ -1723,3 +1723,137 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+/* ── Record (RecordAutomationModal) ─────────────────────────────────────── */
+.profile-modal.record-modal {
+  max-width: 720px;
+  width: min(720px, calc(100vw - 56px));
+}
+
+.record-dot {
+  color: var(--danger);
+  fill: var(--danger);
+}
+
+.record-setup,
+.record-review {
+  display: grid;
+  gap: 12px;
+}
+
+.record-hints {
+  color: var(--ink-soft);
+  display: grid;
+  font-size: 13px;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.record-hints kbd {
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+.record-error {
+  background: var(--danger-bg);
+  border-radius: var(--radius-md, 8px);
+  color: var(--danger);
+  font-size: 13px;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.record-actions {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  max-height: 52vh;
+  overflow: auto;
+  padding: 0;
+}
+
+.record-actions li {
+  align-items: center;
+  background: var(--raised);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md, 8px);
+  color: var(--ink);
+  display: grid;
+  font-size: 13px;
+  gap: 10px;
+  grid-template-columns: 112px 16px minmax(0, 1fr);
+  padding: 6px;
+}
+
+.record-actions li.record-empty {
+  color: var(--ink-faint);
+  display: block;
+  padding: 14px;
+  text-align: center;
+}
+
+.record-thumb {
+  aspect-ratio: 16 / 10;
+  background: var(--paper);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.record-thumb img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  width: 100%;
+}
+
+.record-marker {
+  border: 2px solid var(--danger);
+  border-radius: 2px;
+  position: absolute;
+}
+
+.record-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-stop {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.record-ai,
+.record-note {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  font-size: 13px;
+  gap: 6px;
+  margin: 0;
+}
+
+.record-steps {
+  display: grid;
+  font-size: 13px;
+  gap: 4px;
+  margin: 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding-left: 22px;
+}
+
+.record-steps code {
+  background: var(--paper);
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 1px 5px;
+}

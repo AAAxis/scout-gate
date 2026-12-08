@@ -46,3 +46,6 @@ export type SaveCookiesContext = {
 export const EXECUTORS: Record<string, unknown> & {
   saveCookies(context: SaveCookiesContext): Promise<undefined>;
 };
+
+// Path-addressed problems ("steps[2].selector is required"); empty means valid.
+export function validateSteps(steps: unknown, schema: unknown, path?: string, depth?: number): string[];
