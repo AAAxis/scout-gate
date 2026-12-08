@@ -6,8 +6,10 @@
 // time:
 //
 //   claim_lead_job          compare-and-set; null means another install has it
-//   pick a profile          Settings → Lead finder, else a profile whose name
+//   pick a profile          the actor the website chose for the job, else
+//                           Settings → Lead finder, else a profile whose name
 //                           or tags mention the network
+//   headless                a job marked headless launches its browser hidden
 //   launch it               the automation-run path: buildLaunchPayload with a
 //                           reserved --remote-debugging-port, or reuse a window
 //                           that is already debuggable
@@ -172,7 +174,17 @@ export function useLeadFinder(workspace: WorkspaceValue) {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
       const {state} = workspaceRef.current.data;
-      const profile = pickLeadProfile(state.profiles, network, readLeadProfileDefaults(activeOrgId));
+      // The website sets profile_id when the user picked the actor themself.
+      if (job.profile_id) {
+        const chosen = state.profiles.find((p) => p.id === job.profile_id);
+        if (!chosen) {
+          await fail('The actor chosen for this search no longer exists. Pick another and search again.');
+          return;
+        }
+      }
+      const profile = job.profile_id ?
+        state.profiles.find((p) => p.id === job.profile_id) :
+        pickLeadProfile(state.profiles, network, readLeadProfileDefaults(activeOrgId));
       if (!profile) {
         await fail(`No browser profile is set up for ${NETWORK_LABEL[network]}. ` +
           `Name or tag a profile "${NETWORK_LABEL[network]}", or pick one in Scout Web → Settings → Lead finder.`);
@@ -180,7 +192,7 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       }
       await db.leadJobs.setProfile(activeOrgId, job.id, profile.id).catch(() => undefined);
 
-      const session = await openSession(profile);
+      const session = await openSession(profile, Boolean(job.headless));
       if (!session.ok) {
         await fail(session.error);
         return;
@@ -204,8 +216,9 @@ export function useLeadFinder(workspace: WorkspaceValue) {
     }
 
     // A debuggable window for the profile: the one already open, or a fresh
-    // launch through the same seam as an automation run.
-    async function openSession(profile: ScoutProfile): Promise<
+    // launch through the same seam as an automation run. `headless` launches
+    // the fresh browser with no window; one already open is reused as it is.
+    async function openSession(profile: ScoutProfile, headless = false): Promise<
         {ok: true; cdpUrl: string; launched: boolean} | {ok: false; error: string}> {
       const existing = await bridge.resolveProfileCdp?.(profile.id);
       if (existing?.running && existing.cdpUrl) {
@@ -239,7 +252,7 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       const launched = await bridge.launchProfile(
           buildLaunchPayload(profile, proxy, state,
               runToken && apiPort ? {port: apiPort, token: runToken} : null),
-          [`--remote-debugging-port=${port}`]);
+          [`--remote-debugging-port=${port}`, ...(headless ? ['--headless=new'] : [])]);
       if (!launched.ok) {
         return {ok: false, error: launched.error || `Profile "${profile.name}" did not open.`};
       }
