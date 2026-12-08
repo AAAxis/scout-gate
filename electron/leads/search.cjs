@@ -252,7 +252,8 @@ async function hideHeadless(session) {
 }
 
 async function runLeadSearch({cdpUrl, network, query, profileName, onStep, startUrl, purpose}) {
-  const jobs = purpose === 'jobs';
+  // Job and rent posts sit in busy Facebook groups: read deeper than for leads.
+  const jobs = purpose === 'jobs' || purpose === 'rent';
   const scrolls = jobs ? JOB_SCROLLS : SCROLLS;
   const maxPosts = jobs ? JOB_MAX_POSTS : MAX_POSTS;
   const openUrl = startUrl && START_URL.test(startUrl) && startUrl.length <= 2000 ? startUrl : SEARCH_URL[network] && SEARCH_URL[network](query);
