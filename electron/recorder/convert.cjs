@@ -90,7 +90,16 @@ function toSteps(actions, {profile} = {}) {
   let lastUrl = '';
   let extracts = 0;
   const last = () => steps[steps.length - 1];
-  const waitBefore = (action) => {
+  let loaded = false;
+  // `settle` false for a read: reading needs no pause, the click after it does.
+  const waitBefore = (action, settle = true) => {
+    if (loaded && settle) {
+      // A fresh page keeps shifting while images and fonts arrive, and a
+      // replay is far faster than the person was: a click measured during
+      // that lands somewhere else. Pause like a person would.
+      steps.push({id: newId(), type: 'wait', minMs: 800, maxMs: 1600, label: 'Let the page settle'});
+      loaded = false;
+    }
     if (!mayHaveChanged) return;
     steps.push({id: newId(), type: 'waitFor', for: 'selector', selector: action.selector,
       label: `Wait for ${action.text ? quoted(action.text) : action.label ? quoted(action.label) : 'the page'}`});
@@ -111,6 +120,7 @@ function toSteps(actions, {profile} = {}) {
         }
         lastUrl = action.url;
         mayHaveChanged = true;
+        loaded = !action.sameDocument;
         break;
       }
       case 'click': {
@@ -182,7 +192,7 @@ function toSteps(actions, {profile} = {}) {
         break;
       }
       case 'extract': {
-        waitBefore(action);
+        waitBefore(action, false);
         extracts += 1;
         const isLink = action.tag === 'a' && action.href;
         const step = {id: newId(), type: 'extract', selector: action.selector,

@@ -12,8 +12,12 @@ const actions = recorded as Array<{kind: string; [key: string]: unknown}>;
 
 describe('toSteps', () => {
   it('replays the recording and validates', () => {
-    const {steps} = toSteps(actions);
-    expect(validateSteps(steps, schema)).toEqual([]);
+    const {steps: all} = toSteps(actions);
+    expect(validateSteps(all, schema)).toEqual([]);
+    // A settle pause before the first click or typing on each freshly loaded
+    // page (the last page is only read, so it gets none).
+    expect(all.filter((s) => s.label === 'Let the page settle')).toHaveLength(3);
+    const steps = all.filter((s) => s.label !== 'Let the page settle');
     expect(steps.map((s) => s.type)).toEqual(
         ['goto', 'waitFor', 'click', 'waitFor', 'waitFor', 'type', 'type', 'waitFor', 'click', 'waitFor', 'waitFor',
           'extract', 'scroll']);
@@ -135,7 +139,7 @@ describe('buildAutomation', () => {
       throw new Error('boom');
     }});
     expect(out.usedAi).toBe(false);
-    expect(out.steps).toHaveLength(13);
+    expect(out.steps).toHaveLength(toSteps(actions).steps.length);
     expect(out.notes.join(' ')).toMatch(/boom/);
   });
 
@@ -168,7 +172,7 @@ describe('a field that swaps itself while typing', () => {
       {kind: 'type', selector: 'input[title="Search"]', value: 'Ada Lovelace', label: 'Search'},
       {kind: 'key', key: 'Enter', selector: 'input[title="Search"]'},
     ]);
-    expect(steps.map((s) => [s.type, s.selector])).toEqual([
+    expect(steps.filter((s) => s.label !== 'Let the page settle').map((s) => [s.type, s.selector])).toEqual([
       ['goto', undefined],
       ['waitFor', '#searchInput'],
       ['click', '#searchInput'],
@@ -176,7 +180,7 @@ describe('a field that swaps itself while typing', () => {
       ['waitFor', 'input[title="Search"]'],
       ['type', 'input[title="Search"]'],
     ]);
-    expect(steps[5]).toMatchObject({text: 'Ada Lovelace', pressEnter: true, delayMs: 50});
+    expect(steps.find((s) => s.type === 'type')).toMatchObject({text: 'Ada Lovelace', pressEnter: true, delayMs: 50});
     expect(validateSteps(steps, schema)).toEqual([]);
   });
 });
