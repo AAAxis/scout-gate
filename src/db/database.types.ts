@@ -576,6 +576,7 @@ export type Database = {
           error: string | null
           finished_at: string | null
           found: number
+          headless: boolean
           id: string
           network: string
           org_id: string
@@ -592,6 +593,7 @@ export type Database = {
           error?: string | null
           finished_at?: string | null
           found?: number
+          headless?: boolean
           id?: string
           network: string
           org_id: string
@@ -608,6 +610,7 @@ export type Database = {
           error?: string | null
           finished_at?: string | null
           found?: number
+          headless?: boolean
           id?: string
           network?: string
           org_id?: string

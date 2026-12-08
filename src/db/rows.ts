@@ -484,6 +484,8 @@ export type LeadJobRow = {
   // Which install ran it, and in which browser profile.
   runner: string | null;
   profile_id: string | null;
+  // Run in a hidden browser instead of a window (set by the website).
+  headless?: boolean | null;
   created_by: string | null;
   created_at: string;
   started_at: string | null;

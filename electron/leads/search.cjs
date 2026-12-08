@@ -177,6 +177,22 @@ function notSignedIn(profileName, network) {
 // where it can.
 // `onStep(label, jpegBase64)` is told about each step with a screenshot of the
 // tab, for the website's live view. Never fatal: a failed capture is skipped.
+// A headless browser announces itself as "HeadlessChrome" in its user agent,
+// which the networks treat as a bot. Use the page's own (fingerprinted) agent,
+// or the same string with "Headless" removed. A windowed browser is untouched.
+async function hideHeadless(session) {
+  try {
+    const version = await session.send('Browser.getVersion');
+    if (!/Headless/i.test(version?.userAgent || '')) return;
+    const page = await session.send('Runtime.evaluate', {expression: 'navigator.userAgent', returnByValue: true});
+    const own = String(page?.result?.value || '');
+    const userAgent = own && !/Headless/i.test(own) ? own : version.userAgent.replace(/HeadlessChrome/g, 'Chrome');
+    await session.send('Network.setUserAgentOverride', {userAgent});
+  } catch {
+    // Best effort: the search still runs with the browser's own agent.
+  }
+}
+
 async function runLeadSearch({cdpUrl, network, query, profileName, onStep}) {
   if (!SEARCH_URL[network]) {
     throw new Error(`Unknown network: ${network}`);
@@ -205,6 +221,7 @@ async function runLeadSearch({cdpUrl, network, query, profileName, onStep}) {
     await session.send('Page.enable');
     await session.send('Runtime.enable');
     await session.send('Network.enable');
+    await hideHeadless(session);
 
     const host = `https://www.${network}.com`;
     const {cookies = []} = await session.send('Network.getCookies', {urls: [host]});
