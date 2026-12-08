@@ -103,6 +103,9 @@ export type LeadSearchPost = {
   profileUrl?: string | null;
   text?: string;
   photo?: string | null;
+  // A comment on a post (leads are often there), with the post's text.
+  kind?: 'post' | 'comment';
+  context?: string | null;
   // sha1(url || text), the leads.dedupe_key.
   dedupeKey: string;
 };
@@ -491,6 +494,10 @@ type ScoutNative = {
     network: string;
     query: string;
     closeAfter: boolean;
+    // A pasted search or group link to open instead of the search page, and
+    // 'jobs' for a job search (reads deeper).
+    startUrl?: string | null;
+    purpose?: string | null;
   }): Promise<{ok: true; posts: LeadSearchPost[]} | {ok: false; error: string}>;
   // Record → automation. `startRecording` attaches to a window the renderer
   // opened (closeAfter: it launched it, so Cancel closes it); actions stream

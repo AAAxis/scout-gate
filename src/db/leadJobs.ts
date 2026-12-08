@@ -11,7 +11,7 @@ import type {LeadJobRow} from './rows';
 
 const COLUMNS =
   'id,org_id,chat_id,network,query,status,found,error,runner,profile_id,' +
-  'created_by,created_at,started_at,finished_at';
+  'created_by,created_at,started_at,finished_at,headless,purpose,start_url';
 
 export type LeadNetwork = 'linkedin' | 'facebook' | 'instagram';
 export const LEAD_NETWORKS: readonly LeadNetwork[] = ['linkedin', 'facebook', 'instagram'];
@@ -125,6 +125,9 @@ export type LeadInsert = {
   body: string | null;
   photo: string | null;
   dedupe_key: string;
+  // 'comment' when the lead is a comment on a post; context = that post's text.
+  kind?: 'post' | 'comment';
+  context?: string | null;
 };
 
 // Writes what a search found and returns how many were NEW.

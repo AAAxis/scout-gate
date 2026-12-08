@@ -486,6 +486,10 @@ export type LeadJobRow = {
   profile_id: string | null;
   // Run in a hidden browser instead of a window (set by the website).
   headless?: boolean | null;
+  // 'jobs' looks for job posts instead of customers; start_url is a pasted
+  // search or group link to open instead of the network's search page.
+  purpose?: string | null;
+  start_url?: string | null;
   created_by: string | null;
   created_at: string;
   started_at: string | null;

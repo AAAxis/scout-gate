@@ -4764,7 +4764,7 @@ ipcMain.handle('scout:profile-window-open', async (_event, {profileId}) => {
 });
 
 ipcMain.handle('scout:run-lead-search',
-    async (event, {jobId, profileId, profileName, cdpUrl, network, query, closeAfter}) => {
+    async (event, {jobId, profileId, profileName, cdpUrl, network, query, closeAfter, startUrl, purpose}) => {
       drivingState.runActive(profileId, 'Lead search');
       let stepNo = 0;
       // Each step, with its screenshot, goes to the renderer, which uploads it
@@ -4775,7 +4775,7 @@ ipcMain.handle('scout:run-lead-search',
         }
       } : undefined;
       try {
-        const posts = await runLeadSearch({cdpUrl, network, query, profileName, onStep});
+        const posts = await runLeadSearch({cdpUrl, network, query, profileName, onStep, startUrl, purpose});
         return {ok: true, posts};
       } catch (error) {
         return {ok: false, error: error?.message || String(error)};

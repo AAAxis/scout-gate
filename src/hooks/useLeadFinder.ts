@@ -55,6 +55,8 @@ function toLead(job: LeadJobRow, network: LeadNetwork, post: LeadSearchPost): Le
     body: trimmed(post.text, 4000),
     photo: post.photo || null,
     dedupe_key: post.dedupeKey,
+    kind: post.kind === 'comment' ? 'comment' : 'post',
+    context: trimmed(post.context, 1000),
   };
 }
 
@@ -203,6 +205,8 @@ export function useLeadFinder(workspace: WorkspaceValue) {
         network,
         query: job.query,
         closeAfter: session.launched,
+        startUrl: job.start_url || null,
+        purpose: job.purpose || 'leads',
       });
       if (!result.ok) {
         await fail(result.error);
