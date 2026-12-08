@@ -101,18 +101,40 @@ describe('checkRefined', () => {
   it('accepts a model answer that only reuses recorded selectors', () => {
     const out = checkRefined(answer, {actions, draft, schema});
     expect(out.dropped).toEqual([]);
-    expect(out.steps).toHaveLength(8);
+    // The answer's 8 steps, plus the draft's 3 settle waits it dropped.
+    expect(out.steps).toHaveLength(11);
     expect(out.parameters).toEqual([{name: 'username', label: 'Username', kind: 'text', default: 'scoutuser'}]);
     expect(validateSteps(out.steps, schema)).toEqual([]);
     // Draft ids are kept; "new" gets a real one.
     expect(out.steps[0].id).toBe(draft[0].id);
-    expect(out.steps[2].id).not.toBe('new');
+    expect(out.steps.find((s) => s.type === 'waitFor' && s.for === 'url')!.id).not.toBe('new');
+  });
+
+  it('puts back the draft waits the model dropped, before the next step it kept', () => {
+    const out = checkRefined(answer, {actions, draft, schema});
+    const at = (selector: string, type: string) => out.steps.findIndex((s) => s.selector === selector && s.type === type);
+    for (const [selector, type] of [['a[href="/login"]', 'click'], ['#username', 'type'], ['a[href="/tag/love/"]', 'waitFor']]) {
+      const before = out.steps[at(selector, type) - 1];
+      expect(before.type).toBe('wait');
+      expect(draft.some((s) => s.id === before.id)).toBe(true);
+    }
+    expect(out.steps.filter((s) => s.type === 'wait')).toHaveLength(3);
+    expect(out.steps.some((s) => 'restored' in s)).toBe(false);
+  });
+
+  it('keeps a wait the model wrote itself in place of a dropped one', () => {
+    const steps = [...answer.steps];
+    steps.splice(1, 0, {id: 'new', type: 'wait', ms: 1000, label: 'Let it settle'} as never);
+    const out = checkRefined({...answer, steps}, {actions, draft, schema});
+    const login = out.steps.findIndex((s) => s.selector === 'a[href="/login"]' && s.type === 'click');
+    expect(out.steps[login - 1]).toMatchObject({type: 'wait', ms: 1000});
+    expect(out.steps[login - 2].type).toBe('goto');
   });
 
   it('drops a step whose selector the recording never saw', () => {
     const out = checkRefined({...answer, steps: [...answer.steps, {id: 'new', type: 'click', selector: '.made-up'}]},
         {actions, draft, schema});
-    expect(out.steps).toHaveLength(8);
+    expect(out.steps).toHaveLength(11);
     expect(out.dropped[0]).toMatch(/selector the recording never saw/);
   });
 

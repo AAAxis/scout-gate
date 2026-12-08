@@ -303,6 +303,33 @@ function varsIn(value, out = new Set()) {
 
 // Checks the model's answer against the draft and the schema. Returns the
 // cleaned automation, or throws a sentence saying why it was not used.
+// The draft's wait steps are timing the recording proved necessary (a page
+// still shifting under the first click, a search box swapping itself). A
+// model reads them as noise and drops them -- live, that turned a 15/15 run
+// into one stuck clicking a link that had not settled. So every draft wait
+// the answer left out goes back in, just before the next draft step the
+// answer kept. A wait the model already put in that spot (same id, or any
+// wait of its own right there) stands in for it.
+function restoreDraftWaits(steps, draft) {
+  const keptIds = new Set(steps.map((s) => s.id));
+  for (let i = 0; i < draft.length; i++) {
+    const wait = draft[i];
+    if (wait.type !== 'wait' || keptIds.has(wait.id)) continue;
+    let anchor = -1;
+    for (let j = i + 1; j < draft.length && anchor < 0; j++) {
+      if (draft[j].type !== 'wait' && keptIds.has(draft[j].id)) {
+        anchor = steps.findIndex((s) => s.id === draft[j].id);
+      }
+    }
+    if (anchor < 0) continue;
+    const before = steps[anchor - 1];
+    if (before && before.type === 'wait' && !before.restored) continue;
+    steps.splice(anchor, 0, {...wait, restored: true});
+    keptIds.add(wait.id);
+  }
+  for (const s of steps) delete s.restored;
+}
+
 function checkRefined(answer, {actions, draft, schema}) {
   if (!answer || !Array.isArray(answer.steps) || answer.steps.length === 0) {
     throw new Error('the model returned no steps');
@@ -340,6 +367,7 @@ function checkRefined(answer, {actions, draft, schema}) {
     steps.push({id, ...step});
   }
   if (steps.length === 0) throw new Error('none of the model\'s steps could be used');
+  restoreDraftWaits(steps, draft);
 
   const parameters = [];
   const names = new Set();
