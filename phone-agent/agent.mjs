@@ -135,12 +135,15 @@ async function screenJpeg(port) {
   return stdout;
 }
 
-const KEYS = {back: 'KEYCODE_BACK', home: 'KEYCODE_HOME', recents: 'KEYCODE_APP_SWITCH'};
+const KEYS = {back: 'KEYCODE_BACK', home: 'KEYCODE_HOME', recents: 'KEYCODE_APP_SWITCH', enter: 'KEYCODE_ENTER'};
 
 // The desktop app's live view: same ticket as the ADB tunnel.
 //   GET  /view/:id/screen?ticket=   -> JPEG
-//   POST /view/:id/input?ticket=  {tap:[x,y]} | {key:'back'|'home'|'recents'} | {text}
-//   (x, y are 0..1 of the screen; the phone is 720x1280.)
+//   POST /view/:id/input?ticket=  {tap:[x,y]} | {swipe:[x1,y1,x2,y2]} | {key:'back'|'home'|'recents'|'enter'}
+//                                 | {text} | {open:'https://...'}
+//   (x, y are 0..1 of the screen; the phone is 720x1280. `open` views an
+//   http(s) URL in the phone's browser or the app that handles it; scoutweb.one's
+//   AI lead search uses swipe and open.)
 async function handleView(req, res, url) {
   const match = url.pathname.match(/^\/view\/([a-z0-9-]{8,64})\/(screen|input)$/);
   const ticket = match && readTicket(url.searchParams.get('ticket'));
@@ -154,6 +157,12 @@ async function handleView(req, res, url) {
       const x = Math.round(Math.min(1, Math.max(0, Number(body.tap[0]))) * 720);
       const y = Math.round(Math.min(1, Math.max(0, Number(body.tap[1]))) * 1280);
       await run('adb', [...target, 'tap', String(x), String(y)], {timeout: 8000});
+    } else if (Array.isArray(body.swipe) && body.swipe.length === 4) {
+      const [x1, y1, x2, y2] = body.swipe.map((v, i) => Math.round(Math.min(1, Math.max(0, Number(v))) * (i % 2 ? 1280 : 720)));
+      await run('adb', [...target, 'swipe', String(x1), String(y1), String(x2), String(y2), '400'], {timeout: 8000});
+    } else if (typeof body.open === 'string' && /^https?:\/\/[^\s'"`$\\]{1,2000}$/.test(body.open)) {
+      // No shell: adb passes argv, and the pattern above keeps quotes and $ out anyway.
+      await run('adb', ['-s', adbTarget(port), 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'${body.open}'`], {timeout: 10000});
     } else if (KEYS[body.key]) {
       await run('adb', [...target, 'keyevent', KEYS[body.key]], {timeout: 8000});
     } else if (typeof body.text === 'string' && body.text.length <= 500) {
