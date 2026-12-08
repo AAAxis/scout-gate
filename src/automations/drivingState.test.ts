@@ -12,7 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
-  AI_IDLE_MS, FILE_NAME, HEARTBEAT_MS, MAX_LABEL, TTL_MS, createDrivingState,
+  AI_IDLE_MS, FILE_NAME, FILE_NAMES, HEARTBEAT_MS, LEGACY_FILE_NAME, MAX_LABEL, TTL_MS,
+  createDrivingState,
 } from '../../electron/automation/driving-state.cjs';
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'scout-driving-'));
@@ -32,6 +33,7 @@ function harness() {
   });
   return {
     state,
+    root,
     at: () => clock,
     advance: (ms: number) => {
       clock += ms;
@@ -48,6 +50,34 @@ function harness() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+});
+
+// The browser fork still watches the pre-rebrand name: the published Windows
+// build's chrome.dll carries monti-automation.json and not the new one. Writing
+// only FILE_NAME is the bug that took the border away after 444b387.
+describe('file names', () => {
+  it('writes and clears the legacy name the browser reads, alongside the new one', () => {
+    const h = harness();
+    expect(FILE_NAMES).toEqual(['scout-automation.json', 'monti-automation.json']);
+    expect(LEGACY_FILE_NAME).toBe('monti-automation.json');
+    h.state.runActive('p1', 'Daily login');
+    const bodies = FILE_NAMES.map((name) =>
+      fs.readFileSync(path.join(h.root, 'p1', name), 'utf8'));
+    expect(bodies[0]).toBe(bodies[1]);
+    expect(JSON.parse(bodies[1]).active).toBe(true);
+    h.state.idle('p1');
+    for (const name of FILE_NAMES) {
+      expect(fs.existsSync(path.join(h.root, 'p1', name))).toBe(false);
+    }
+  });
+
+  it('clears the legacy file when an AI idle window lapses', () => {
+    const h = harness();
+    h.state.aiActive('p1');
+    expect(fs.existsSync(path.join(h.root, 'p1', LEGACY_FILE_NAME))).toBe(true);
+    h.advance(AI_IDLE_MS + 1);
+    expect(fs.existsSync(path.join(h.root, 'p1', LEGACY_FILE_NAME))).toBe(false);
+  });
 });
 
 describe('an automation run', () => {

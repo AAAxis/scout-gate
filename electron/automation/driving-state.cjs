@@ -1,6 +1,7 @@
 // "Something other than the person at the keyboard is driving this window."
 //
-// Written into a launched profile's own user-data-dir as scout-automation.json.
+// Written into a launched profile's own user-data-dir as scout-automation.json
+// (and monti-automation.json, the name the browser still reads -- see below).
 // The browser fork watches that file (chrome/browser/monti/monti_automation_state)
 // and paints a pulsing orange border around the page content while it says
 // active, with a pill naming what holds the window.
@@ -28,6 +29,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const FILE_NAME = 'scout-automation.json';
+
+// The name the browser fork actually reads, and the reason FILE_NAME is not
+// enough on its own.
+//
+// The Monti -> Scout sweep (444b387) renamed FILE_NAME, but the browser's side
+// of this contract is C++ in the fork and was explicitly left alone by that
+// sweep. The published Windows build (151.0.7906.0) still looks for
+// monti-automation.json -- its chrome.dll carries that literal and no
+// scout-automation.json -- so from the rename on, every run and every MCP call
+// wrote a file no window was watching, and the border simply stopped.
+//
+// Both are written, both are cleared. The cost is one extra small write per
+// heartbeat; the alternative is a desktop release that only works with a
+// browser build that does not exist yet. Drop LEGACY_FILE_NAME once every
+// published browser reads the new name.
+const LEGACY_FILE_NAME = 'monti-automation.json';
+const FILE_NAMES = [FILE_NAME, LEGACY_FILE_NAME];
 
 // How long a written state stays believable without being refreshed.
 //
@@ -76,8 +94,8 @@ const AI_IDLE_MS = 8000;
 // pill wider than the window.
 const MAX_LABEL = 60;
 
-function filePathFor(userDataDir) {
-  return path.join(userDataDir, FILE_NAME);
+function filePathsFor(userDataDir) {
+  return FILE_NAMES.map((name) => path.join(userDataDir, name));
 }
 
 // Creates the writer. `resolveUserDataDir` is injected because resolving a
@@ -106,12 +124,15 @@ function createDrivingState({resolveUserDataDir, now = () => Date.now()}) {
     if (!dir) {
       return;
     }
-    try {
-      fs.writeFileSync(filePathFor(dir), JSON.stringify(state));
-    } catch {
-      // The directory can be gone (the profile was deleted) or read-only. A
-      // window without a border is the whole cost, and it is not worth failing a
-      // run over or worth a line in a log nobody reads.
+    const body = JSON.stringify(state);
+    for (const file of filePathsFor(dir)) {
+      try {
+        fs.writeFileSync(file, body);
+      } catch {
+        // The directory can be gone (the profile was deleted) or read-only. A
+        // window without a border is the whole cost, and it is not worth failing
+        // a run over or worth a line in a log nobody reads.
+      }
     }
   }
 
@@ -133,10 +154,12 @@ function createDrivingState({resolveUserDataDir, now = () => Date.now()}) {
     if (!dir) {
       return;
     }
-    try {
-      fs.rmSync(filePathFor(dir), {force: true});
-    } catch {
-      // Same as write(): nothing here is worth interrupting a run for.
+    for (const file of filePathsFor(dir)) {
+      try {
+        fs.rmSync(file, {force: true});
+      } catch {
+        // Same as write(): nothing here is worth interrupting a run for.
+      }
     }
   }
 
@@ -154,7 +177,9 @@ function createDrivingState({resolveUserDataDir, now = () => Date.now()}) {
   return {
     AI_IDLE_MS,
     FILE_NAME,
+    FILE_NAMES,
     HEARTBEAT_MS,
+    LEGACY_FILE_NAME,
     TTL_MS,
 
     // A run started, or logged a step. Idempotent: still called on every log
@@ -244,5 +269,6 @@ function createDrivingState({resolveUserDataDir, now = () => Date.now()}) {
 }
 
 module.exports = {
-  AI_IDLE_MS, FILE_NAME, HEARTBEAT_MS, MAX_LABEL, TTL_MS, createDrivingState,
+  AI_IDLE_MS, FILE_NAME, FILE_NAMES, HEARTBEAT_MS, LEGACY_FILE_NAME, MAX_LABEL, TTL_MS,
+  createDrivingState,
 };
