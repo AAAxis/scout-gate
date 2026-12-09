@@ -311,7 +311,7 @@ export function RunAutomationModal({automation, nested = false, onFixProxy, onCl
           type="text"
           autoFocus
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search profiles by name or tag"
+          placeholder="Search agents by name or tag"
           value={search}
         />
       )}
@@ -409,8 +409,8 @@ export function RunAutomationModal({automation, nested = false, onFixProxy, onCl
           <p className="move-profiles-empty">
             <SearchX size={16} />
             {candidates.length ?
-              'No profiles match that search.' :
-              'There are no profiles yet. An automation needs one to run against.'}
+              'No agents match that search.' :
+              'There are no agents yet. An automation needs one to run against.'}
           </p>
         )}
       </div>
@@ -419,7 +419,7 @@ export function RunAutomationModal({automation, nested = false, onFixProxy, onCl
         <label className="run-profiles-save">
           <Checkbox checked={saveToProfiles} onChange={() => setSaveToProfiles((on) => !on)} />
           <span>
-            Save these values to {chosen.length === 1 ? 'the profile' : 'the profiles'}
+            Save these values to {chosen.length === 1 ? 'the agent' : 'the agents'}
           </span>
         </label>
       )}
@@ -497,15 +497,15 @@ function ReadinessCell({readiness, checking}: {
 // actually happens, and someone picking five profiles deserves to know which.
 function subtitle(chosen: number, blocked: number, sweeping: boolean): string {
   if (sweeping) {
-    return 'Checking the proxies behind these profiles. A profile whose proxy is ' +
+    return 'Checking the proxies behind these profiles. An agent whose proxy is ' +
       'down cannot be ticked.';
   }
-  const parts = ['Pick the profiles to run this on.'];
+  const parts = ['Pick the agents to run this on.'];
   if (chosen > RUN_CONCURRENCY) {
     parts.push(`${RUN_CONCURRENCY} run at a time; the rest wait their turn.`);
   }
   if (blocked) {
-    parts.push('Greyed-out profiles cannot run right now.');
+    parts.push('Greyed-out agents cannot run right now.');
   }
   return parts.join(' ');
 }

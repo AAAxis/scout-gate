@@ -78,7 +78,7 @@ export function PlanWelcomeModal({plan, limits, previous, orgName, onClose}: {
       <dl className="plan-welcome-grid">
         <Unlocked
           icon={<Monitor size={16} strokeWidth={1.75} />}
-          label="Browser profiles"
+          label="Agents"
           from={previous?.profiles}
           to={limits.profiles}
         />
@@ -99,7 +99,7 @@ export function PlanWelcomeModal({plan, limits, previous, orgName, onClose}: {
       <p className="plan-welcome-note">
         {(limits.seats === null || limits.seats > 1) ?
           'Invite the rest of the team from the Team tab — everyone shares the same ' +
-            'profiles, proxies, cookie sets and automations.' :
+            'agents, proxies, cookie sets and automations.' :
           'Everything syncs to your account, so signing in on another machine brings the ' +
             'whole workspace with it.'}
       </p>

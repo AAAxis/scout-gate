@@ -108,7 +108,7 @@ function launcherView(
   const base = {
     key: 'launcher' as const,
     name: 'Scout Gate',
-    description: 'This app: profiles, proxies, cookies and automations.',
+    description: 'This app: agents, proxies, cookies and automations.',
     icon: <AppWindow size={17} />,
     version: state?.currentVersion || '',
     // The launcher does not record its own install date -- the OS does, and
@@ -216,7 +216,7 @@ function browserView(
   const base = {
     key: 'browser' as const,
     name: 'Scout Web',
-    description: 'The browser profiles launch into. It updates separately from the launcher.',
+    description: 'The agents launch into. It updates separately from the launcher.',
     icon: <Globe size={17} />,
     version: installed,
     installedAt: state?.installedAt || '',
@@ -300,7 +300,7 @@ function browserView(
         tone: 'attention',
         missing: true,
         percent: null,
-        note: 'Profiles cannot launch until this is installed. It is about 200 MB.',
+        note: 'Agents cannot launch until this is installed. It is about 200 MB.',
         primary: {label: 'Install', icon: <Download size={15} />, onClick: onInstall},
       };
   }

@@ -198,12 +198,12 @@ describe('describeRunBlock', () => {
   it('asks for a profile when every one is trashed', () => {
     const list = [profile({id: 'a', deleted_at: iso(NOW - 1000)})];
     expect(describeRunBlock(list, [ok], NOW))
-        .toBe('No profiles yet — an automation needs one to run against.');
+        .toBe('No agents yet — an automation needs one to run against.');
   });
 
   it('asks for a profile when there are none at all', () => {
     expect(describeRunBlock([], [], NOW))
-        .toBe('No profiles yet — an automation needs one to run against.');
+        .toBe('No agents yet — an automation needs one to run against.');
   });
 
   // A count of one reads as a report about someone else's workspace, so the
@@ -222,14 +222,14 @@ describe('describeRunBlock', () => {
       profile({id: 'c', proxy_id: 'gone'}),
     ];
     expect(describeRunBlock(list, [dead], NOW))
-        .toBe('All 3 profiles are blocked — 2 have a proxy that failed its check, ' +
+        .toBe('All 3 agents are blocked — 2 have a proxy that failed its check, ' +
           '1 has no working proxy assigned.');
   });
 
   it('names only the cause that applies', () => {
     const list = [profile({id: 'a', proxy_id: 'gone'}), profile({id: 'b', proxy_id: 'nope'})];
     expect(describeRunBlock(list, [], NOW))
-        .toBe('All 2 profiles are blocked — 2 have no working proxy assigned.');
+        .toBe('All 2 agents are blocked — 2 have no working proxy assigned.');
   });
 });
 

@@ -67,7 +67,7 @@ export function RefreshButton({label = 'Refresh'}: {label?: string}) {
       // while the first is in flight buys nothing.
       disabled={busy}
       onClick={() => void handleClick()}
-      title="Pull the latest profiles, proxies and hand-offs"
+      title="Pull the latest agents, proxies and hand-offs"
       type="button"
     >
       <span className="filter-trigger-label">

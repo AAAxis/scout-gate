@@ -42,7 +42,7 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
       // would tear the workspace down. A null here means the write succeeded but
       // returned no record, so re-read instead.
       await org.refreshUser(user ?? undefined);
-      onMessage('Profile picture updated');
+      onMessage('Agent picture updated');
     } catch (error) {
       onMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -63,7 +63,7 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
       // would tear the workspace down. A null here means the write succeeded but
       // returned no record, so re-read instead.
       await org.refreshUser(user ?? undefined);
-      onMessage('Profile picture removed');
+      onMessage('Agent picture removed');
     } catch (error) {
       onMessage(error instanceof Error ? error.message : String(error));
     } finally {

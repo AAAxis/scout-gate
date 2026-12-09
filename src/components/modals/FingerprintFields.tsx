@@ -235,7 +235,7 @@ export function FingerprintFields({draft, onChange, requestTimezone, timezoneWar
 
       <FormGroup
         title="Privacy & noise"
-        hint="What the browser does to the APIs a site would otherwise use to fingerprint it. Noise perturbs the reading per profile; Block refuses it outright, which is itself distinctive."
+        hint="What the browser does to the APIs a site would otherwise use to fingerprint it. Noise perturbs the reading per agent; Block refuses it outright, which is itself distinctive."
       >
         <Field label="WebRTC" icon={<ShieldCheck size={14} />}>
           <select

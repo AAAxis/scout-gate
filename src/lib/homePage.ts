@@ -294,10 +294,10 @@ const SHIELD_ICON =
 // both of these carry apostrophes.
 const BOOKMARKS_NOTE =
   "Shared across the workspace. Added in the launcher's Start page tab, and " +
-  "they appear on every profile's start page.";
+  "they appear on every agent's start page.";
 const AUTOMATIONS_NOTE =
-  "Pinned workflows appear on every profile's browser start page and run from " +
-  "there in that profile's session.";
+  "Pinned workflows appear on every agent's browser start page and run from " +
+  "there in that agent's session.";
 
 function labelInfo(note: string) {
   const safe = escapeHtml(note);
@@ -381,7 +381,7 @@ export function anonymousHomeHtml(
     // Everything about this particular launch. See HomeLaunch.
     launch: HomeLaunch = {}) {
   const {automations = [], run = null, cookieSetName = null, recheckable = false} = launch;
-  const safeName = escapeHtml(profile.name || 'Profile');
+  const safeName = escapeHtml(profile.name || 'Agent');
   const bookmarkItems = bookmarks
       .map((bookmark) => {
         const url = normalizeBookmarkUrl(bookmark.url);

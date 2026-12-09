@@ -38,7 +38,7 @@ const KIND_ICON: Record<HandoffKind, typeof Monitor> = {
 // The same nouns the sidebar uses for the tab each of these lives on, so the
 // inbox and the rail are one vocabulary rather than two.
 const KIND_LABEL: Record<HandoffKind, string> = {
-  profile: 'Profile',
+  profile: 'Agent',
   proxy: 'Proxy',
   cookie_set: 'Cookie set',
   automation: 'Automation',

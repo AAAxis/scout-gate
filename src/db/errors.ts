@@ -27,7 +27,7 @@ export function describeDbError(error: unknown, fallback = 'Something went wrong
   const raw = messageOf(error);
 
   if (raw.includes('profile_limit_reached')) {
-    return 'Your plan\'s profile limit is full. Delete a profile (Trash still counts once ' +
+    return 'Your plan\'s agent limit is full. Delete an agent (Trash still counts once ' +
       'restored) or upgrade the plan to add more.';
   }
   if (raw.includes('seat_limit_reached')) {

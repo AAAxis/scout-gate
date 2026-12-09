@@ -200,7 +200,7 @@ export function WorkspaceSetupModal({mode = 'onboard', orgId, orgName, onDone, o
         onClose={dismiss}
         title={creating ? 'Create a workspace' : 'Who is this workspace for?'}
         subtitle={creating ?
-          'A separate workspace with its own profiles, proxies and team. ' +
+          'A separate workspace with its own agents, proxies and team. ' +
           'It starts on the Free plan and is billed on its own.' :
           'It helps us understand who we build for. It does not change your plan.'}
         footer={

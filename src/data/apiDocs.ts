@@ -108,7 +108,7 @@ async function main() {
   console.log('Profiles:', profiles);
   const profile = profiles[0];
   if (!profile) {
-    throw new Error('Create a profile in Scout Web first.');
+    throw new Error('Create an agent in Scout Web first.');
   }
 
   // The step vocabulary, so nothing below is guesswork.
@@ -169,7 +169,7 @@ export function agentPrompt(tool: AgentTool) {
     'Auth: every /v1/* request needs `Authorization: Bearer <SCOUT_API_TOKEN>`.',
     'Content-Type: application/json for requests with a body.',
     '',
-    'Scout Web manages anti-detect browser profiles. Each profile is an isolated',
+    'Scout Web manages anti-detect browser profiles. Each agent is an isolated',
     'browser identity with its own proxy, fingerprint and cookie jar. The API',
     'lets you list, update and launch them, and author the automations that run',
     'against them.',
@@ -187,7 +187,7 @@ export function agentPrompt(tool: AgentTool) {
     '## Rules',
     '',
     '- A key may be scoped to specific folders. A 403 means the key cannot see',
-    '  that profile, not that the profile is missing — do not retry.',
+    '  that agent, not that the agent is missing — do not retry.',
     '- Automations are shared across every folder, so a folder-scoped key may',
     '  list, read and run them but cannot create, change or delete one. That is',
     '  also a 403, and also not worth retrying.',
@@ -195,9 +195,9 @@ export function agentPrompt(tool: AgentTool) {
     '  it, so do not reuse one across steps.',
     '- Never hardcode the token in committed files. Read it from the',
     '  SCOUT_API_TOKEN environment variable.',
-    '- Launching a profile starts a separate anonymous browser process. Never',
+    '- Launching an agent starts a separate anonymous browser process. Never',
     '  pass it credentials, tokens, or anything identifying.',
-    '- Profile ids are also on-disk directory names. Treat them as immutable.',
+    '- Agent ids are also on-disk directory names. Treat them as immutable.',
     '',
     'Confirm you can reach the API before writing code against it:',
     '',

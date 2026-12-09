@@ -24,7 +24,7 @@ function EmailStep({state}: {state: SignInState}) {
   return (
     <>
       <h1>Sign in to Scout Web</h1>
-      <p>Cloud account required for profiles, proxies, bookmarks, and shared extensions.</p>
+      <p>Cloud account required for agents, proxies, bookmarks, and shared extensions.</p>
       <button
         type="button"
         className="google-button"

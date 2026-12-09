@@ -337,7 +337,7 @@ export function useProfileActions(
             const missing = describeMissingParams(attached.parameters, vars);
             if (missing) {
               toast.fail(`Couldn't run ${attached.name}`,
-                  `${target.name} ${missing}. Set it in the profile's Launch section.`);
+                  `${target.name} ${missing}. Set it in the agent's Launch section.`);
               return;
             }
             const started = await native.startAutomationRun?.({

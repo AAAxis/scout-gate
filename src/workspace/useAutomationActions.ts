@@ -453,7 +453,7 @@ export function useAutomationActions(
     // sentence about interpolation rather than about the value they forgot.
     const missing = describeMissingParams(automation.parameters, vars);
     if (missing) {
-      const error = `${profile.name} ${missing}. Set it on the profile, or in the Run dialog.`;
+      const error = `${profile.name} ${missing}. Set it on the agent, or in the Run dialog.`;
       if (!options.quiet) {
         toast.fail(`Couldn't run ${automation.name}`, error);
       }
@@ -566,7 +566,7 @@ export function useAutomationActions(
       return {started: single.ok ? 1 : 0, failed: single.ok ? 0 : 1};
     }
     toast.setMessage(
-        `Running ${automation.name} on ${list.length} profiles · ${RUN_CONCURRENCY} at a time`);
+        `Running ${automation.name} on ${list.length} agents · ${RUN_CONCURRENCY} at a time`);
     const ceiling = runWaitCeiling(automation.timeout_ms);
     let started = 0;
     const failures: string[] = [];

@@ -32,7 +32,7 @@ export async function openProfileSession(
   if (await bridge.profileWindowOpen?.(profile.id)) {
     return {
       ok: false,
-      error: `Profile "${profile.name}" is open in a window Scout Web can't drive. Close it and ${again}.`,
+      error: `Agent "${profile.name}" is open in a window Scout Web can't drive. Close it and ${again}.`,
     };
   }
   const {state} = workspace.data;
@@ -40,7 +40,7 @@ export async function openProfileSession(
   if ((profile.proxy_mode || 'assigned') === 'assigned') {
     proxy = workspace.profiles.proxyFor(profile);
     if (!proxy?.host || !proxy.port) {
-      return {ok: false, error: `Profile "${profile.name}" has no working proxy assigned.`};
+      return {ok: false, error: `Agent "${profile.name}" has no working proxy assigned.`};
     }
   }
   const port = await bridge.reserveCdpPort?.();
@@ -58,11 +58,11 @@ export async function openProfileSession(
           runToken && apiPort ? {port: apiPort, token: runToken} : null),
       [`--remote-debugging-port=${port}`, ...(headless ? ['--headless=new'] : [])]);
   if (!launched.ok) {
-    return {ok: false, error: launched.error || `Profile "${profile.name}" did not open.`};
+    return {ok: false, error: launched.error || `Agent "${profile.name}" did not open.`};
   }
   const ready = await bridge.waitForCdp?.(port, 20000);
   if (!ready?.ok || !ready.cdpUrl) {
-    return {ok: false, error: `Profile "${profile.name}" opened but never answered. Try again.`};
+    return {ok: false, error: `Agent "${profile.name}" opened but never answered. Try again.`};
   }
   return {ok: true, cdpUrl: ready.cdpUrl, launched: true};
 }

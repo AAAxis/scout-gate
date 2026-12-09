@@ -223,7 +223,7 @@ export function useCloudData(orgId: string | null, toast: Toast) {
       }));
       const organization = take('organization', organizationResult, null);
       const members = take('team members', membersResult, []);
-      const noteSummaries = take('profile notes', noteSummariesResult, []);
+      const noteSummaries = take('agent notes', noteSummariesResult, []);
       const automationStars = take('automation stars', starsResult, []);
       const telegramPrefs = take('telegram preferences', telegramPrefsResult, []);
       const telegramLink = take('telegram link', telegramLinkedResult, null);

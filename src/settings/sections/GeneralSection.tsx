@@ -63,7 +63,7 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
   async function copyDiagnostics() {
     const lines = [
       `Platform: ${navigator.platform}`,
-      `Profile data: ${dataPath?.path || root}${dataPath && !dataPath.exists ? ' (not created yet)' : ''}`,
+      `Agent data: ${dataPath?.path || root}${dataPath && !dataPath.exists ? ' (not created yet)' : ''}`,
       `Launch at login: ${loginItem?.openAtLogin ? 'on' : 'off'}`,
     ];
     try {
@@ -99,8 +99,8 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
 
       <SettingsGroup title="Data">
         <SettingsRow
-          label="Profile data folder"
-          description="Cookies, history and logged-in sessions for every profile live here. One folder per profile, named by its id."
+          label="Agent data folder"
+          description="Cookies, history and logged-in sessions for every agent live here. One folder per agent, named by its id."
           wide
         >
           <div className="settings-path">
@@ -112,7 +112,7 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
         </SettingsRow>
         <SettingsRow
           label="Browser location"
-          description="The managed Scout Web Browser build that profiles launch into."
+          description="The managed Scout Web Browser build that agents launch into."
           wide
         >
           <div className="settings-path">
@@ -123,8 +123,8 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
 
       <SettingsGroup title="Support">
         <SettingsRow
-          label="Profiles walkthrough"
-          description="The three screens explaining what a profile is. Shown once on a workspace with no profiles yet."
+          label="Agents walkthrough"
+          description="The three screens explaining what an agent is. Shown once on a workspace with no agents yet."
         >
           <button className="ghost" onClick={onOpenIntro} type="button">
             <BookOpen size={15} /> Replay

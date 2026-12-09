@@ -123,7 +123,7 @@ export const COOKIE_COLUMNS: CookieColumn[] = [
     id: 'used',
     label: 'Used by',
     firstDirection: 'desc',
-    description: 'How many profiles this set seeds at launch.',
+    description: 'How many agents this set seeds at launch.',
     sort: (cookie, context) => context.usage.get(cookie.id) || undefined,
     cell: (cookie, context) => (
       <AssignedCell

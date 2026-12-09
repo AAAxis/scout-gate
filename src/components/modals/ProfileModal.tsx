@@ -163,7 +163,7 @@ export function ProfileModal({
     return state.folders.map((folder) => ({
       value: folder.id,
       label: folder.name,
-      render: <FolderLabel key={folder.id} folder={folder} fallback="All profiles" />,
+      render: <FolderLabel key={folder.id} folder={folder} fallback="All agents" />,
     }));
   }
 
@@ -320,7 +320,7 @@ export function ProfileModal({
   async function save() {
     const name = draft.name.trim();
     if (!name) {
-      toast.setMessage('Profile name is required');
+      toast.setMessage('Agent name is required');
       return;
     }
     if (draft.proxy_mode === 'assigned' &&
@@ -391,7 +391,7 @@ export function ProfileModal({
               <>
                 <Field
                   label="Avatar"
-                  hint="A picture or a site's logo, shown beside the name in the profiles list."
+                  hint="A picture or a site's logo, shown beside the name in the agents list."
                   group
                 >
                   <AvatarPicker
@@ -426,7 +426,7 @@ export function ProfileModal({
                 <StatusChip status={draft.status || 'Ready'} />
                 <FolderLabel
                   folder={state.folders.find((item) => item.id === draft.folder_id)}
-                  fallback="All profiles"
+                  fallback="All agents"
                 />
               </>
             }
@@ -449,7 +449,7 @@ export function ProfileModal({
                   title={dirty() ? undefined : 'No changes to save'}
                   onClick={() => void run('save-profile', save)}
                 >
-                  {draft.saved ? 'Save changes' : 'Create profile'}
+                  {draft.saved ? 'Save changes' : 'Create agent'}
                 </BusyButton>
               </div>
             }
@@ -468,7 +468,7 @@ export function ProfileModal({
               * is it carrying, what happens on launch, and what should the next
               * person know. */}
             <FormGroup
-              hint="How you find this profile again in a table of forty."
+              hint="How you find this agent again in a table of forty."
               icon={<UserRound size={14} />}
               id={ACCOUNT_GROUP_ID}
               title="Account"
@@ -485,7 +485,7 @@ export function ProfileModal({
                 label="Tags"
                 icon={<Tag size={14} />}
                 hint={`Up to ${MAX_PROFILE_TAGS}. Click a suggestion, or type your own — Enter or ` +
-                  'comma adds it. Tags filter and search the profiles list.'}
+                  'comma adds it. Tags filter and search the agents list.'}
                 wide
                 // Same reason the Status field is a group: the suggestion row and
                 // the chips' remove buttons sit inside this field, and a <label>
@@ -505,15 +505,15 @@ export function ProfileModal({
                   below it -- see FieldPicker. */}
               <Field label="Folder" icon={<Folder size={14} />} wide group>
                 <FieldPicker
-                  label="Move this profile to a folder"
-                  noneLabel="All profiles"
+                  label="Move this agent to a folder"
+                  noneLabel="All agents"
                   onPick={(folder_id) => set({folder_id})}
                   options={folderOptions()}
                   searchPlaceholder="Search folders…"
                   trigger={
                     <FolderLabel
                       folder={state.folders.find((item) => item.id === draft.folder_id)}
-                      fallback="All profiles"
+                      fallback="All agents"
                     />
                   }
                   value={draft.folder_id}
@@ -531,7 +531,7 @@ export function ProfileModal({
                   group
                 >
                   <FieldPicker
-                    label="Assign this profile to a teammate"
+                    label="Assign this agent to a teammate"
                     noneLabel="Unassigned"
                     onPick={(assigned_to) => set({assigned_to})}
                     options={assigneeOptions()}
@@ -554,20 +554,20 @@ export function ProfileModal({
               * Folder and Assigned-to, "Account password" read as though the
               * app would use it. */}
             <FormGroup
-              hint="The login this profile is signed into, kept beside it so whoever picks the profile up has it."
+              hint="The login this agent is signed into, kept beside it so whoever picks the agent up has it."
               icon={<KeyRound size={14} />}
               info={
                 <InfoHint label="Credentials">
                   <p>
                     <strong>Scout Web does not fill these in.</strong> Nothing is typed into a page
-                    when the profile launches, and they are never sent to the browser. They are
+                    when the agent launches, and they are never sent to the browser. They are
                     here so the login travels with the profile instead of in someone&apos;s head.
                   </p>
                   <p>
                     An <strong>automation</strong> can use them: a Type step resolves{' '}
                     <code>{'{{profile.email}}'}</code> and <code>{'{{profile.password}}'}</code>,
                     and a Go-to step resolves <code>{'{{profile.login_url}}'}</code> — so one
-                    sign-in workflow can run against every profile at its own address.
+                    sign-in workflow can run against every agent at its own address.
                   </p>
                   <p>
                     Stored with your cloud data <strong>in plaintext</strong> — anyone with
@@ -634,12 +634,12 @@ export function ProfileModal({
                 icon={<Workflow size={14} />}
                 hint={draft.automation_id ?
                   'Opens a DevTools port for this launch only, so the workflow can drive it.' :
-                  'Runs an automation automatically once this profile is open.'}
+                  'Runs an automation automatically once this agent is open.'}
                 wide
                 group
               >
                 <FieldPicker
-                  label="Choose what runs when this profile launches"
+                  label="Choose what runs when this agent launches"
                   noneLabel="Nothing"
                   empty="No automations yet"
                   onPick={(automation_id) => set({automation_id})}
@@ -704,7 +704,7 @@ export function ProfileModal({
               * one you fill in -- everything above is set once. */}
             {draft.saved && (
               <FormGroup
-                hint="Why this profile exists, and anything worth knowing before using it. Everyone in the workspace can read and add; only the author can change their own."
+                hint="Why this agent exists, and anything worth knowing before using it. Everyone in the workspace can read and add; only the author can change their own."
                 icon={<StickyNote size={14} />}
                 title="Notes"
               >
@@ -752,12 +752,12 @@ export function ProfileModal({
           className="fingerprint-modal"
           onClose={() => setProxyOpen(false)}
           title="Edit proxy"
-          subtitle="How this profile reaches the internet. Everything it opens goes out this way."
+          subtitle="How this agent reaches the internet. Everything it opens goes out this way."
           footer={<button onClick={() => setProxyOpen(false)}>Done</button>}
         >
           <div className="profile-form">
             <FormGroup
-              hint="How this profile reaches the internet. Everything it opens goes out this way."
+              hint="How this agent reaches the internet. Everything it opens goes out this way."
               icon={<Network size={14} />}
               title="Proxy"
             >
@@ -884,12 +884,12 @@ export function ProfileModal({
           className="fingerprint-modal"
           onClose={() => setCookiesOpen(false)}
           title="Edit cookies"
-          subtitle="What this profile launches with. Files are cloud-synced to the whole workspace."
+          subtitle="What this agent launches with. Files are cloud-synced to the whole workspace."
           footer={<button onClick={() => setCookiesOpen(false)}>Done</button>}
         >
           <div className="profile-form">
             <FormGroup
-              hint="Upload a JSON or Netscape cookies.txt file to cloud sync and import it when this profile launches."
+              hint="Upload a JSON or Netscape cookies.txt file to cloud sync and import it when this agent launches."
               icon={<Cookie size={14} />}
               info={
                 <InfoHint label="Cookie import">
@@ -917,7 +917,7 @@ export function ProfileModal({
                   still opens the library dialog, which owns that path. */}
               <Field label="Cookie set" icon={<Cookie size={14} />} wide group>
                 <FieldPicker
-                  label="Choose the cookies this profile launches with"
+                  label="Choose the cookies this agent launches with"
                   noneLabel="No cookies"
                   empty="No cookie-sets saved yet"
                   onPick={(cookie_id) => set({

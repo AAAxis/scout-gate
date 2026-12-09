@@ -42,7 +42,7 @@ export function PersonalWorkspaceModal({orgName, busy, onCreate, onDecline}: {
       }
     >
       <p className="modal-detail">
-        Your own workspace has its own profiles, proxies, cookie sets and team, separate
+        Your own workspace has its own agents, proxies, cookie sets and team, separate
         from {orgName}. It starts on the Free plan and is billed on its own. You can switch
         between the two from the sidebar at any time, and nothing here is moved or shared.
       </p>

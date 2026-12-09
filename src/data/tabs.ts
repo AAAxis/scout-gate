@@ -7,7 +7,7 @@ export type TabId = 'profiles' | 'proxies' | 'cookies' | 'startPage' | 'automati
   'extensions' | 'phones' | 'integrations' | 'team';
 
 export const tabs: Array<{id: TabId; label: string; icon: LucideIcon}> = [
-  {id: 'profiles', label: 'Profiles', icon: Monitor},
+  {id: 'profiles', label: 'Agents', icon: Monitor},
   {id: 'proxies', label: 'Proxies', icon: Waypoints},
   {id: 'cookies', label: 'Cookies', icon: Cookie},
   {id: 'startPage', label: 'Start page', icon: LayoutGrid},

@@ -43,11 +43,11 @@ export function LeadFinderSection() {
         <SettingsRow
           label="Searches from scoutweb.one"
           description={eligible ?
-            'While Scout Web is open it runs the lead searches your workspace queues on scoutweb.one, one at a time, in the profile chosen below. The profile must be signed in to that network; Reddit also searches signed out.' :
+            'While Scout Web is open it runs the lead searches your workspace queues on scoutweb.one, one at a time, in the agent chosen below. The agent must be signed in to that network; Reddit also searches signed out.' :
             'The lead finder is included in every plan.'}
         />
       </SettingsGroup>
-      <SettingsGroup title="Profile per network">
+      <SettingsGroup title="Agent per network">
         {LEAD_NETWORKS.map((network) => {
           const auto = pickLeadProfile(profiles, network, {});
           return (
@@ -56,10 +56,10 @@ export function LeadFinderSection() {
               label={NETWORK_LABEL[network]}
               description={defaults[network] ? undefined : auto ?
                 `Automatic: ${auto.name}` :
-                `Automatic: none yet. Name or tag a profile "${NETWORK_LABEL[network]}", or pick one.`}
+                `Automatic: none yet. Name or tag an agent "${NETWORK_LABEL[network]}", or pick one.`}
             >
               <select
-                aria-label={`Profile for ${NETWORK_LABEL[network]} searches`}
+                aria-label={`Agent for ${NETWORK_LABEL[network]} searches`}
                 onChange={(event) => choose(network, event.target.value)}
                 value={defaults[network] && profiles.some((p) => p.id === defaults[network]) ?
                   defaults[network] : ''}

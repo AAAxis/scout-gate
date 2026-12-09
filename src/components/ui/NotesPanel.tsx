@@ -115,7 +115,7 @@ export function NotesPanel({profileId, autoFocus = false}: {
         <p className="notes-empty">Loading…</p>
       ) : notes.length === 0 ? (
         <p className="notes-empty">
-          No notes yet. Say what this profile is for — the next person to open it
+          No notes yet. Say what this agent is for — the next person to open it
           will be reading this.
         </p>
       ) : (
@@ -193,7 +193,7 @@ export function NotesPanel({profileId, autoFocus = false}: {
           autoFocus={autoFocus}
           maxLength={MAX_BODY}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="What is this profile for?"
+          placeholder="What is this agent for?"
           rows={2}
           value={draft}
         />

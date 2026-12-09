@@ -79,8 +79,8 @@ export function MoveProxiesModal({folder, seedCountry, onClose}: {
       onClose={onClose}
       title={`Move proxies to ${folder.name}`}
       subtitle={seedCountry ?
-        `Every proxy checked into ${seedName} is already ticked. Untick anything that should stay where it is — a folder is filing only, so nothing changes about what a proxy connects to or which profile is using it.` :
-        'Pick proxies that live elsewhere. A folder is filing only — nothing changes about what a proxy connects to or which profile is using it.'}
+        `Every proxy checked into ${seedName} is already ticked. Untick anything that should stay where it is — a folder is filing only, so nothing changes about what a proxy connects to or which agent is using it.` :
+        'Pick proxies that live elsewhere. A folder is filing only — nothing changes about what a proxy connects to or which agent is using it.'}
       footer={
         <BusyButton
           busy={isPending('move-proxies')}

@@ -100,7 +100,7 @@ export function AssignCookieSetModal({cookie, onClose}: {
           type="text"
           autoFocus
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search profiles by name or tag"
+          placeholder="Search agents by name or tag"
           value={search}
         />
       )}
@@ -131,7 +131,7 @@ export function AssignCookieSetModal({cookie, onClose}: {
         {visible.length === 0 && (
           <p className="move-profiles-empty">
             <SearchX size={16} />
-            {candidates.length ? 'No profiles match that search.' : 'There are no profiles yet.'}
+            {candidates.length ? 'No agents match that search.' : 'There are no agents yet.'}
           </p>
         )}
       </div>
@@ -143,7 +143,7 @@ export function AssignCookieSetModal({cookie, onClose}: {
 // the two destructive outcomes -- replacing a set and taking one away -- are
 // the two that have to be readable before pressing Assign.
 function subtitle(replacing: number, removing: number): string {
-  const parts = ['A profile carries one cookie-set at a time. What is ticked here is what ends ' +
+  const parts = ['An agent carries one cookie-set at a time. What is ticked here is what ends ' +
     'up using this one.'];
   if (replacing) {
     parts.push(`${replacing} ticked ${replacing === 1 ? 'profile' : 'profiles'} will be switched ` +

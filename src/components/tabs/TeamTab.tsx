@@ -77,7 +77,7 @@ const ROLE_LABEL: Record<OrgRole, string> = {
 // The same nouns the sidebar uses for the tab each of these lives on, so the
 // hand-off list and the rail are one vocabulary rather than two.
 const KIND_LABEL: Record<HandoffKind, string> = {
-  profile: 'Profile',
+  profile: 'Agent',
   proxy: 'Proxy',
   cookie_set: 'Cookie set',
   automation: 'Automation',
@@ -267,7 +267,7 @@ export function TeamTab({view, onView, onShare, onOpenSite}: {
           icon={<Users size={20} strokeWidth={1.75} />}
           title="Work as a team"
           body={'Your plan is for one person. On a team plan everyone shares the same ' +
-            'profiles, proxies, cookie sets and automations — one person sets them up, ' +
+            'agents, proxies, cookie sets and automations — one person sets them up, ' +
             'another checks them, and nobody trades files or passwords to do it.'}
         >
           <button className="primary" onClick={() => onOpenSite(SITE_LINKS.pricing)}>
@@ -294,7 +294,7 @@ export function TeamTab({view, onView, onShare, onOpenSite}: {
           hero
           icon={<Users size={20} strokeWidth={1.75} />}
           title="It's just you so far"
-          body={'Everyone you invite shares this workspace: the same profiles, proxies, ' +
+          body={'Everyone you invite shares this workspace: the same agents, proxies, ' +
             'cookie sets and automations. Nothing is copied and nothing is per-person.'}
         >
           {isOwner && (
@@ -468,7 +468,7 @@ function SharedView({pending, members, userId, onShare, onAccept, onDecline, onC
         hero
         icon={<Share2 size={20} strokeWidth={1.75} />}
         title="Nothing waiting"
-        body={'Sharing hands a profile, proxy, cookie set or automation to someone else ' +
+        body={'Sharing hands an agent, proxy, cookie set or automation to someone else ' +
           'on the team. They accept it, and it shows as theirs under "Assigned to me". ' +
           'It does not change who can open it — everyone here can already see all of it.'}
       >
@@ -745,11 +745,11 @@ function RemoveMemberModal({member, onClose, onConfirm}: {
       }
     >
       {/* Naming what does NOT happen is the point. The natural fear is that
-          removing someone takes their work with them, and it does not: profiles
+          removing someone takes their work with them, and it does not: agents
           belong to the organization, which is what org-scoped rows mean. */}
       <p className="error-detail">
         They'll lose access to this workspace immediately and their seat is freed.
-        Everything they made stays — profiles, proxies, cookie sets and automations
+        Everything they made stays — agents, proxies, cookie sets and automations
         belong to the workspace, not to the person who created them.
       </p>
     </Modal>

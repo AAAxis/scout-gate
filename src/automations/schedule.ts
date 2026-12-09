@@ -67,7 +67,7 @@ export function validateSchedule(value: unknown): string[] {
   }
   if (!Array.isArray(schedule.profileIds) || schedule.profileIds.length === 0 ||
       schedule.profileIds.some((id) => typeof id !== 'string' || id === '')) {
-    problems.push('schedule.profileIds must name at least one profile');
+    problems.push('schedule.profileIds must name at least one agent');
   }
   return problems;
 }
@@ -126,5 +126,5 @@ export function describeSchedule(schedule: AutomationSchedule): string {
     when = `${days} ${schedule.at}`;
   }
   const profiles = schedule.profileIds.length;
-  return profiles > 1 ? `${when} · ${profiles} profiles` : when;
+  return profiles > 1 ? `${when} · ${profiles} agents` : when;
 }

@@ -36,13 +36,13 @@ export type IntroStep = {
 
 export const PROFILE_INTRO_STEPS: IntroStep[] = [
   {
-    title: 'A profile is a whole separate browser',
+    title: 'An agent is a whole separate browser',
     body: 'Each one keeps its own cookies, storage, history and logins in its own folder ' +
-      'on disk. Two profiles never see each other, so you can stay signed in to a dozen ' +
+      'on disk. Two agents never see each other, so you can stay signed in to a dozen ' +
       'accounts on the same site at once without any of them noticing the others.',
     // Captions describe what is actually in the frame, not what the step is
     // about -- the same rule COOKIE_INTRO_STEPS follows.
-    caption: 'Every profile in the workspace, side by side.',
+    caption: 'Every agent in the workspace, side by side.',
     figure: 'profiles-list',
     image: listShot,
     fill: true,
@@ -63,8 +63,8 @@ export const PROFILE_INTRO_STEPS: IntroStep[] = [
   {
     title: 'Launch, then keep it organised',
     body: 'Launch opens Scout Web Browser on that identity. As the list grows, folders group ' +
-      'profiles, statuses track where each one stands, and colours and tags make a row ' +
-      'findable at a glance. Deleted profiles wait in Trash for 30 days before they go.',
+      'agents, statuses track where each one stands, and colours and tags make a row ' +
+      'findable at a glance. Deleted agents wait in Trash for 30 days before they go.',
     caption: 'A folder being named, given an icon and a colour.',
     figure: 'profiles-organised',
     image: organisedShot,

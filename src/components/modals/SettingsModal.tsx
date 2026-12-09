@@ -138,7 +138,7 @@ export function OAuthApprovalModal({request, folder, onFolder, onRespond}: {
     >
       <p>
         It's asking for: <strong>
-          {request.requestedScope === 'all' ? 'every profile folder' : request.requestedScope}
+          {request.requestedScope === 'all' ? 'every agent folder' : request.requestedScope}
         </strong>.
         You can grant a narrower folder instead before approving.
       </p>

@@ -141,7 +141,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
           allowClear={false}
           label={`Rename ${profile.name}`}
           onSave={(name) => context.actions.setName(profile, name)}
-          placeholder="Profile name"
+          placeholder="Agent name"
           trigger={<span className="cell-name" title={profile.name}>{profile.name}</span>}
           validate={nameProblem}
           value={profile.name}
@@ -155,7 +155,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     group: 'Identity',
     cellClassName: 'platform-cell',
     stopRowClick: true,
-    description: 'The operating system this profile presents.',
+    description: 'The operating system this agent presents.',
     sort: (profile) => profile.fingerprint?.os,
     // The one fingerprint field that IS set from the table, because picking a
     // platform is the one fingerprint change that carries its own consistency
@@ -246,10 +246,10 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
       const folder = context.folderFor(profile);
       return (
         <CellLink
-          label={folder ? `Show only ${folder.name}` : 'Show all profiles'}
+          label={folder ? `Show only ${folder.name}` : 'Show all agents'}
           onClick={() => context.actions.filterFolder(folder?.id || '')}
         >
-          <FolderLabel fallback="All profiles" folder={folder} />
+          <FolderLabel fallback="All agents" folder={folder} />
         </CellLink>
       );
     },
@@ -265,7 +265,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     group: 'Connection',
     cellClassName: 'profile-proxy-cell cell-fit',
     stopRowClick: true,
-    description: 'The proxy this profile launches through, as host:port.',
+    description: 'The proxy this agent launches through, as host:port.',
     sort: (profile, context) => {
       const assigned = context.proxyFor(profile);
       return assigned ? `${assigned.host}:${assigned.port}` : undefined;
@@ -309,7 +309,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     cellClassName: 'profile-proxy-status-cell cell-fit',
     // The chip re-checks, and the failed one opens a panel.
     stopRowClick: true,
-    description: 'The result of the last check on this profile\'s proxy.',
+    description: 'The result of the last check on this agent\'s proxy.',
     sort: (profile, context) => {
       const proxy = context.proxyFor(profile);
       return proxy ? CHECK_RANK[storedCheckState(proxy).status] : undefined;
@@ -365,7 +365,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     cellClassName: 'cell-wide notes-cell',
     stopRowClick: true,
     description:
-      'Free-text notes on this profile, newest first, each carrying who wrote it and when. ' +
+      'Free-text notes on this agent, newest first, each carrying who wrote it and when. ' +
       'Read and append with the profile-notes tools; agents cannot edit or delete.',
     // By recency, not by text. A column of prose has no alphabetical order worth
     // having, and "which profiles were annotated lately" is the real question.
@@ -415,7 +415,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     group: 'Identity',
     hiddenByDefault: true,
     cellClassName: 'cell-wide cell-copy-cell',
-    description: 'The account this profile is logged into. The password is never shown in the table.',
+    description: 'The account this agent is logged into. The password is never shown in the table.',
     sort: (profile) => profile.email,
     // The address is the one thing in this row somebody retypes into a login
     // form, so it can be taken rather than only read.
@@ -423,12 +423,12 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
   },
   {
     id: 'profileId',
-    label: 'Profile ID',
+    label: 'Agent ID',
     group: 'Identity',
     hiddenByDefault: true,
     cellClassName: 'profile-id-cell cell-fit cell-copy-cell',
     // Not sortable: a uuid order is an order, but not one anybody reads.
-    description: 'The uuid the API and MCP tools address this profile by.',
+    description: 'The uuid the API and MCP tools address this agent by.',
     // Eight characters is enough to tell two profiles apart by eye; the copy
     // hands over all thirty-six, which is what the API wants. No stopRowClick:
     // the button swallows its own click and the text stays part of the row.
@@ -456,7 +456,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-soft cell-fit',
     stopRowClick: true,
-    description: 'The Chrome version this profile reports.',
+    description: 'The Chrome version this agent reports.',
     sort: (profile) => profile.fingerprint?.browser_version,
     cell: (profile, context) => fingerprintLink(profile, context, profile.fingerprint?.browser_version),
   },
@@ -467,7 +467,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-soft cell-fit',
     stopRowClick: true,
-    description: 'The timezone this profile presents.',
+    description: 'The timezone this agent presents.',
     sort: (profile) => profile.fingerprint?.timezone,
     cell: (profile, context) => (
       <CellPicker
@@ -488,7 +488,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-soft cell-fit',
     stopRowClick: true,
-    description: 'The Accept-Language this profile presents.',
+    description: 'The Accept-Language this agent presents.',
     sort: (profile) => profile.fingerprint?.language,
     cell: (profile, context) => (
       <CellPicker
@@ -508,7 +508,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-soft cell-fit',
     stopRowClick: true,
-    description: 'The screen resolution this profile presents.',
+    description: 'The screen resolution this agent presents.',
     sort: (profile) => profile.fingerprint?.screen,
     cell: (profile, context) => fingerprintLink(profile, context, profile.fingerprint?.screen),
   },
@@ -519,7 +519,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-wide',
     stopRowClick: true,
-    description: 'The page this profile opens on launch.',
+    description: 'The page this agent opens on launch.',
     sort: (profile) => profile.start_url,
     cell: (profile, context) => (
       <CellTextEdit
@@ -541,7 +541,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-fit',
     stopRowClick: true,
-    description: 'The workflow that runs when this profile launches.',
+    description: 'The workflow that runs when this agent launches.',
     sort: (profile, context) => automationName(profile, context),
     cell: (profile, context) => (
       <CellPicker
@@ -563,7 +563,7 @@ export const PROFILE_COLUMNS: ProfileColumn[] = [
     hiddenByDefault: true,
     cellClassName: 'cell-wide',
     stopRowClick: true,
-    description: 'The cookies this profile is seeded with at launch.',
+    description: 'The cookies this agent is seeded with at launch.',
     sort: (profile, context) => cookieSetName(profile, context),
     cell: (profile, context) => {
       const attached = profile.cookie_mode === 'saved' ?
@@ -646,7 +646,7 @@ function startUrlProblem(value: string) {
 // this one is a row with no way to tell it from any other -- so Clear is off
 // here and an all-space name is refused rather than silently trimmed to ''.
 function nameProblem(value: string) {
-  return value.trim() ? null : 'A profile needs a name';
+  return value.trim() ? null : 'An agent needs a name';
 }
 
 function automationName(profile: ScoutProfile, {state}: ProfileColumnContext) {

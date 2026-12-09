@@ -266,7 +266,7 @@ export function useAutomationRuns(
         }
         const launched = await options.buildLaunch(port);
         if (!launched.ok) {
-          return {ok: false, error: launched.error || 'The profile did not launch.'};
+          return {ok: false, error: launched.error || 'The agent did not launch.'};
         }
         // Waited for, not re-resolved. Chromium binds --remote-debugging-port
         // and writes DevToolsActivePort a second or two after spawn, so asking

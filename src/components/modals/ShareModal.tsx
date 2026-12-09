@@ -38,7 +38,7 @@ export type ShareRequest = {
 };
 
 const KINDS: Array<{value: HandoffKind; chip: string; noun: string; plural: string}> = [
-  {value: 'profile', chip: 'Profiles', noun: 'profile', plural: 'profiles'},
+  {value: 'profile', chip: 'Agents', noun: 'agent', plural: 'agents'},
   {value: 'proxy', chip: 'Proxies', noun: 'proxy', plural: 'proxies'},
   {value: 'cookie_set', chip: 'Cookies', noun: 'cookie set', plural: 'cookie sets'},
   {value: 'automation', chip: 'Automations', noun: 'automation', plural: 'automations'},
@@ -172,7 +172,7 @@ export function ShareModal({request, onClose, onShare}: {
         footer={<button onClick={onClose}>Close</button>}
       >
         <p className="error-detail">
-          Sharing hands a profile, proxy, cookie set or automation to someone else on your
+          Sharing hands an agent, proxy, cookie set or automation to someone else on your
           team — they accept it, and it becomes theirs to look after. Invite a teammate from
           the Team tab first.
         </p>

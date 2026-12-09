@@ -372,7 +372,7 @@ export const proxyBadgeLabel: Record<ProxyBadge, string> = {
 };
 
 export const proxyBadgeTitle: Record<ProxyBadge, string> = {
-  'direct': 'This profile deliberately uses no proxy',
+  'direct': 'This agent deliberately uses no proxy',
   'free': 'Uses the bundled free proxy',
   'missing': 'No proxy in this row',
   'unreadable': 'The proxy column could not be read',

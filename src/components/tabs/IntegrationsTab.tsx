@@ -147,7 +147,7 @@ function IntegrationCard({integration, apiKeys, integrations, onOpen}: {
       {/* Any card with a key prints that key: it is the thing a user arrives on
           this tab looking for, and it exists in every state but idle. Name
           first, because the name is what the API tab's list and any audit of
-          "what can reach my profiles" is conducted in.
+          "what can reach my agents" is conducted in.
           The second line is whichever of the two matters. A healthy connection
           has no reason left to give, so it gets the scope and the last use; a
           card that needs attention gives up those two for the one sentence
@@ -305,7 +305,7 @@ export function IntegrationsTab({apiKeys, integrations, onOpen, onOpenApiPage}: 
           decoration, and the pill alone never said so. */}
       {!apiReady && (
         <p className="apply-status-note">
-          Until the local API is running, nothing here can reach your profiles.
+          Until the local API is running, nothing here can reach your agents.
           {apiState?.error ?
             ` It reported: ${apiState.error}` :
             ' It starts with the app — reopening Scout Web is usually enough.'}
@@ -317,7 +317,7 @@ export function IntegrationsTab({apiKeys, integrations, onOpen, onOpenApiPage}: 
         <span>
           Connecting mints an API key scoped to the folders you choose and writes
           it into that tool's own config, so the tool can launch, navigate, read
-          and screenshot your profiles. The MCP server ships inside this app —
+          and screenshot your agents. The MCP server ships inside this app —
           there is nothing to install.
         </span>
         <button type="button" className="ghost" onClick={onOpenApiPage}>

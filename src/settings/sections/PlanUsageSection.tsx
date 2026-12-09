@@ -128,7 +128,7 @@ function IncludedGroup({org, plan}: {org: ScoutOrg | null | undefined; plan: str
       <div className="settings-included">
         <IncludedTile
           icon={<Monitor size={16} strokeWidth={1.75} />}
-          label="Browser profiles"
+          label="Agents"
           value={limitText(org.profile_limit)}
         />
         <IncludedTile

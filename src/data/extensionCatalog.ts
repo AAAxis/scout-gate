@@ -78,12 +78,12 @@ export const BUILT_IN_EXTENSIONS: BuiltInExtension[] = [
     // missing key, fall back to defaultEnabled, and discard every org's saved
     // preference.
     name: 'Scout Helper',
-    tagline: 'The side panel in every profile window: proxy status, cookies and this launch’s automations.',
+    tagline: 'The side panel in every agent window: proxy status, cookies and this launch’s automations.',
     // Spells out what else goes away, because the name no longer does. Turning
     // this off used to cost cookie tooling alone; it now also takes the proxy
     // readout and the automation runner with it.
     note: 'Switching this off removes the whole panel — the session’s exit, timezone and device ' +
-      'checks, cookie sync, and the automation runner. It also seeds a profile with the cookie set ' +
+      'checks, cookie sync, and the automation runner. It also seeds an agent with the cookie set ' +
       'assigned to it, once, on its first launch.',
     // Its icon is the Scout Web mark itself -- same winged helmet as
     // extensions/cookie-manager/icons/on-light/icon-128.png, reused from the
@@ -97,7 +97,7 @@ export const BUILT_IN_EXTENSIONS: BuiltInExtension[] = [
     key: 'sms_activate',
     defaultEnabled: true,
     name: 'SMS Activate',
-    tagline: 'Buy a phone number for a verification code, so a profile never signs up with yours.',
+    tagline: 'Buy a phone number for a verification code, so an agent never signs up with yours.',
     // The API key is called out because the extension ships without one and
     // opens on a setup screen until you paste yours -- a card that only promised
     // phone numbers left people looking for a button that was never there.
@@ -213,14 +213,14 @@ export const EXTENSION_CATALOG: CatalogExtension[] = [
     id: 'djflhoibgkdhkhhcedjiklpkjnoahfmg',
     slug: 'user-agent-switcher',
     name: 'User-Agent Switcher for Chrome',
-    tagline: 'Overrides the UA string per site. Profile fingerprints override it back.',
+    tagline: 'Overrides the UA string per site. Agent fingerprints override it back.',
     category: 'identity',
   },
   {
     id: 'padekgcemlokbadohgkifijomclgjgif',
     slug: 'switchyomega',
     name: 'Proxy SwitchyOmega',
-    tagline: 'Per-site proxy rules, on top of the profile\'s own proxy.',
+    tagline: 'Per-site proxy rules, on top of the agent\'s own proxy.',
     category: 'network',
   },
   {

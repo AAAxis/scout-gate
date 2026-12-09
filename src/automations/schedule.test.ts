@@ -125,7 +125,7 @@ describe('describeSchedule', () => {
   it('reads minutes, whole hours, days and profile counts', () => {
     expect(describeSchedule(interval(30))).toBe('Every 30 min');
     expect(describeSchedule(interval(120))).toBe('Every 2 h');
-    expect(describeSchedule(interval(30, ['a', 'b']))).toBe('Every 30 min · 2 profiles');
+    expect(describeSchedule(interval(30, ['a', 'b']))).toBe('Every 30 min · 2 agents');
     expect(describeSchedule(
         {enabled: true, kind: 'daily', at: '09:00', profileIds: ['a']})).toBe('Daily 09:00');
     expect(describeSchedule(

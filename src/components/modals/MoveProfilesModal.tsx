@@ -71,10 +71,10 @@ export function MoveProfilesModal({folder, seedTag, onClose}: {
     <Modal
       className="small-modal move-profiles-modal"
       onClose={onClose}
-      title={`Move profiles to ${folder.name}`}
+      title={`Move agents to ${folder.name}`}
       subtitle={seedTag ?
-        `Everything tagged ${tagLabel(seedTag)} is already ticked. Untick anything that should stay where it is — profiles keep their fingerprint, proxy and cookies either way.` :
-        'Pick profiles that live elsewhere. They keep their fingerprint, proxy and cookies — only the folder changes.'}
+        `Everything tagged ${tagLabel(seedTag)} is already ticked. Untick anything that should stay where it is — agents keep their fingerprint, proxy and cookies either way.` :
+        'Pick agents that live elsewhere. They keep their fingerprint, proxy and cookies — only the folder changes.'}
       footer={
         <BusyButton
           busy={isPending('move-profiles')}
@@ -85,7 +85,7 @@ export function MoveProfilesModal({folder, seedTag, onClose}: {
         >
           {picked.length ?
             `Move ${picked.length} ${picked.length === 1 ? 'profile' : 'profiles'}` :
-            'Move profiles'}
+            'Move agents'}
         </BusyButton>
       }
     >
@@ -94,7 +94,7 @@ export function MoveProfilesModal({folder, seedTag, onClose}: {
           type="text"
           autoFocus
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search profiles by name or tag"
+          placeholder="Search agents by name or tag"
           value={search}
         />
       )}
@@ -111,7 +111,7 @@ export function MoveProfilesModal({folder, seedTag, onClose}: {
               <StatusChip status={profile.status || 'Ready'} />
               <span className="move-profiles-from">
                 <FolderGlyph color={from?.color} icon={from?.icon} size={13} small />
-                {from?.name || 'All profiles'}
+                {from?.name || 'All agents'}
               </span>
             </label>
           );
@@ -120,8 +120,8 @@ export function MoveProfilesModal({folder, seedTag, onClose}: {
           <p className="move-profiles-empty">
             <SearchX size={16} />
             {candidates.length ?
-              'No profiles match that search.' :
-              'Every profile is already in this folder.'}
+              'No agents match that search.' :
+              'Every agent is already in this folder.'}
           </p>
         )}
       </div>

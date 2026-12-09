@@ -145,7 +145,7 @@ const STATES: {title: string; why: string; update: UpdateState; resource: Resour
   },
   {
     title: 'Nothing installed yet (first run)',
-    why: 'Profiles cannot launch at all here, and the download is ~200 MB. Both stated.',
+    why: 'Agents cannot launch at all here, and the download is ~200 MB. Both stated.',
     update: update(),
     resource: resource({
       browserStatus: 'idle', browserPath: '', installedVersion: '', browserVersion: '',

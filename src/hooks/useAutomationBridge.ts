@@ -280,7 +280,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
       (await db.profiles.list(tokenOrgId))
           .find((item) => item.id === profileId && !item.deleted_at);
     if (!profile) {
-      throw new Error('This launch\'s profile no longer exists.');
+      throw new Error('This launch\'s agent no longer exists.');
     }
     return {
       profile,
@@ -318,8 +318,8 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
         // wrong with the token -- it is the workspace that moved.
         if (!sameWorkspace) {
           throw Object.assign(
-              new Error('This profile belongs to another workspace. Switch back to it ' +
-                  'in Scout Web to resume syncing, or relaunch the profile here.'),
+              new Error('This agent belongs to another workspace. Switch back to it ' +
+                  'in Scout Web to resume syncing, or relaunch the agent here.'),
               {status: 409});
         }
         const entries = cookiesFromJsonValue(pushed);
@@ -341,7 +341,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
             item.id === saveToSetId && !item.deleted_at);
           if (!target) {
             throw Object.assign(
-                new Error('That cookie set is not in this profile\'s workspace.'),
+                new Error('That cookie set is not in this agent\'s workspace.'),
                 {status: 403});
           }
           // The same empty-jar guard the two paths below carry, and it matters
@@ -480,7 +480,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
           assignedSet(profile, cookies);
         if (typeof setId === 'string' && setId && !wanted) {
           throw Object.assign(
-              new Error('That cookie set is not in this profile\'s workspace.'),
+              new Error('That cookie set is not in this agent\'s workspace.'),
               {status: 403});
         }
         if (!wanted) {
@@ -576,7 +576,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
           assignedSet(profile, sets);
         if (typeof setId === 'string' && setId && !wanted) {
           throw Object.assign(
-              new Error('That cookie set is not in this profile\'s workspace.'),
+              new Error('That cookie set is not in this agent\'s workspace.'),
               {status: 403});
         }
         if (!wanted) {
@@ -691,7 +691,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
           // which is precisely what makes "trashed means does not run" a rule
           // this path has to enforce too.
           throw Object.assign(
-              new Error('That automation is not in this profile\'s workspace.'),
+              new Error('That automation is not in this agent\'s workspace.'),
               {status: 403});
         }
         const tile = buildRunTile(wanted, resolved.profile, rows);
@@ -810,7 +810,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
       async ({profileId}) => {
         const profile = state.profiles.find((item) => item.id === profileId);
         if (!profile) {
-          throw new Error('That profile is no longer in this workspace');
+          throw new Error('That agent is no longer in this workspace');
         }
         const proxy = matchedProxyForProfile(profile, state.proxies);
         if (!canRecheckProxy(profile, proxy) || !proxy) {
@@ -1126,7 +1126,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
           const effectiveProxyId = 'proxy_id' in fields ? fields.proxy_id : existing.proxy_id;
           if (!effectiveProxyId || !state.proxies.some((proxy) => proxy.id === effectiveProxyId)) {
             throw new ApiError(
-                'This profile has no proxy assigned. Use scout_assign_proxy first, ' +
+                'This agent has no proxy assigned. Use scout_assign_proxy first, ' +
                 'or set proxyMode to direct or free_proxy.', 400);
           }
         }
@@ -1240,10 +1240,10 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
         const launchProfile = native?.launchProfile;
         const profile = state.profiles.find((item) => item.id === profileId && !item.deleted_at);
         if (!profile || !launchProfile) {
-          return {ok: false, error: 'Profile not found'};
+          return {ok: false, error: 'Agent not found'};
         }
         if (allowedFolders && !allowedFolders.includes(profile.folder_id || '')) {
-          return {ok: false, error: 'This key is not scoped to that profile\'s folder'};
+          return {ok: false, error: 'This key is not scoped to that agent\'s folder'};
         }
         let proxy = null;
         if ((profile.proxy_mode || 'assigned') === 'assigned') {
@@ -1345,7 +1345,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
       if (folderId && !state.automation_folders.some((folder) => folder.id === folderId)) {
         throw new ApiError(
             `No automation folder with id ${folderId}. Use an id from the ` +
-            '"automations" group of scout_list_folders — profile, proxy and ' +
+            '"automations" group of scout_list_folders — agent, proxy and ' +
             'cookie folders are separate namespaces.', 400);
       }
       extras.folder_id = folderId || null;
@@ -1673,7 +1673,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
         const profile = await resolveInScope(payload.profileId, payload.allowedFolders);
         if (!profile) {
           throw new ApiError(
-              `Profile ${payload.profileId} is not visible to this key`, 403);
+              `Agent ${payload.profileId} is not visible to this key`, 403);
         }
         const notes = await db.profileNotes.list(data.orgId as string, profile.id, {
           limit: typeof payload.limit === 'number' ? payload.limit : undefined,
@@ -1717,7 +1717,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
         const profile = await resolveInScope(payload.profileId, payload.allowedFolders);
         if (!profile) {
           throw new ApiError(
-              `Profile ${payload.profileId} is not visible to this key`, 403);
+              `Agent ${payload.profileId} is not visible to this key`, 403);
         }
         // The key's own name is what the note is filed under. Falling back to a
         // bare 'Agent' rather than to the signed-in user is the point of the
@@ -1770,7 +1770,7 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
         const profile = await resolveInScope(payload.profileId, payload.allowedFolders);
         if (!profile) {
           throw new ApiError(
-              `Profile ${payload.profileId} is not visible to this key`, 403);
+              `Agent ${payload.profileId} is not visible to this key`, 403);
         }
         const result = await automationActions.run(automation, profile, {
           trigger: 'mcp',

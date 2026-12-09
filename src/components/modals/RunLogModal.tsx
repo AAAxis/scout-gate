@@ -124,7 +124,7 @@ export function RunLogModal({automation, onClose}: {
             >
               <Badge tone={RUN_TONE[run.status]}>{RUN_LABEL[run.status]}</Badge>
               <span className="run-log-entry-meta">
-                {run.profile_name || 'unknown profile'} · {run.trigger}
+                {run.profile_name || 'unknown agent'} · {run.trigger}
               </span>
               <span className="run-log-entry-time">
                 {new Date(run.started_at).toLocaleString()}
