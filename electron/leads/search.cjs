@@ -26,19 +26,30 @@ const MAX_POSTS = 30;
 const JOB_SCROLLS = 10;
 const JOB_MAX_POSTS = 120;
 // A pasted link must stay on the network it searches.
-const START_URL = /^https:\/\/([a-z0-9-]+\.)*(facebook|linkedin|instagram)\.com\//;
+const START_URL = /^https:\/\/([a-z0-9-]+\.)*(facebook|linkedin|instagram|reddit)\.com\//;
 
 const SEARCH_URL = {
   linkedin: (q) => `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(q)}&sortBy=%22date_posted%22`,
   facebook: (q) => `https://www.facebook.com/search/posts/?q=${encodeURIComponent(q)}`,
   instagram: (q) => `https://www.instagram.com/explore/tags/${encodeURIComponent(q.replace(/[^\p{L}\p{N}_]/gu, '').toLowerCase() || 'business')}/`,
+  // Relevance over the last month: Reddit's "new" sort matches almost any word.
+  reddit: (q) => `https://www.reddit.com/search/?q=${encodeURIComponent(q)}&type=posts&sort=relevance&t=month`,
 };
 
 // Each network's signed-in session cookie. Without it the search page shows a
 // login wall or a bare "Not Found", which would otherwise read as "0 posts".
-const SESSION_COOKIE = {linkedin: 'li_at', facebook: 'c_user', instagram: 'sessionid'};
+// Reddit's posts and comments are public: it searches signed in or not.
+const SESSION_COOKIE = {linkedin: 'li_at', facebook: 'c_user', instagram: 'sessionid', reddit: null};
 
-const NETWORK_LABEL = {linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram'};
+const NETWORK_LABEL = {linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram', reddit: 'Reddit'};
+
+// Reddit: result pages read (a few posts each), and how many of the posts get
+// their comment thread read.
+const REDDIT_PAGES = 4;
+const REDDIT_JOB_PAGES = 8;
+const REDDIT_THREADS = 6;
+const REDDIT_JOB_THREADS = 15;
+const REDDIT_THREAD_COMMENTS = 25;
 
 // Runs in the page (serialized with toString), so it must be self-contained.
 // Reads post cards with generic, network-tolerant selectors: every card yields
@@ -147,6 +158,151 @@ function readPosts(network) {
     }
   }
   return out.filter((p) => (p.kind === 'comment' ? p.text && p.text.length > 3 : (p.text && p.text.length > 15) || p.url));
+}
+
+// What a Reddit search reads, from the page it opens: `openUrl` is the search
+// page or a pasted reddit.com link. 'search' is a search results page (more
+// pages come from its cursor), 'feed' a subreddit or user page, 'thread' one
+// post and its comments. Plain data, so the page script gets it as an argument.
+function redditPlan(openUrl, query) {
+  const u = new URL(openUrl);
+  const path = u.pathname.replace(/\/+$/, '');
+  if (/\/comments\//.test(path)) {
+    return {mode: 'thread', url: `${u.origin}${path}/`};
+  }
+  if (path === '' || /\/search$/.test(path)) {
+    const params = new URLSearchParams(u.search);
+    if (!params.get('q')) params.set('q', query);
+    params.set('type', 'posts');
+    return {mode: 'search', url: `${u.origin}${path || ''}${path ? '' : '/search'}/?${params}`};
+  }
+  return {mode: 'feed', url: `${u.origin}${path}/`};
+}
+
+// Runs in the page (serialized with toString), so it must be self-contained.
+// Reddit refuses its .json API to a signed-out browser (403), so this reads the
+// HTML Reddit renders for itself, fetched from inside the tab (the profile's
+// cookies, fingerprint and proxy): the posts on the search results (or feed)
+// and its next `pages` pages, then each of the first `threads` posts' page for
+// its text and its comment tree. Resolves {posts, error}: error names the first
+// thread that could not be read, the rest still count.
+async function readReddit({plan, maxPosts, pages, threads, perThread}) {
+  const clean = (s) => String(s ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*\n\s*/g, '\n\n').trim();
+  const base = 'https://www.reddit.com';
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const load = async (url) => {
+    const res = await fetch(url, {credentials: 'include'});
+    if (!res.ok) throw new Error(`Reddit answered ${res.status}`);
+    return new DOMParser().parseFromString(await res.text(), 'text/html');
+  };
+  const absolute = (href) => new URL(href, base).href.split('?')[0];
+  const user = (name) => `${base}/user/${name}/`;
+  const skip = (author) => !author || author === '[deleted]' || author === 'AutoModerator';
+
+  const found = new Map(); // post link -> post
+  const add = ({href, author, title, sub, body}) => {
+    if (!href || skip(author)) return;
+    const url = absolute(href);
+    if (found.has(url)) return;
+    found.set(url, {author, title: clean(title), sub, body: clean(body), url});
+  };
+  // A <shreddit-post>: on feed and thread pages.
+  const fromPost = (el) => add({
+    href: el.getAttribute('permalink'), author: el.getAttribute('author'), title: el.getAttribute('post-title'),
+    sub: el.getAttribute('subreddit-prefixed-name'), body: el.querySelector('[slot="text-body"]')?.textContent,
+  });
+
+  const want = Math.max(1, Math.ceil(maxPosts / 2));
+  if (plan.mode === 'search') {
+    // The results the open tab already shows count too: Reddit sometimes
+    // renders a fetched copy of the page with fewer of them.
+    const shown = typeof document !== 'undefined' && /\/search\/?$/.test(location.pathname) ? [document] : [];
+    let doc = await load(plan.url);
+    for (let page = 0; doc && found.size < want; page++) {
+      const trackers = [...shown.splice(0), doc].flatMap((d) => [...d.querySelectorAll('search-telemetry-tracker[data-testid="search-sdui-post"]')]);
+      for (const tracker of trackers) {
+        let ctx = {};
+        try {
+          ctx = JSON.parse(tracker.getAttribute('data-faceplate-tracking-context') || '{}');
+        } catch {
+          // The link and its label still say enough.
+        }
+        const link = tracker.querySelector('a[href*="/comments/"]');
+        add({
+          href: link?.getAttribute('href'), author: ctx.profile?.name,
+          title: ctx.post?.title || link?.getAttribute('aria-label'),
+          sub: ctx.subreddit?.name ? `r/${ctx.subreddit.name}` : null,
+        });
+      }
+      const next = doc.querySelector('faceplate-partial[src*="/svc/shreddit/search/"][src*="cursor="]')?.getAttribute('src');
+      if (!next || page + 1 >= pages) break;
+      await sleep(300);
+      doc = await load(next).catch(() => null);
+    }
+  } else if (plan.mode === 'feed') {
+    const doc = await load(plan.url);
+    if (typeof document !== 'undefined') document.querySelectorAll('shreddit-post').forEach(fromPost);
+    doc.querySelectorAll('shreddit-post').forEach(fromPost);
+  }
+
+  const list = [...found.values()].slice(0, want);
+  const comments = [];
+  let error = null;
+  const readThread = async (url) => {
+    const ids = url.match(/\/r\/([^/]+)\/comments\/([^/]+)/);
+    if (!ids) return;
+    const [page, tree] = await Promise.all([
+      load(url),
+      load(`${base}/svc/shreddit/comments/r/${ids[1]}/${ids[2]}?render-mode=partial`),
+    ]);
+    const el = page.querySelector('shreddit-post');
+    if (plan.mode === 'thread' && el) {
+      fromPost(el);
+      list.push(...found.values());
+    }
+    const post = list.find((p) => p.url === absolute(url));
+    if (!post) return;
+    if (!post.body && el) post.body = clean(el.querySelector('[slot="text-body"]')?.textContent);
+    let left = perThread;
+    for (const c of tree.querySelectorAll('shreddit-comment')) {
+      if (left <= 0) break;
+      const author = c.getAttribute('author');
+      const body = clean(c.querySelector(':scope > [slot="comment"]')?.textContent ?? c.querySelector('[slot="comment"]')?.textContent);
+      if (skip(author) || !c.getAttribute('permalink') || body.length <= 3 || /^\[(removed|deleted)\]$/.test(body)) continue;
+      comments.push({
+        kind: 'comment',
+        name: `u/${author}`,
+        headline: [post.sub, `on "${post.title.slice(0, 120)}"`].filter(Boolean).join(' · '),
+        profileUrl: user(author),
+        url: absolute(c.getAttribute('permalink')),
+        text: body.slice(0, 2000),
+        context: [post.title, post.body].filter(Boolean).join('\n\n').slice(0, 600),
+      });
+      left--;
+    }
+  };
+  const targets = plan.mode === 'thread' ? [plan.url] : list.slice(0, threads).map((p) => p.url);
+  for (const url of targets) {
+    if (list.length + comments.length >= maxPosts) break;
+    try {
+      await readThread(url);
+    } catch (e) {
+      error = error || e?.message || String(e);
+      if (/429|403/.test(String(e?.message))) break; // throttled: keep what we have
+    }
+    await sleep(400);
+  }
+
+  const posts = list.map((p) => ({
+    kind: 'post',
+    name: `u/${p.author}`,
+    headline: [p.sub, p.title].filter(Boolean).join(' · ').slice(0, 300),
+    profileUrl: user(p.author),
+    url: p.url,
+    text: [p.title, p.body].filter(Boolean).join('\n\n').slice(0, 3000),
+    photo: null,
+  }));
+  return {posts: [...posts, ...comments].slice(0, maxPosts), error};
 }
 
 // Opens what is folded: "See more" on long posts and the comments under them
@@ -288,7 +444,7 @@ async function runLeadSearch({cdpUrl, network, query, profileName, onStep, start
 
     const host = `https://www.${network}.com`;
     const {cookies = []} = await session.send('Network.getCookies', {urls: [host]});
-    if (!cookies.some((cookie) => cookie.name === SESSION_COOKIE[network])) {
+    if (SESSION_COOKIE[network] && !cookies.some((cookie) => cookie.name === SESSION_COOKIE[network])) {
       throw notSignedIn(profileName, network);
     }
 
@@ -302,6 +458,28 @@ async function runLeadSearch({cdpUrl, network, query, profileName, onStep, start
     await step(openUrl === startUrl ? `Opened the pasted ${NETWORK_LABEL[network]} link` : `Opened ${NETWORK_LABEL[network]} search for "${query}"`);
 
     const href = String(await evaluate(session, 'location.href') || '');
+    if (network === 'reddit') {
+      // Posts, then the comment threads under the newest of them.
+      const args = {
+        plan: redditPlan(START_URL.test(href) ? href : openUrl, query), maxPosts,
+        pages: jobs ? REDDIT_JOB_PAGES : REDDIT_PAGES,
+        threads: jobs ? REDDIT_JOB_THREADS : REDDIT_THREADS, perThread: REDDIT_THREAD_COMMENTS,
+      };
+      const result = await evaluate(session, `(${readReddit.toString()})(${JSON.stringify(args)})`) || {};
+      const seen = new Set();
+      const out = [];
+      for (const post of result.posts || []) {
+        const key = dedupeKey(post);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({...post, dedupeKey: key});
+      }
+      await evaluate(session, SCROLL_JS).catch(() => undefined);
+      const comments = out.filter((p) => p.kind === 'comment').length;
+      await step(`Read ${out.length - comments} ${out.length - comments === 1 ? 'post' : 'posts'} and ${comments} ${comments === 1 ? 'comment' : 'comments'}` +
+        (result.error ? ` (some threads unread: ${result.error})` : ''));
+      return out;
+    }
     if (/login|checkpoint|signin|authwall/i.test(href)) {
       await step(`Not signed in to ${NETWORK_LABEL[network]}`);
       throw notSignedIn(profileName, network);
@@ -338,4 +516,4 @@ async function runLeadSearch({cdpUrl, network, query, profileName, onStep, start
   }
 }
 
-module.exports = {SEARCH_URL, SESSION_COOKIE, dedupeKey, readPosts, runLeadSearch};
+module.exports = {SEARCH_URL, SESSION_COOKIE, dedupeKey, readPosts, readReddit, redditPlan, runLeadSearch};

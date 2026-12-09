@@ -11,6 +11,7 @@ export const NETWORK_LABEL: Record<LeadNetwork, string> = {
   linkedin: 'LinkedIn',
   facebook: 'Facebook',
   instagram: 'Instagram',
+  reddit: 'Reddit',
 };
 
 // The bridge's own patterns: a profile named "LinkedIn – Anna", or tagged "fb".
@@ -18,6 +19,7 @@ const NETWORK_WORDS: Record<LeadNetwork, RegExp> = {
   linkedin: /linked\s*in|\bli\b/i,
   facebook: /face\s*book|\bfb\b/i,
   instagram: /insta(gram)?|\big\b/i,
+  reddit: /reddit/i,
 };
 
 export type LeadProfileDefaults = Partial<Record<LeadNetwork, string>>;
@@ -50,7 +52,9 @@ export function profilesMentioning(profiles: ScoutProfile[], network: LeadNetwor
 // The profile a search on `network` runs in: the one picked in Settings when it
 // still exists, else the first whose name or tags mention the network. Never
 // "any profile" -- launching an arbitrary identity against a social network is
-// the wrong failure; a job that says what to set up is the right one.
+// the wrong failure; a job that says what to set up is the right one. Reddit is
+// the exception: its posts and comments are public, so with no Reddit profile
+// the search reads them signed out in the first profile.
 export function pickLeadProfile(
     profiles: ScoutProfile[],
     network: LeadNetwork,
@@ -60,5 +64,6 @@ export function pickLeadProfile(
   const byDefault = chosen ?
     profiles.find((profile) => profile.id === chosen && !profile.deleted_at) :
     undefined;
-  return byDefault || profilesMentioning(profiles, network)[0] || null;
+  return byDefault || profilesMentioning(profiles, network)[0] ||
+    (network === 'reddit' ? profiles.find((profile) => !profile.deleted_at) || null : null);
 }
