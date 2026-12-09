@@ -43,7 +43,7 @@ export function LeadFinderSection() {
         <SettingsRow
           label="Searches from scoutweb.one"
           description={eligible ?
-            'While Scout Web is open it runs the lead searches your workspace queues on scoutweb.one, one at a time, in the profile chosen below. The profile must be signed in to that network.' :
+            'While Scout Web is open it runs the lead searches your workspace queues on scoutweb.one, one at a time, in the profile chosen below. The profile must be signed in to that network; Reddit also searches signed out.' :
             'The lead finder is included in every plan.'}
         />
       </SettingsGroup>

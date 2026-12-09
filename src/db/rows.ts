@@ -471,7 +471,7 @@ export type AutomationRunRow = {
 // Lead finder (supabase/migrations/20261206000000_lead_finder.sql). The site
 // queues a search as a `lead_jobs` row; this app claims it with the
 // claim_lead_job RPC, runs it in a browser profile and closes it. Network is
-// one of 'linkedin' | 'facebook' | 'instagram' (a CHECK, not an enum type).
+// one of 'linkedin' | 'facebook' | 'instagram' | 'reddit' (a CHECK, not an enum type).
 export type LeadJobRow = {
   id: string;
   org_id: string;

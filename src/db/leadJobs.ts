@@ -13,8 +13,8 @@ const COLUMNS =
   'id,org_id,chat_id,network,query,status,found,error,runner,profile_id,' +
   'created_by,created_at,started_at,finished_at,headless,purpose,start_url';
 
-export type LeadNetwork = 'linkedin' | 'facebook' | 'instagram';
-export const LEAD_NETWORKS: readonly LeadNetwork[] = ['linkedin', 'facebook', 'instagram'];
+export type LeadNetwork = 'linkedin' | 'facebook' | 'instagram' | 'reddit';
+export const LEAD_NETWORKS: readonly LeadNetwork[] = ['linkedin', 'facebook', 'instagram', 'reddit'];
 
 export function isLeadNetwork(value: unknown): value is LeadNetwork {
   return typeof value === 'string' && (LEAD_NETWORKS as readonly string[]).includes(value);
