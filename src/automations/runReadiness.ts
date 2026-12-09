@@ -118,7 +118,7 @@ export function describeRunBlock(
   // against -- the same call the tab already makes for its Demo-profile offer.
   const live = profiles.filter((profile) => !profile.deleted_at);
   if (live.length === 0) {
-    return 'No profiles yet — an automation needs one to run against.';
+    return 'No agents yet — an automation needs one to run against.';
   }
   let failed = 0;
   let missing = 0;
@@ -140,7 +140,7 @@ export function describeRunBlock(
   // printing "1 has a proxy that failed its check" is technically true and
   // reads like a report about somebody else's workspace.
   if (live.length === 1) {
-    return `${live[0].name || 'This profile'} can't run: ${failed > 0 ?
+    return `${live[0].name || 'This agent'} can't run: ${failed > 0 ?
       'its proxy failed its last check.' :
       'it has no working proxy assigned.'}`;
   }
@@ -151,7 +151,7 @@ export function describeRunBlock(
   if (missing > 0) {
     causes.push(`${missing} ${missing === 1 ? 'has' : 'have'} no working proxy assigned`);
   }
-  return `All ${live.length} profiles are blocked — ${causes.join(', ')}.`;
+  return `All ${live.length} agents are blocked — ${causes.join(', ')}.`;
 }
 
 // The proxies a batch of profiles would have checked, each one once.

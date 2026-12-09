@@ -30,7 +30,7 @@ export const importColumns: ImportColumn[] = [
     name: 'name',
     required: true,
     aliases: ['profile_name'],
-    note: 'Profile name. A row without one is skipped.',
+    note: 'Agent name. A row without one is skipped.',
   },
   {
     name: 'proxy_name',
@@ -45,13 +45,13 @@ export const importColumns: ImportColumn[] = [
   },
   {
     name: 'proxy_mode',
-    note: 'assigned (default), direct for a profile that deliberately uses no proxy, or ' +
+    note: 'assigned (default), direct for an agent that deliberately uses no proxy, or ' +
       'free_proxy. A direct row is not reported as missing a proxy.',
   },
   {
     name: 'profile_id',
     aliases: ['id'],
-    note: 'Re-importing with the same id updates that profile and reclaims its existing ' +
+    note: 'Re-importing with the same id updates that agent and reclaims its existing ' +
       'browser directory, cookies and sessions. Letters, digits, dot, dash and underscore ' +
       'only. Left empty, a new id is generated.',
   },
@@ -59,11 +59,11 @@ export const importColumns: ImportColumn[] = [
   {
     name: 'folder',
     aliases: ['folder_name'],
-    note: 'The folder this profile belongs in. Nothing is created from this value on its ' +
+    note: 'The folder this agent belongs in. Nothing is created from this value on its ' +
       'own -- you choose what happens to it after reviewing the import.',
   },
   {name: 'tags', note: 'Comma-separated. Semicolons work too.'},
-  {name: 'start_url', note: 'Page the profile opens on launch.'},
+  {name: 'start_url', note: 'Page the agent opens on launch.'},
   {name: 'created_at', note: 'ISO timestamp. Defaults to the time of import.'},
   {
     name: 'os',

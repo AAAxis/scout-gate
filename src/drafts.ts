@@ -156,7 +156,7 @@ export function newProfileDraft(selfId = ''): ProfileDraft {
   return {
     id: newRowId(),
     saved: false,
-    name: `Profile ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`,
+    name: `Agent ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`,
     status: 'Ready',
     // Random, not the default: this is a profile being created, and the colour
     // decides which tile its browser window gets in the Dock.

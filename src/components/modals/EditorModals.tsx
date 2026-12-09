@@ -188,7 +188,7 @@ export function ProxyModal({draft, source, onChange, onClose, onSaved, onRequest
       title={draft.id ? 'Edit proxy' : source === 'profile' ? 'Name your proxy' : 'Add proxy'}
       subtitle={source === 'profile' ?
         'Create a proxy and assign it to this profile.' :
-        'Proxy settings are stored in Scout Web and assigned to profiles on launch.'}
+        'Proxy settings are stored in Scout Web and assigned to agents on launch.'}
       footer={
         <>
           {draft.id && (
@@ -440,15 +440,15 @@ const FOLDER_COPY: Record<FolderKind, {
   colourHint: string;
 }> = {
   profile: {
-    subtitle: 'Folders organize launcher profiles only. Browser sessions stay separate.',
-    consequence: 'Profiles will move to All profiles.',
+    subtitle: 'Folders organize launcher agents only. Browser sessions stay separate.',
+    consequence: 'Agents will move to All profiles.',
     namePlaceholder: 'Warmup',
-    iconHint: 'Shown next to the folder in the profiles list.',
-    colourHint: "Tints the folder's icon in the folder row and in the profiles table.",
+    iconHint: 'Shown next to the folder in the agents list.',
+    colourHint: "Tints the folder's icon in the folder row and in the agents table.",
   },
   proxy: {
     subtitle:
-      'Folders group proxies in your library. Which profile a proxy is assigned to is separate.',
+      'Folders group proxies in your library. Which agent a proxy is assigned to is separate.',
     consequence: 'Proxies will move to All proxies.',
     namePlaceholder: 'United States',
     iconHint: 'A glyph or a country flag, shown next to the folder in the proxies list.',
@@ -456,7 +456,7 @@ const FOLDER_COPY: Record<FolderKind, {
   },
   cookie: {
     subtitle: 'Folders group cookie-sets in your library. ' +
-      'Which profiles a set is assigned to is separate.',
+      'Which agents a set is assigned to is separate.',
     consequence: 'Cookie-sets will move to All cookie-sets.',
     namePlaceholder: 'Instagram',
     iconHint: 'Shown next to the folder in the cookie-sets list.',
@@ -785,7 +785,7 @@ export function StatusModal({draft, onChange, onClose}: {
       className="small-modal"
       onClose={onClose}
       title="Create status"
-      subtitle="Custom statuses become available in every profile dropdown."
+      subtitle="Custom statuses become available in every agent dropdown."
       footer={<button onClick={() => void save()}>Create status</button>}
     >
       <div className="profile-form">

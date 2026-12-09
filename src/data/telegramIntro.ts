@@ -14,7 +14,7 @@ export const TELEGRAM_INTRO_STEPS: IntroStep[] = [
     title: 'Scout Web can message you on Telegram',
     body: 'When an automation finishes — at three in the morning, on a schedule, or ' +
       'started by an agent — the workspace\'s bot sends the verdict to your own ' +
-      'Telegram chat: what ran, on which profile, and whether it succeeded. One bot ' +
+      'Telegram chat: what ran, on which agent, and whether it succeeded. One bot ' +
       'serves the whole team, but every message is personal: you only hear about the ' +
       'automations you subscribed to.',
     // Captions describe what is actually in the frame, not what the step is

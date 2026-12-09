@@ -443,7 +443,7 @@ export function App() {
         {data.loading ? (
           <LoadingState
             label="Loading cloud data"
-            detail="Profiles, proxies, bookmarks, and extensions are syncing."
+            detail="Agents, proxies, bookmarks, and extensions are syncing."
           />
         ) : renderTab()}
       </section>
@@ -591,7 +591,7 @@ export function App() {
         <IntroModal
           steps={PROFILE_INTRO_STEPS}
           onClose={() => setIntroOpen(false)}
-          finishLabel="Create a profile"
+          finishLabel="Create an agent"
           onFinish={() => {
             setIntroOpen(false);
             editors.newProfile();
@@ -1094,7 +1094,7 @@ export function App() {
             <button className="filter-trigger" onClick={() => editors.setImportOpen(true)}>
               <span className="filter-trigger-label"><Upload size={16} strokeWidth={1.9} /> Import</span>
             </button>
-            <button onClick={editors.newProfile}><UserPlus size={16} /> Add profile</button>
+            <button onClick={editors.newProfile}><UserPlus size={16} /> Add agent</button>
           </>
         );
       // 'automations' has no case, on the same terms as 'extensions': both put
@@ -1177,7 +1177,7 @@ export function App() {
       proxy_mode: 'direct',
     });
     if (await workspace.profiles.save(profile)) {
-      toast.setMessage('Created the Demo profile — it browses direct, with no proxy.');
+      toast.setMessage('Created the Demo agent — it browses direct, with no proxy.');
     }
   }
 }

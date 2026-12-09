@@ -220,8 +220,8 @@ export function ProxiesTab({
             onChange={(event) => setAssignedFilter(event.target.value as '' | 'assigned' | 'unassigned')}
           >
             <option value="">All proxies</option>
-            <option value="assigned">Used by a profile</option>
-            <option value="unassigned">Not used by any profile</option>
+            <option value="assigned">Used by an agent</option>
+            <option value="unassigned">Not used by any agent</option>
           </select>
           {/* Only offered on a team. On a one-person workspace every row is
               yours, so the filter would be a control that never changes
@@ -559,7 +559,7 @@ function ProxiesEmptyState({onAddProxy, onImportProxies}: {
       </span>
       <h2>No proxies yet</h2>
       <p>
-        A profile needs a proxy before it can launch. Add one you already own,
+        An agent needs a proxy before it can launch. Add one you already own,
         import the list your provider sent you, or pick up traffic from a
         provider below.
       </p>

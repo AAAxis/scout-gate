@@ -193,7 +193,7 @@ export function RecordAutomationModal({folderId, onCreated, onClose}: {
     phase === 'review' ? `${built?.steps.length || 0} steps from ${entries.length} recorded actions` :
     recording ? 'Recording — use the browser window as you normally would' :
     phase === 'building' ? 'Turning what you did into steps…' :
-    'Do it once in a browser profile; Scout Web writes the automation.';
+    'Do it once in an agent; Scout Web writes the automation.';
 
   return (
     <Modal
@@ -237,9 +237,9 @@ export function RecordAutomationModal({folderId, onCreated, onClose}: {
       {phase === 'setup' || phase === 'starting' ? (
         <div className="record-setup">
           <label className="field">
-            <span>Browser profile</span>
+            <span>Browser agent</span>
             <select value={profileId} onChange={(event) => setProfileId(event.target.value)} disabled={phase !== 'setup'}>
-              {profiles.length === 0 && <option value="">No profiles yet</option>}
+              {profiles.length === 0 && <option value="">No agents yet</option>}
               {profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
@@ -249,12 +249,12 @@ export function RecordAutomationModal({folderId, onCreated, onClose}: {
               type="text"
               value={startUrl}
               onChange={(event) => setStartUrl(event.target.value)}
-              placeholder="https://example.com — leave empty to start on the page the profile has open"
+              placeholder="https://example.com — leave empty to start on the page the agent has open"
               disabled={phase !== 'setup'}
             />
           </label>
           <ul className="record-hints">
-            <li>Click and type as you normally would. Passwords are never recorded — the automation types the profile's own password.</li>
+            <li>Click and type as you normally would. Passwords are never recorded — the automation types the agent's own password.</li>
             <li><kbd>⌥ Option</kbd>-click (<kbd>Alt</kbd> on Windows) anything you want the automation to <b>read</b>: it becomes an Extract step.</li>
             <li>Come back here and press <b>Stop and build</b> when you're done.</li>
           </ul>

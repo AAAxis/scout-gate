@@ -202,7 +202,7 @@ export function ProfilesTab({
     }
     try {
       const {matched, total: count} = await profiles.matchCookies(folderPath, [...selection.ids]);
-      toast.setMessage(`Matched cookies for ${matched} of ${count} selected profiles`);
+      toast.setMessage(`Matched cookies for ${matched} of ${count} selected agents`);
     } catch (error) {
       toast.setMessage(error instanceof Error ? error.message : String(error));
     }
@@ -218,7 +218,7 @@ export function ProfilesTab({
     }
     const folderName = target ?
       state.folders.find((folder) => folder.id === target)?.name :
-      'All profiles';
+      'All agents';
     toast.setMessage(`${selection.size} ${selection.size === 1 ? 'profile' : 'profiles'} moved to ${folderName || 'All profiles'}`);
   }
 
@@ -266,7 +266,7 @@ export function ProfilesTab({
       }
     }
     if (!targets.size) {
-      toast.setMessage('None of the selected profiles has a proxy assigned.');
+      toast.setMessage('None of the selected agents has a proxy assigned.');
       return;
     }
     void proxies.checkMany([...targets.values()]);
@@ -316,9 +316,9 @@ export function ProfilesTab({
         <span className="tab-empty-mark">
           <UsersRound size={26} strokeWidth={1.5} />
         </span>
-        <h2>No profiles yet</h2>
+        <h2>No agents yet</h2>
         <p>
-          A profile is a separate browser with its own cookies, fingerprint and
+          An agent is a separate browser with its own cookies, fingerprint and
           proxy. Make one and it appears here, ready to launch.
         </p>
         <div className="tab-empty-actions">
@@ -352,7 +352,7 @@ export function ProfilesTab({
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search profiles by name or tag"
+            placeholder="Search agents by name or tag"
           />
           <StatusFilter value={statusFilter} options={statusOptions} onChange={setStatusFilter} />
           {/* Only tags that are actually on a profile: a dropdown listing all
@@ -402,7 +402,7 @@ export function ProfilesTab({
             type="button"
           >
             <span className="folder-glyph"><UsersRound size={15} strokeWidth={1.75} /></span>
-            <span className="folder-card-name">All profiles</span>
+            <span className="folder-card-name">All agents</span>
             <span className="folder-card-count">{allCount}</span>
           </button>
 
@@ -482,7 +482,7 @@ export function ProfilesTab({
                 <>
                   <FolderSelect
                     folders={state.folders}
-                    noFolderLabel="All profiles"
+                    noFolderLabel="All agents"
                     onPick={(id) => void moveSelectionToFolder(id)}
                   />
                   <button className="ghost" onClick={checkSelectionProxies}>
@@ -531,7 +531,7 @@ export function ProfilesTab({
                 <th>
                   {visible.length > 0 && (
                     <Checkbox
-                      label={`Select all ${visible.length} profiles on this page`}
+                      label={`Select all ${visible.length} agents on this page`}
                       checked={selection.allSelected(visible)}
                       indeterminate={visible.some((item) => selection.has(item.id))}
                       onChange={() => selection.toggleAll(visible)}
@@ -676,8 +676,8 @@ export function ProfilesTab({
                         inTrash ? 'Trash is empty' : 'This folder is empty'}
                       body={filtered ?
                         'Try a different search term, or clear the status and tag filters.' :
-                        inTrash ? 'Deleted profiles wait here for 30 days before they are purged.' :
-                          'Profiles you add to this folder will show up here.'}
+                        inTrash ? 'Deleted agents wait here for 30 days before they are purged.' :
+                          'Agents you add to this folder will show up here.'}
                     >
                       {!inTrash && !filtered && (
                         <>

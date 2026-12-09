@@ -130,7 +130,7 @@ function ParameterRow({param, expanded, onToggle, onChange, onRemove}: {
           )}
           <Field
             label="Default"
-            hint="Used when a profile has no value of its own. Leave empty for none."
+            hint="Used when an agent has no value of its own. Leave empty for none."
           >
             {param.kind === 'boolean' ? (
               <select
@@ -169,7 +169,7 @@ function ParameterRow({param, expanded, onToggle, onChange, onRemove}: {
                 <span>Required</span>
               </label>
               <p className="field-hint">
-                A profile with no value for it — and no default above — cannot run
+                An agent with no value for it — and no default above — cannot run
                 this automation.
               </p>
             </div>
@@ -244,7 +244,7 @@ export function ParametersCard({parameters, onChange}: {
             <p>
               A value can arrive from three places, and the last one to supply
               it wins: the <strong>default</strong> you set here, then the{' '}
-              <strong>profile's</strong> saved answer, then whatever is{' '}
+              <strong>agent's</strong> saved answer, then whatever is{' '}
               <strong>typed in the Run dialog</strong>. Blank never overrides,
               so clearing a box falls back rather than sending nothing.
             </p>

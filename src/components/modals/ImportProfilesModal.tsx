@@ -353,7 +353,7 @@ export function ImportProfilesModal({onClose}: {onClose: () => void}) {
     setResult(imported);
     toast.setMessage(imported.partial ?
       `Imported ${imported.created} new, updated ${imported.updated} — the write stopped partway` :
-      `Imported ${imported.created} new, updated ${imported.updated} profiles`);
+      `Imported ${imported.created} new, updated ${imported.updated} agents`);
   }
 
   const stepIndex = step === 'source' ? 0 : step === 'review' ? 1 : 2;
@@ -371,7 +371,7 @@ export function ImportProfilesModal({onClose}: {onClose: () => void}) {
             // below, which is where the eye lands -- printing "Import
             // finished" in both places said one thing twice and named the
             // file nowhere.
-            title="Import profiles"
+            title="Import agents"
             meta={fileName && <span>{fileName}</span>}
             actions={<button onClick={onClose}>Done</button>}
           />
@@ -393,7 +393,7 @@ export function ImportProfilesModal({onClose}: {onClose: () => void}) {
       header={
         <ImportHead
           mark={<span className="import-mark"><FileSpreadsheet size={18} /></span>}
-          title="Import profiles"
+          title="Import agents"
           steps={3}
           step={stepIndex}
           meta={
@@ -621,8 +621,8 @@ function SourceStep(
       >
         <div className="form-group-full">
           <p className="import-lead">
-            Import profiles in bulk from an inventory CSV. A file this app exported can be fed
-            straight back in, and updates the profiles it came from rather than duplicating them.
+            Import agents in bulk from an inventory CSV. A file this app exported can be fed
+            straight back in, and updates the agents it came from rather than duplicating them.
           </p>
           <div className="import-actions">
             <button className="ghost" onClick={onPick}>
@@ -838,7 +838,7 @@ function ReviewTableRow({
         <tr className="import-detail-row">
           <td colSpan={10}>
             <div className="import-detail-grid">
-              <Field label="Profile id" hint="Reclaims the browser directory, cookies and session.">
+              <Field label="Agent id" hint="Reclaims the browser directory, cookies and session.">
                 <input
                   className={issueFor('profile_id')?.blocking ? 'invalid' : ''}
                   value={row.input.profileId}
@@ -1281,7 +1281,7 @@ function DestinationStep({rows, library, folders, members, destination, onChange
               {
                 kind: 'unfiled' as const,
                 title: 'No folder',
-                body: 'Leave them under All profiles',
+                body: 'Leave them under All agents',
               },
             ]}
           />
@@ -1360,15 +1360,15 @@ function DestinationStep({rows, library, folders, members, destination, onChange
         <FormGroup
           title="Assignment"
           icon={<Users size={14} />}
-          hint="Who these profiles show up under in the Assigned column."
+          hint="Who these agents show up under in the Assigned column."
         >
           <Field
-            label="Assign these profiles to"
+            label="Assign these agents to"
             icon={<UserRound size={14} />}
             wide
             hint={createCount === 0 ?
-              'Nothing new to assign — every row in this file updates a profile that already exists, and those keep whoever is looking after them.' :
-              `Applies to the ${createCount} new ${createCount === 1 ? 'profile' : 'profiles'}. Rows that update an existing profile keep their current assignee. This is a label, not a lock — everyone on the team can open them either way.`}
+              'Nothing new to assign — every row in this file updates an agent that already exists, and those keep whoever is looking after them.' :
+              `Applies to the ${createCount} new ${createCount === 1 ? 'profile' : 'profiles'}. Rows that update an existing agent keep their current assignee. This is a label, not a lock — everyone on the team can open them either way.`}
           >
             <AssigneeSelect
               members={members}
@@ -1390,8 +1390,8 @@ function DestinationStep({rows, library, folders, members, destination, onChange
 // five tiles read as five unrelated things.
 function importOutcome(result: ImportResult) {
   const stats: ImportStat[] = [
-    {label: 'Profiles created', value: result.created, icon: <UserPlus size={15} />},
-    {label: 'Profiles updated', value: result.updated, icon: <UserRoundCog size={15} />},
+    {label: 'Agents created', value: result.created, icon: <UserPlus size={15} />},
+    {label: 'Agents updated', value: result.updated, icon: <UserRoundCog size={15} />},
     {label: 'Proxies created', value: result.proxiesCreated, icon: <Globe size={15} />},
     {label: 'Proxies reused', value: result.proxiesReused, icon: <Link2 size={15} />},
     {label: 'Folders created', value: result.foldersCreated, icon: <FolderPlus size={15} />},

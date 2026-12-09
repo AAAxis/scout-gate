@@ -352,7 +352,7 @@ export function resolveRow(input: ImportRowInput, library: ImportLibrary): Impor
     issues.push({
       field: 'profile_id',
       blocking: true,
-      message: `Profile id "${input.profileId}" can't be a folder name ` +
+      message: `Agent id "${input.profileId}" can't be a folder name ` +
         '(letters, digits, dot, dash and underscore only)',
       value: input.profileId,
     });

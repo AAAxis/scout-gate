@@ -72,7 +72,7 @@ export function StartPageTab({onEditBookmark, onAddBookmark}: {
       <section className="start-section">
         <SectionLabel
           mark={Bookmark}
-          note="Shared across the workspace. Added here, and they appear on every profile's start page."
+          note="Shared across the workspace. Added here, and they appear on every agent's start page."
           title="Bookmarks"
         />
         <div className="start-grid">
@@ -152,7 +152,7 @@ function SessionPreview() {
     <section className="start-section">
       <SectionLabel
         mark={Shield}
-        note="Every profile's start page shows its own live session here: the proxy it is coming out of, the profile's status and platform, and the cookie set it launched with."
+        note="Every agent's start page shows its own live session here: the proxy it is coming out of, the agent's status and platform, and the cookie set it launched with."
         title="Session"
       />
       <div className="start-session-shell">
@@ -217,8 +217,8 @@ function AutomationSection() {
     <section className="start-section">
       <SectionLabel
         mark={Workflow}
-        note={"Pinned workflows appear on every profile's browser start page " +
-          "and run from there in that profile's session."}
+        note={"Pinned workflows appear on every agent's browser start page " +
+          "and run from there in that agent's session."}
         title="Automations"
       />
       <div className="start-card-grid">

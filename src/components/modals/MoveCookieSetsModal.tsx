@@ -60,7 +60,7 @@ export function MoveCookieSetsModal({folder, onClose}: {
       onClose={onClose}
       title={`Move cookie-sets to ${folder.name}`}
       subtitle={'Pick cookie-sets that live elsewhere. Only the folder changes — whichever ' +
-        'profiles are using them keep using them.'}
+        'agents are using them keep using them.'}
       footer={
         <BusyButton
           busy={isPending('move-cookie-sets')}

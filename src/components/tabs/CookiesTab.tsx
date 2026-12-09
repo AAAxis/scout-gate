@@ -189,7 +189,7 @@ export function CookiesTab({
     if (await cookies.restore(ids)) {
       // Said out loud because it is the one thing Restore does not put back:
       // the row returns with its folder and tags, but not its profiles.
-      toast.setMessage(`Restored ${label}. Assign it to a profile to use it again.`);
+      toast.setMessage(`Restored ${label}. Assign it to an agent to use it again.`);
       selection.clear();
     }
   }
@@ -245,7 +245,7 @@ export function CookiesTab({
         <h2>No cookie-sets yet</h2>
         <p>
           A cookie-set is a saved export of a logged-in browser session. Add one
-          and any profile can launch already signed in.
+          and any agent can launch already signed in.
         </p>
         <div className="tab-empty-actions">
           <button onClick={onNewCookieSet} type="button">
@@ -431,8 +431,8 @@ export function CookiesTab({
                       }
                     }}
                     title={selection.size === 1 ?
-                      'Choose which profiles use this cookie-set' :
-                      'Select exactly one cookie-set: a profile carries one at a time'}
+                      'Choose which agents use this cookie-set' :
+                      'Select exactly one cookie-set: an agent carries one at a time'}
                   >
                     <UserPlus size={16} /> Assign to profiles
                   </button>
@@ -554,13 +554,13 @@ export function CookiesTab({
                               Open
                             </button>
                             <button
-                              aria-label={`Assign ${cookie.name} to profiles`}
+                              aria-label={`Assign ${cookie.name} to agents`}
                               className="icon-button row-action"
                               onClick={(event) => {
                                 event.stopPropagation();
                                 onAssignCookieSet(cookie);
                               }}
-                              title={`Assign ${cookie.name} to profiles`}
+                              title={`Assign ${cookie.name} to agents`}
                             >
                               <UserPlus size={16} />
                             </button>

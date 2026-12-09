@@ -80,7 +80,7 @@ export function ProfileDeleteModal({request, onClose, onDeleted}: {
             Also permanently delete {exclusiveProxyIds.length === 1 ?
               'the proxy' :
               `the ${exclusiveProxyIds.length} proxies`} assigned
-            {profileIds.length === 1 ? ' to this profile' : ' to these profiles'} now (not used by any other profile). Proxies aren't moved to Trash.
+            {profileIds.length === 1 ? ' to this agent' : ' to these agents'} now (not used by any other profile). Proxies aren't moved to Trash.
           </span>
         </label>
       )}
@@ -150,8 +150,8 @@ export function AutomationDeleteModal({request, onClose, onDeleted}: {
           {/* "stop running it" and not "lose it": the attachment survives, so
               a restore puts these profiles back the way they were. */}
           {attachedProfiles === 1 ?
-            '1 profile has it attached and will stop running it on launch until it is restored.' :
-            `${attachedProfiles} profiles have it attached and will stop running it on launch ` +
+            '1 agent has it attached and will stop running it on launch until it is restored.' :
+            `${attachedProfiles} agents have it attached and will stop running it on launch ` +
             'until it is restored.'}
         </p>
       )}
@@ -193,8 +193,8 @@ export function ProxyDeleteModal({request, onClose, onDeleted}: {
     >
       <p className="error-detail">
         {affectedProfiles > 0 ?
-          `This will permanently remove ${one ? 'this proxy' : 'these proxies'} and unassign ${affectedProfiles === 1 ? 'it' : 'them'} from ${affectedProfiles} ${affectedProfiles === 1 ? 'profile' : 'profiles'}. Those profiles will be blocked from launching until a new proxy is assigned.` :
-          `This will permanently remove ${one ? 'this proxy' : 'these proxies'}. No profile is currently assigned to it.`}
+          `This will permanently remove ${one ? 'this proxy' : 'these proxies'} and unassign ${affectedProfiles === 1 ? 'it' : 'them'} from ${affectedProfiles} ${affectedProfiles === 1 ? 'profile' : 'profiles'}. Those agents will be blocked from launching until a new proxy is assigned.` :
+          `This will permanently remove ${one ? 'this proxy' : 'these proxies'}. No agent is currently assigned to it.`}
       </p>
       <label className="checkbox-confirm">
         <input
@@ -273,7 +273,7 @@ export function PurgeProfilesModal({request, onClose, onPurged}: {
       <p className="error-detail">
         {emptyingAll ?
           `This permanently deletes all ${count} ${count === 1 ? 'profile' : 'profiles'} in Trash.` :
-          `This permanently deletes ${count === 1 ? 'this profile' : `these ${count} profiles`}.`}
+          `This permanently deletes ${count === 1 ? 'this agent' : `these ${count} profiles`}.`}
         {' '}
         Cookies, saved logins and the browser data on disk go with
         {count === 1 ? ' it' : ' them'}, and there is no way to get
@@ -425,7 +425,7 @@ export function TimezoneOverrideModal({request, onCancel, onConfirm}: {
         This profile&rsquo;s proxy exits in {proxyLabel}, which is {expected}, but the
         profile will report {chosen}. Sites compare the timezone the browser reports
         against the location of the IP address they see, and a mismatch between the two
-        is one of the strongest signals used to flag a profile as automated. Instagram,
+        is one of the strongest signals used to flag an agent as automated. Instagram,
         Facebook and Google all check it.
       </p>
       <label className="checkbox-confirm">

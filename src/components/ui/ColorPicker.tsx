@@ -10,7 +10,7 @@ import {
   customHexFor, isCustomHex, PROFILE_COLORS, profileColorStyle, resolveProfileColor,
 } from '../../lib/profileColors';
 
-export function ColorPicker({value, onChange, label = 'Profile colour'}: {
+export function ColorPicker({value, onChange, label = 'Agent colour'}: {
   value: string;
   onChange: (color: string) => void;
   // What the radiogroup is called. Defaulted rather than required because the

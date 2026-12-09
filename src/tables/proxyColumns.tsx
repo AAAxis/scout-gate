@@ -308,7 +308,7 @@ export const PROXY_COLUMNS: ProxyColumn[] = [
     id: 'assigned',
     label: 'Used by',
     firstDirection: 'desc',
-    description: 'How many profiles launch through this proxy.',
+    description: 'How many agents launch through this proxy.',
     sort: (proxy, context) => holders(proxy, context).length || undefined,
     cell: (proxy, context) => <AssignedCell holders={holders(proxy, context)} />,
   },

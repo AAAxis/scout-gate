@@ -185,8 +185,8 @@ export function useLeadFinder(workspace: WorkspaceValue) {
         state.profiles.find((p) => p.id === job.profile_id) :
         pickLeadProfile(state.profiles, network, readLeadProfileDefaults(activeOrgId));
       if (!profile) {
-        await fail(`No browser profile is set up for ${NETWORK_LABEL[network]}. ` +
-          `Name or tag a profile "${NETWORK_LABEL[network]}", or pick one in Scout Web → Settings → Lead finder.`);
+        await fail(`No agent is set up for ${NETWORK_LABEL[network]}. ` +
+          `Name or tag an agent "${NETWORK_LABEL[network]}", or pick one in Scout Web → Settings → Lead finder.`);
         return;
       }
       await db.leadJobs.setProfile(activeOrgId, job.id, profile.id).catch(() => undefined);

@@ -250,8 +250,8 @@ function ScheduleFields({value, profiles, problems, onChange}: {
       )}
       {value?.enabled && (
         <Field
-          label="On profiles"
-          hint={profiles.length === 0 ? 'No live profiles to schedule onto yet.' : undefined}
+          label="On agents"
+          hint={profiles.length === 0 ? 'No live agents to schedule onto yet.' : undefined}
           group
         >
           <div className="automation-schedule-profiles">
@@ -487,7 +487,7 @@ export function AutomationModal({
                   disabled={problems.length > 0}
                   title={problems.length > 0 ?
                     'Fix the problems listed under the steps first.' :
-                    'Pick profiles and run'}
+                    'Pick agents and run'}
                 ><Play size={16} /> Run now</button>
               )}
               {/* Grouped away from Run so the destructive one is not adjacent to
@@ -655,7 +655,7 @@ export function AutomationModal({
                   checked={Boolean(draft.pinned)}
                   onChange={(event) => setDraft({...draft, pinned: event.target.checked})}
                 />
-                <span>Show on every profile's start page</span>
+                <span>Show on every agent's start page</span>
               </label>
               <p className="field-hint">
                 Adds a tile next to the bookmarks, so it can be run from inside the browser.

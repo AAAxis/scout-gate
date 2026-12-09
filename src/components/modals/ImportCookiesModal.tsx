@@ -462,7 +462,7 @@ export function ImportCookiesModal({folderId, onClose}: {
             <FormGroup
               title="Tags"
               icon={<Tags size={14} />}
-              hint="Applied to every set in this import. The same tags your profiles use."
+              hint="Applied to every set in this import. The same tags your agents use."
             >
               {/* No Field wrapper: the section heading already says "Tags", and
                   a labelled field inside it printed the word twice, four lines

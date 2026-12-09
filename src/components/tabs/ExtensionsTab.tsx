@@ -244,7 +244,7 @@ function SharedExtensionCard({extension}: {extension: SharedExtension}) {
       logo={extensionLogo(catalogEntry?.slug)}
       name={extension.name || extension.id}
       onToggle={(next) => void library.setExtensionEnabled(extension.id, next)}
-      tagline={catalogEntry?.tagline || 'Loads into every profile this organization launches.'}
+      tagline={catalogEntry?.tagline || 'Loads into every agent this organization launches.'}
     />
   );
 }

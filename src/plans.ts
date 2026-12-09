@@ -64,7 +64,7 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
     seats: 1,
     automations: 2,
     features: [
-      '5 browser profiles',
+      '5 agents',
       '$5 free credit to find leads',
       'Fingerprint spoofing',
       '2 automations',
@@ -82,7 +82,7 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
     seats: 1,
     automations: 10,
     features: [
-      '50 browser profiles',
+      '50 agents',
       '1,000 credits a month',
       '10 automations',
       'Cloud sync across your machines',
@@ -98,10 +98,10 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
     seats: 10,
     automations: 10,
     features: [
-      '300 browser profiles',
+      '300 agents',
       'Up to 10 people, sharing one workspace',
       '5,000 credits a month',
-      'Hand a profile to a colleague',
+      'Hand an agent to a colleague',
       'Cloud sync across your machines',
       '10 automations',
       'Local API access',
@@ -118,7 +118,7 @@ export const PLANS: Record<PlanKey, PlanInfo> = {
     automations: 100,
     carriesOver: 'pro',
     features: [
-      '1000 browser profiles',
+      '1000 agents',
       'Up to 25 people, sharing one workspace',
       '12,000 credits a month',
       '100 automations',

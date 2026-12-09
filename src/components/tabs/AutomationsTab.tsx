@@ -274,11 +274,11 @@ export function AutomationsTab({
         <p>
           {atCap ?
             'Your plan doesn\'t include automations yet. They run a list of steps ' +
-              'against a profile — open a page, fill a form, read something back — ' +
+              'against an agent — open a page, fill a form, read something back — ' +
               'on launch, on a schedule, or from an agent.' :
             'An automation is a list of steps run against a profile: open a page, ' +
-              'fill a form, read something back. Attach one to a profile and it runs ' +
-              'when that profile launches.'}
+              'fill a form, read something back. Attach one to an agent and it runs ' +
+              'when that agent launches.'}
         </p>
         <div className="tab-empty-actions">
           {atCap ? (
@@ -390,7 +390,7 @@ export function AutomationsTab({
                 onClick={onRecord}
                 title={atCap ?
                   'Your plan doesn\'t include any more automations.' :
-                  'Do it once in a browser profile and get the steps'}
+                  'Do it once in an agent and get the steps'}
               >
                 <Circle size={14} className="record-dot" /> Record
               </button>
@@ -507,7 +507,7 @@ export function AutomationsTab({
       {hasNoProfiles && (
         <section className="api-note automation-profile-note">
           <MonitorSmartphone size={18} />
-          <span>An automation needs a profile to run against.</span>
+          <span>An automation needs an agent to run against.</span>
           <button className="ghost" onClick={onCreateDemoProfile}>
             <MonitorSmartphone size={16} /> Create a Demo profile
           </button>
@@ -790,13 +790,13 @@ export function AutomationsTab({
                       resolve a target with runTarget() and go, which is how a run
                       landed on a profile nobody chose and died on that profile's
                       dead proxy. Disabled when nothing in the workspace could
-                      accept a run -- but never for "which profile", which is a
+                      accept a run -- but never for "which agent", which is a
                       question the dialog asks.
                       The title is on the wrapper, not on the button. Chromium
                       suppresses pointer events on a disabled control, tooltips
                       included, so the one moment the explanation is needed is the
                       one moment a title on the button itself never appears. */}
-                  <span title={block || 'Pick profiles and run'}>
+                  <span title={block || 'Pick agents and run'}>
                     <BusyButton
                       busy={busy}
                       busyLabel={runningCount > 1 ? `Running ${runningCount}` : 'Running'}
@@ -836,8 +836,8 @@ export function AutomationsTab({
             <span className="extension-add-label">New automation</span>
             <span className="extension-add-hint">
               {activeFolder ?
-                `A list of steps run against a profile, filed in ${activeFolder.name}` :
-                'A list of steps run against a profile'}
+                `A list of steps run against an agent, filed in ${activeFolder.name}` :
+                'A list of steps run against an agent'}
             </span>
           </button>
         )}

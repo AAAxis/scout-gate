@@ -38,7 +38,7 @@ function SelectorCheck({selector, profileId, profileName}: {
 
   async function run() {
     if (!profileId || !native?.checkSelector) {
-      setResult({tone: 'idle', message: 'Select a profile on the Profiles tab first.'});
+      setResult({tone: 'idle', message: 'Select an agent on the Agents tab first.'});
       return;
     }
     // A template resolves from run-time variables that do not exist yet, so
@@ -89,7 +89,7 @@ function SelectorCheck({selector, profileId, profileName}: {
         onClick={() => void run()}
         title={profileId ?
           `Count what this matches on ${profileName}'s open page` :
-          'Select a profile on the Profiles tab first'}
+          'Select an agent on the Agents tab first'}
       >Check</BusyButton>
       {result && (
         <span className={`automation-check-result is-${result.tone}`}>{result.message}</span>
