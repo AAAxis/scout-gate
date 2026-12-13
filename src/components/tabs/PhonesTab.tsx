@@ -106,7 +106,7 @@ export function PhonesTab() {
   const load = useCallback(async () => {
     const res = await api('GET');
     if (!res.ok) {
-      setError(res.body?.message || 'Could not load phones.');
+      setError(res.body?.message || 'Could not load your hardware.');
       setPhones((list) => list ?? []);
       return;
     }
@@ -142,7 +142,7 @@ export function PhonesTab() {
   const create = async () => {
     setBusy('new');
     const res = await api('POST', '', {android: '13'});
-    if (!res.ok) setError(res.body?.message || 'Could not create the phone.');
+    if (!res.ok) setError(res.body?.message || 'Could not add the hardware.');
     setBusy(null);
     void load();
   };
@@ -184,7 +184,7 @@ export function PhonesTab() {
   const full = phones !== null && phones.length >= limit;
   const newButton = limit > 0 && (
     <button className="primary" disabled={busy === 'new' || full} onClick={() => void create()} type="button">
-      <Plus size={14} /> {busy === 'new' ? 'Creating…' : 'New phone'}
+      <Plus size={14} /> {busy === 'new' ? 'Adding…' : 'Add hardware'}
     </button>
   );
 
@@ -192,7 +192,8 @@ export function PhonesTab() {
     return (
       <section className="hardware">
         <div className="hardware-head">
-          <span>1 machine · {phones === null ? '…' : `${phones.length} of ${limit} ${limit === 1 ? 'phone' : 'phones'}`} on your plan</span>
+          {/* The cloud machine counts too: every plan has one. */}
+          <span>{phones === null ? '…' : `${phones.length + 1} of ${limit + 1}`} hardware on your plan</span>
           {newButton}
         </div>
         <div className="hardware-grid">

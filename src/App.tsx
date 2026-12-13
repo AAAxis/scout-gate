@@ -13,6 +13,7 @@ import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {ExtensionsTab} from './components/tabs/ExtensionsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
+import type {ChatRequest} from './components/tabs/WebTabs';
 import {TeamTab} from './components/tabs/TeamTab';
 import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
@@ -68,6 +69,7 @@ import {
 } from './hooks/useBackgroundWork';
 import {useEditors} from './hooks/useEditors';
 import {useNewArrivals} from './hooks/useNewArrivals';
+import {useRecentChats} from './hooks/useRecentChats';
 import {useReleaseNotes, useResourceStatus, useUpdater} from './hooks/useNativeState';
 import {useSignIn} from './hooks/useSignIn';
 import {native} from './native';
@@ -101,6 +103,20 @@ export function App() {
   // of the same watermark that have to disagree for exactly one visit. See
   // src/lib/newSince.ts.
   const arrivals = useNewArrivals(activeTab);
+  // New chat: which chat was asked for here, and which one the page is showing.
+  const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
+  const [openChat, setOpenChat] = useState<string | null>(null);
+  const chats = useRecentChats(org.orgId, openChat);
+  const showChat = (id: string | null) => {
+    setChatRequest((last) => ({id, at: last.at + 1}));
+    setOpenChat(id);
+    setActiveTab('chat');
+  };
+  // Another workspace has its own chats.
+  useEffect(() => {
+    setChatRequest((last) => ({id: null, at: last.at + 1}));
+    setOpenChat(null);
+  }, [org.orgId]);
   // The two workspace dialogs the sidebar switcher opens. Held here with every
   // other dialog rather than inside the switcher, so the switcher stays a menu
   // and closing it does not unmount what it opened.
@@ -393,11 +409,14 @@ export function App() {
         activeTab={activeTab}
         collapsed={railCollapsed}
         newCounts={arrivals.counts}
+        chats={chats}
+        openChat={openChat}
+        onChat={showChat}
         onCreateWorkspace={() => setCreatingWorkspace(true)}
         onLeaveWorkspace={() => setLeavingWorkspace(true)}
         onSettings={() => setSettingsOpen(true)}
         onSignOut={() => void signOut()}
-        onTab={setActiveTab}
+        onTab={(tab) => (tab === 'chat' ? showChat(null) : setActiveTab(tab))}
         // Not the updater form: it would put the localStorage write inside a
         // function React is free to call twice.
         onToggleCollapsed={() => {
@@ -447,7 +466,7 @@ export function App() {
             ))}
           </div>
         )}
-        <WebTabs activeTab={activeTab} onTab={setActiveTab} />
+        <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} />
         {WEB_TABS[activeTab] ? null : data.loading ? (
           <LoadingState
             label="Loading cloud data"

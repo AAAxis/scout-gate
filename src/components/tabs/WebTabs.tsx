@@ -15,7 +15,16 @@ const OWN_TABS: Record<string, TabId> = {
   agents: 'profiles', automations: 'automations', proxies: 'proxies', phones: 'phones',
 };
 
-export function WebTabs({activeTab, onTab}: {activeTab: TabId; onTab: (tab: TabId) => void}) {
+/** The chat to show in New chat, null for an empty one. `at` makes a second click on the same one count. */
+export type ChatRequest = {id: string | null; at: number};
+
+export function WebTabs({activeTab, chat, onTab, onChat}: {
+  activeTab: TabId;
+  chat: ChatRequest;
+  onTab: (tab: TabId) => void;
+  /** The chat the page itself moved to. */
+  onChat: (id: string | null) => void;
+}) {
   const {orgId, userId} = useOrg();
   const page = WEB_TABS[activeTab];
   const [mounted, setMounted] = useState(false);
@@ -26,6 +35,13 @@ export function WebTabs({activeTab, onTab}: {activeTab: TabId; onTab: (tab: TabI
   pageRef.current = page;
   const onTabRef = useRef(onTab);
   onTabRef.current = onTab;
+  const onChatRef = useRef(onChat);
+  onChatRef.current = onChat;
+  // Where New chat is: what was last asked for here, or where the page went by itself since.
+  const chatRef = useRef<string | null>(null);
+  useEffect(() => {
+    chatRef.current = chat.id;
+  }, [chat]);
 
   useEffect(() => {
     if (page) setMounted(true);
@@ -43,14 +59,14 @@ export function WebTabs({activeTab, onTab}: {activeTab: TabId; onTab: (tab: TabI
     if (!page || !ready || !orgId) return;
     const token = (await supabase?.auth.getSession())?.data.session?.access_token;
     const out = token && native?.openWebTab ?
-      await native.openWebTab({token, tab: page, user: userId, org: orgId}) :
+      await native.openWebTab({token, tab: page, chat: chatRef.current, user: userId, org: orgId}) :
       {ok: false as const, error: 'Sign in first.'};
     setState({loading: false, error: out.ok ? null : out.error});
   }, [page, ready, orgId, userId]);
 
   useEffect(() => {
     void open();
-  }, [open]);
+  }, [open, chat]);
 
   const openRef = useRef(open);
   openRef.current = open;
@@ -64,6 +80,10 @@ export function WebTabs({activeTab, onTab}: {activeTab: TabId; onTab: (tab: TabI
     // A link inside the page went to another tab: follow it in the sidebar.
     const own = OWN_TABS[event.tab || ''];
     const web = (Object.keys(WEB_TABS) as TabId[]).find((id) => WEB_TABS[id] === event.tab);
+    if (web === 'chat') {
+      chatRef.current = event.chat || null;
+      onChatRef.current(event.chat || null);
+    }
     if (own || web) onTabRef.current((own || web) as TabId);
   }), []);
 

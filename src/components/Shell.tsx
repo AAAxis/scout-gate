@@ -6,10 +6,11 @@ import {menuTab, tabs} from '../data/tabs';
 import {native} from '../native';
 import type {ReactNode} from 'react';
 import type {TabId} from '../data/tabs';
+import type {ChatTitle} from '../db/leadChats';
 import type {ResourceState, UpdateState} from '../native';
 
 export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorkspace, onLeaveWorkspace,
-  collapsed, onToggleCollapsed, newCounts}: {
+  collapsed, onToggleCollapsed, newCounts, chats = [], openChat = null, onChat}: {
   activeTab: TabId;
   onTab: (tab: TabId) => void;
   onSettings: () => void;
@@ -27,6 +28,11 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
   // and a rail with no arrivals is a state the real app spends most of its time
   // in anyway.
   newCounts?: Partial<Record<TabId, number>>;
+  /** New chat's recent chats, listed under the menu as on the website. */
+  chats?: ChatTitle[];
+  /** The one New chat is showing. */
+  openChat?: string | null;
+  onChat?: (id: string) => void;
 }) {
   const rail = tabs;
   return (
@@ -105,6 +111,27 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
           );
         })}
       </nav>
+      {/* Titles only, so there is nothing to show in the collapsed rail. */}
+      {!collapsed && chats.length > 0 && (
+        <nav aria-labelledby="recent-chats" className="recent-chats">
+          <h2 id="recent-chats">Recent chats</h2>
+          {chats.map((chat) => {
+            const open = activeTab === 'chat' && openChat === chat.id;
+            return (
+              <button
+                aria-current={open ? 'page' : undefined}
+                className={open ? 'active' : ''}
+                key={chat.id}
+                onClick={() => onChat?.(chat.id)}
+                title={chat.title || undefined}
+                type="button"
+              >
+                <span>{chat.title || 'New chat'}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
       {/* Was a row that opened Settings and showed who you were signed in as.
           It is now the workspace switcher, and Settings is one entry inside it
           -- see the header of WorkspaceSwitcher.tsx for why round that way. */}
