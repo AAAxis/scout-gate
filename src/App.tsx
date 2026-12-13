@@ -13,8 +13,6 @@ import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
 import type {ChatRequest} from './components/tabs/WebTabs';
-import {TeamTab} from './components/tabs/TeamTab';
-import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
 import {AutomationModal} from './components/modals/AutomationModal';
 import {ConnectorModal} from './components/modals/ConnectorModal';
@@ -44,6 +42,7 @@ import {
   ChangelogModal, OAuthApprovalModal,
 } from './components/modals/SettingsModal';
 import {SettingsDialog} from './settings/SettingsDialog';
+import type {TeamView} from './settings/sections/TeamSection';
 import type {SettingsSectionId} from './settings/SettingsDialog';
 import {describeStartup} from './lib/startup';
 import {LoadingState} from './components/ui/LoadingState';
@@ -172,7 +171,7 @@ export function App() {
   // each tab because four tabs raise it and the dialog is one -- the same reason
   // the delete confirmations live in useEditors.
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
-  // Which half of the Team tab is showing. Held here, not in the tab, because
+  // Which part of Settings > Team is showing. Held here, not there, because
   // the inbox bell's "View all" has to land on the Shared view specifically --
   // the same reason the folder ids for three other tabs live up here.
   const [teamView, setTeamView] = useState<TeamView>('members');
@@ -435,7 +434,8 @@ export function App() {
           actions={renderTopActions()}
           onViewShares={() => {
             setTeamView('shared');
-            setActiveTab('team');
+            setSettingsSection('team');
+            setSettingsOpen(true);
           }}
           // A bell notification opens the run history it reports on. The
           // automation may have been deleted since -- then the Automations tab
@@ -512,6 +512,9 @@ export function App() {
           onSignOut={() => void signOut()}
           resourceState={resourceState}
           section={settingsSection}
+          teamView={teamView}
+          onTeamView={setTeamView}
+          onShare={setSharing}
           onUpdaterAction={(action) => void updater.run(action)}
           releaseNotes={releaseNotes}
           updateState={updater.updateState}
@@ -540,7 +543,7 @@ export function App() {
           orgName={org.org?.name || ''}
           onDone={() => {
             setSetupDone(true);
-            // Pull the row back so Settings and the Team tab show the business
+            // Pull the row back so Settings shows the business
             // name straight away rather than after the next focus refresh.
             void org.reload();
           }}
@@ -961,17 +964,6 @@ export function App() {
         );
       case 'phones':
         return <PhonesTab />;
-      // No renderTopActions() case, like Automations and Extensions: the Invite
-      // button belongs in this tab's own bar, beside the seat count it changes.
-      case 'team':
-        return (
-          <TeamTab
-            view={teamView}
-            onView={setTeamView}
-            onShare={setSharing}
-            onOpenSite={openAccountPage}
-          />
-        );
       // Counted the way settings/SettingsDialog.tsx counts them, and for the
       // same reasons: Trash does not count against the profile limit until a
       // profile is restored, and automations are hard-deleted so every row in

@@ -16,7 +16,7 @@
 // first version took a fixed selection from whichever table opened it, which
 // made Share reachable ONLY by ticking a row first -- so on every tab the
 // feature looked absent until you happened to select something, and from the
-// Team tab it did not exist at all. Carrying the list here means one dialog
+// Settings > Team it did not exist at all. Carrying the list here means one dialog
 // serves a row button, a bulk selection and a cold open, and the preselection
 // is just which boxes start ticked.
 import {useMemo, useState} from 'react';
@@ -33,7 +33,7 @@ import type {HandoffKind} from '../../types';
 export type ShareRequest = {
   kind: HandoffKind;
   // Which boxes start ticked. Empty is legitimate -- that is a cold open from
-  // the Team tab, where nothing has been chosen yet.
+  // Settings > Team, where nothing has been chosen yet.
   ids: string[];
 };
 
@@ -174,7 +174,7 @@ export function ShareModal({request, onClose, onShare}: {
         <p className="error-detail">
           Sharing hands an agent, proxy, cookie set or automation to someone else on your
           team — they accept it, and it becomes theirs to look after. Invite a teammate from
-          the Team tab first.
+          Settings → Team first.
         </p>
       </Modal>
     );

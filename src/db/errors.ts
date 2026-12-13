@@ -89,7 +89,7 @@ export function describeDbError(error: unknown, fallback = 'Something went wrong
     return 'Pick a teammate — you can\'t share something with yourself.';
   }
   if (raw.includes('not_a_teammate')) {
-    return 'They\'re not in this workspace. Invite them from the Team tab first.';
+    return 'They\'re not in this workspace. Invite them in Settings → Team first.';
   }
   if (raw.includes('handoff_not_yours')) {
     return 'That one was shared with someone else, so only they can accept it.';

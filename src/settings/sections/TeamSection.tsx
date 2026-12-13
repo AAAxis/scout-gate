@@ -1,4 +1,4 @@
-// The Team roster.
+// Settings > Team: the roster, pending invites and what is shared.
 //
 // A table rather than the card grid Automations and Extensions use: a member
 // carries a name, a role, a join date and one row action, which is the shape
@@ -20,15 +20,16 @@
 // grantable from here: membership arrives by accepting an invite, and ownership
 // belongs to whoever created the workspace.
 import {useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
   Copy, Crown, LogOut, Mail, Send, Share2, Shield, Trash2, UserPlus, Users, X,
 } from 'lucide-react';
-import {Badge} from '../ui/Badge';
-import {EmptyState} from '../ui/EmptyState';
-import {Meter} from '../ui/Meter';
-import {Modal} from '../ui/Modal';
-import {InviteMemberModal} from '../modals/InviteMemberModal';
-import {LeaveTeamModal} from '../modals/LeaveTeamModal';
+import {Badge} from '../../components/ui/Badge';
+import {EmptyState} from '../../components/ui/EmptyState';
+import {Meter} from '../../components/ui/Meter';
+import {Modal} from '../../components/ui/Modal';
+import {InviteMemberModal} from '../../components/modals/InviteMemberModal';
+import {LeaveTeamModal} from '../../components/modals/LeaveTeamModal';
 import * as db from '../../db';
 import {useOrg} from '../../org';
 import {useWorkspace} from '../../workspace/WorkspaceProvider';
@@ -36,7 +37,7 @@ import {inviteUrl} from '../../workspace/useTeamActions';
 import {seatCap} from '../../team/limit';
 import {SITE_LINKS} from '../../data/links';
 import {formatDate, initials} from '../../lib/text';
-import type {ShareRequest} from '../modals/ShareModal';
+import type {ShareRequest} from '../../components/modals/ShareModal';
 import type {Handoff, HandoffKind, OrgInvite, OrgMember, OrgRole} from '../../types';
 
 // Three flat chips rather than a Members/Shared split with a second filter row
@@ -93,7 +94,7 @@ function MemberAvatar({member}: {member: OrgMember}) {
   return <span className="team-avatar is-initials">{initials(name)}</span>;
 }
 
-export function TeamTab({view, onView, onShare, onOpenSite}: {
+export function TeamSection({view, onView, onShare, onOpenSite}: {
   view: TeamView;
   onView: (view: TeamView) => void;
   // Raises the share sheet with nothing preselected -- the "from that window"
@@ -311,7 +312,6 @@ export function TeamTab({view, onView, onShare, onOpenSite}: {
                 <th>Member</th>
                 <th>Role</th>
                 <th>Joined</th>
-                <th>Invited by</th>
                 {/* Sized by .actions-cell, not by this header. A bare th with
                     no width let the column stretch to its widest row, which is
                     how one icon and two icons ended up starting at different
@@ -373,7 +373,7 @@ export function TeamTab({view, onView, onShare, onOpenSite}: {
 
               {view === 'pending' && inviteRows.length === 0 && (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={4}>
                     <EmptyState
                       icon={<Mail size={22} strokeWidth={1.75} />}
                       title="No pending invites"
@@ -389,41 +389,44 @@ export function TeamTab({view, onView, onShare, onOpenSite}: {
         </>
       )}
 
-      {inviting && orgId && (
-        <InviteMemberModal
-          onClose={() => setInviting(false)}
-          onInvite={(email) => team.createInvite(orgId, email)}
-          seatsLeft={cap.limit === null ? null : Math.max(0, cap.limit - cap.used)}
-        />
-      )}
+      {/* On the page, not in the Settings panel, whose rounded box would clip them. */}
+      {createPortal(<>
+        {inviting && orgId && (
+          <InviteMemberModal
+            onClose={() => setInviting(false)}
+            onInvite={(email) => team.createInvite(orgId, email)}
+            seatsLeft={cap.limit === null ? null : Math.max(0, cap.limit - cap.used)}
+          />
+        )}
 
-      {removing && orgId && (
-        <RemoveMemberModal
-          member={removing}
-          onClose={() => setRemoving(null)}
-          onConfirm={async () => {
-            await team.remove(orgId, removing.user_id);
-            setRemoving(null);
-          }}
-        />
-      )}
+        {removing && orgId && (
+          <RemoveMemberModal
+            member={removing}
+            onClose={() => setRemoving(null)}
+            onConfirm={async () => {
+              await team.remove(orgId, removing.user_id);
+              setRemoving(null);
+            }}
+          />
+        )}
 
-      {leaving && orgId && org.userId && (
-        <LeaveTeamModal
-          orgName={org.org?.name || 'this workspace'}
-          onClose={() => setLeaving(false)}
-          onConfirm={() => team.leave(orgId, org.userId as string)}
-          onLeft={() => {
-            setLeaving(false);
-            // active_org() re-checks the membership, so the server falls back on
-            // its own the moment the row is gone. The local hint does not, and
-            // it wins on an offline start -- so clearing it is what stops a
-            // restart with no network resurrecting a workspace they just left.
-            db.orgs.setCurrentOrgId(null);
-            void org.reload();
-          }}
-        />
-      )}
+        {leaving && orgId && org.userId && (
+          <LeaveTeamModal
+            orgName={org.org?.name || 'this workspace'}
+            onClose={() => setLeaving(false)}
+            onConfirm={() => team.leave(orgId, org.userId as string)}
+            onLeft={() => {
+              setLeaving(false);
+              // active_org() re-checks the membership, so the server falls back on
+              // its own the moment the row is gone. The local hint does not, and
+              // it wins on an offline start -- so clearing it is what stops a
+              // restart with no network resurrecting a workspace they just left.
+              db.orgs.setCurrentOrgId(null);
+              void org.reload();
+            }}
+          />
+        )}
+      </>, document.body)}
     </section>
   );
 }
@@ -593,7 +596,7 @@ function MemberRow({
           <MemberAvatar member={member} />
           <span className="team-member-text">
             <strong>
-              {name}
+              <span className="team-member-name" title={name}>{name}</span>
               {isSelf && <Badge>You</Badge>}
             </strong>
             <span className="team-member-email">{member.email}</span>
@@ -611,9 +614,8 @@ function MemberRow({
         )}
       </td>
 
-      <td>{formatDate(member.created_at)}</td>
-      <td className="team-invited-by">
-        {invitedBy ? (invitedBy.display_name || invitedBy.email) : '—'}
+      <td title={invitedBy ? `Invited by ${invitedBy.display_name || invitedBy.email}` : undefined}>
+        {formatDate(member.created_at)}
       </td>
 
       {/* The wrapper is rendered even when there is no button in it. Most rows
@@ -660,9 +662,10 @@ function InviteRow({invite, members, copied, resending, onCopy, onResend, onRevo
         <span className="team-member">
           <span className="team-avatar is-invite"><Mail size={15} strokeWidth={1.75} /></span>
           <span className="team-member-text">
-            <strong>{invite.email}</strong>
+            <strong title={invite.email}><span className="team-member-name">{invite.email}</span></strong>
             <span className="team-member-email">
               Invited {relativeDays(invite.created_at)}
+              {invitedBy ? ` by ${invitedBy.display_name || invitedBy.email}` : ''}
             </span>
           </span>
         </span>
@@ -679,10 +682,7 @@ function InviteRow({invite, members, copied, resending, onCopy, onResend, onRevo
       <td>
         {expired ?
           <Badge tone="ban">Expired</Badge> :
-          <Badge tone="warmup">Pending · expires {relativeDays(invite.expires_at)}</Badge>}
-      </td>
-      <td className="team-invited-by">
-        {invitedBy ? (invitedBy.display_name || invitedBy.email) : '—'}
+          <Badge tone="warmup">Expires {relativeDays(invite.expires_at)}</Badge>}
       </td>
 
       <td className="actions-cell">

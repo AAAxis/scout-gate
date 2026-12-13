@@ -262,7 +262,7 @@ export function WorkspaceSetupModal({mode = 'onboard', orgId, orgName, onDone, o
       title="Tell us about your business"
       subtitle={creating ?
         'All optional. You can add a logo in Settings once the workspace exists.' :
-        'All optional. The name and logo appear here and on the Team tab.'}
+        'All optional. The name and logo appear here and in Settings.'}
       footer={
         <>
           <button className="ghost" disabled={busy} onClick={() => setStep('type')} type="button">
