@@ -1,7 +1,7 @@
 /* New chat, Inbox and Integrations: the website's page fills the space beside
  * the sidebar, without .content's padding. It stays mounted and laid out while
  * another tab is open (display: none would reload it), just out of sight. */
-.content:has(> .web-tabs:not(.is-away)) {
+.content:has(> .web-tabs.is-page) {
   padding: 0;
   overflow: hidden;
 }
@@ -15,6 +15,15 @@
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
+}
+
+/* Integrations: below the Extensions title and its views, edge to edge. */
+.web-tabs.is-view {
+  margin: 0 -24px -24px;
+}
+
+.extension-views {
+  flex: none;
 }
 
 .web-tabs.is-away {

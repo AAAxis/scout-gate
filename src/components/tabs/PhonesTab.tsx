@@ -1,7 +1,8 @@
-// Cloud Android phones: Redroid phones on Scout Web's phone hosts.
+// My Hardware: the workspace's cloud machine and its cloud Android phones
+// (Redroid on Scout Web's phone hosts) as one grid of cards.
 //
-// A device workspace: the phone list on the left, the selected phone on the
-// right in a device frame with its live screen (click to tap; Back / Home /
+// Opening a card shows that one: where jobs run (CloudMachine.tsx), or the
+// phone in a device frame with its live screen (click to tap; Back / Home /
 // Recents beneath), and beside it Connect over ADB -- a loopback tunnel
 // (electron/phones.cjs), so `adb connect 127.0.0.1:<port>` reaches the phone
 // without any ADB port open on the internet -- and a box to type text.
@@ -9,8 +10,8 @@
 // main with this session's token; the screen comes straight from the host
 // with the same 5-minute ticket as the tunnel.
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {ArrowLeft, Circle, Copy, Plug, Plus, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
-import {EmptyState} from '../ui/EmptyState';
+import {ArrowLeft, Circle, Copy, Plug, Plus, Server, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
+import {CloudMachine, useCloudMachine} from './CloudMachine';
 import {native} from '../../native';
 import {supabase} from '../../supabase';
 
@@ -89,8 +90,10 @@ function useLiveScreen(phoneId: string | null, enabled: boolean) {
 }
 
 export function PhonesTab() {
+  const machine = useCloudMachine();
   const [phones, setPhones] = useState<Phone[] | null>(null);
   const [limit, setLimit] = useState(0);
+  // The open card: 'machine', a phone's id, or none (the grid).
   const [selected, setSelected] = useState<string | null>(null);
   const [tunnels, setTunnels] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -131,12 +134,6 @@ export function PhonesTab() {
     return () => clearInterval(refresh);
   }, []);
 
-  // Select the first phone, and let go of one that was deleted.
-  useEffect(() => {
-    if (!phones) return;
-    if (!selected || !phones.some((p) => p.id === selected)) setSelected(phones[0]?.id ?? null);
-  }, [phones, selected]);
-
   const phone = phones?.find((p) => p.id === selected) ?? null;
   const screen = useLiveScreen(phone?.id ?? null, phone?.state === 'ready');
   const port = phone ? tunnels[phone.id] : undefined;
@@ -146,7 +143,6 @@ export function PhonesTab() {
     setBusy('new');
     const res = await api('POST', '', {android: '13'});
     if (!res.ok) setError(res.body?.message || 'Could not create the phone.');
-    else setSelected(res.body.id);
     setBusy(null);
     void load();
   };
@@ -175,6 +171,7 @@ export function PhonesTab() {
     await disconnect(target);
     const res = await api('DELETE', `/${target.id}`);
     if (!res.ok) setError(res.body?.message || 'Could not delete it.');
+    else setSelected(null);
     setBusy(null);
     void load();
   };
@@ -191,49 +188,46 @@ export function PhonesTab() {
     </button>
   );
 
-  if (phones && phones.length === 0) {
+  if (selected !== 'machine' && !phone) {
     return (
-      <section className="phones">
-        <div className="phones-empty">
-          <EmptyState
-            hero
-            icon={<Smartphone size={22} />}
-            title={limit === 0 ? 'Cloud phones come with a paid plan' : 'Your first cloud phone'}
-            body="A real Android phone in the cloud, ready in seconds. Watch and tap its screen here, or connect adb, scrcpy or Appium from this computer."
-          >
-            {newButton}
-          </EmptyState>
-          {error && <p className="form-error" role="alert">{error}</p>}
+      <section className="hardware">
+        <div className="hardware-head">
+          <span>1 machine · {phones === null ? '…' : `${phones.length} of ${limit} ${limit === 1 ? 'phone' : 'phones'}`} on your plan</span>
+          {newButton}
         </div>
+        <div className="hardware-grid">
+          <button onClick={() => setSelected('machine')} type="button">
+            <span className="hardware-icon machine"><Server size={20} /></span>
+            <span>
+              <strong>Cloud machine</strong>
+              <small><span className={`phone-dot ${machine.now.dot}`} /> Windows · {machine.now.text}</small>
+            </span>
+          </button>
+          {(phones ?? []).map((p) => (
+            <button key={p.id} onClick={() => setSelected(p.id)} type="button">
+              <span className="hardware-icon"><Smartphone size={20} /></span>
+              <span>
+                <strong>{p.name}</strong>
+                <small>
+                  <span className={`phone-dot ${p.state}${tunnels[p.id] ? ' linked' : ''}`} />
+                  Android {p.android} · {STATE_LABEL[p.state]}{tunnels[p.id] ? ' · ADB on' : ''}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
+        {error && <p className="form-error" role="alert">{error}</p>}
       </section>
     );
   }
 
   return (
-    <section className="phones">
-      <aside className="phones-side">
-        <div className="phones-head">
-          <div>
-            <h2>Your phones</h2>
-            <span className="phones-quota">{phones?.length ?? 0} of {limit} on your plan</span>
-          </div>
-          {newButton}
-        </div>
-        <div className="phones-list">
-          {(phones ?? []).map((p) => (
-            <button className={p.id === selected ? 'phone-row active' : 'phone-row'} key={p.id} onClick={() => setSelected(p.id)} type="button">
-              <span className="phone-row-icon"><Smartphone size={17} /></span>
-              <span className="phone-row-text">
-                <span className="phone-row-name">{p.name}</span>
-                <span className="phone-row-meta">Android {p.android} · {STATE_LABEL[p.state]}{tunnels[p.id] ? ' · ADB on' : ''}</span>
-              </span>
-              <span className={`phone-dot ${p.state}${tunnels[p.id] ? ' linked' : ''}`} />
-            </button>
-          ))}
-        </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
-      </aside>
-
+    <section className="hardware">
+      <button className="ghost hardware-back" onClick={() => setSelected(null)} type="button">
+        <ArrowLeft size={15} /> All hardware
+      </button>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {selected === 'machine' && <CloudMachine machine={machine} />}
       {phone && (
         <div className="phones-stage">
           <div className="device">

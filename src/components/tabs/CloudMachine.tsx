@@ -21,10 +21,10 @@ const OPTIONS: Array<{mode: Mode; title: string; body: string; icon: typeof Clou
 
 function status(state: State | null): {text: string; dot: string} {
   if (!state) return {text: 'Checking…', dot: ''};
-  if (state.mode === 'desktop') return {text: 'Not used: jobs run on your computer', dot: ''};
-  if (state.runner?.state === 'running') return {text: 'Running, ready for jobs', dot: 'ready'};
-  if (state.runner?.state === 'error') return {text: `Problem on the machine: ${state.runner.error || 'unknown'}`, dot: 'error'};
-  return {text: 'Starting, a few minutes the first time', dot: 'booting'};
+  if (state.mode === 'desktop') return {text: 'Off, using your computer', dot: ''};
+  if (state.runner?.state === 'running') return {text: 'Running', dot: 'ready'};
+  if (state.runner?.state === 'error') return {text: 'Problem', dot: 'error'};
+  return {text: 'Starting…', dot: 'booting'};
 }
 
 async function api(method: 'GET' | 'POST', body?: unknown) {
@@ -35,7 +35,7 @@ async function api(method: 'GET' | 'POST', body?: unknown) {
   return native.runnerApi({method, token, body});
 }
 
-export function CloudMachine() {
+export function useCloudMachine() {
   const {orgId} = useOrg();
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,11 @@ export function CloudMachine() {
     setBusy(false);
   };
 
-  const now = status(state);
+  return {state, busy, error, choose, now: status(state)};
+}
+
+export function CloudMachine({machine}: {machine: ReturnType<typeof useCloudMachine>}) {
+  const {state, busy, error, choose, now} = machine;
   return (
     <section className="cloud-machine">
       <div className="cloud-machine-head">
@@ -95,6 +99,7 @@ export function CloudMachine() {
           </button>
         ))}
       </div>
+      {state?.runner?.state === 'error' && <p className="form-error">{state.runner.error || 'The machine reported a problem.'}</p>}
       {state && !state.canChange && <p>Only owners and admins can change this.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </section>

@@ -70,7 +70,7 @@ export function WebTabs({activeTab, onTab}: {activeTab: TabId; onTab: (tab: TabI
   if (!mounted) return null;
   const covered = state.loading || Boolean(state.error);
   return (
-    <div className={page ? 'web-tabs' : 'web-tabs is-away'}>
+    <div className={`web-tabs ${!page ? 'is-away' : activeTab === 'integrations' ? 'is-view' : 'is-page'}`}>
       {covered && page && (
         <LoadingState
           label={state.error ? 'This page didn’t open' : 'Opening'}

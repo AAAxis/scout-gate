@@ -2,7 +2,7 @@
 import {PanelLeftClose, PanelLeftOpen, X} from 'lucide-react';
 import {InboxBell} from './InboxBell';
 import {WorkspaceSwitcher} from './WorkspaceSwitcher';
-import {tabs} from '../data/tabs';
+import {menuTab, tabs} from '../data/tabs';
 import {native} from '../native';
 import type {ReactNode} from 'react';
 import type {TabId} from '../data/tabs';
@@ -76,7 +76,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
           const added = newCounts?.[tab.id] || 0;
           return (
             <button
-              aria-current={activeTab === tab.id ? 'page' : undefined}
+              aria-current={menuTab(activeTab) === tab.id ? 'page' : undefined}
               // Unconditional, not `collapsed && …`: .nav-label is hidden with
               // display: none, which takes the label out of the accessibility tree
               // along with it. The title is conditional because a tooltip
@@ -86,7 +86,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
               // same reasons: a title would not be read out, and collapsed the
               // title is the only thing naming the tab at all.
               aria-label={added ? `${tab.label}, ${added} added since you last looked` : tab.label}
-              className={activeTab === tab.id ? 'active' : ''}
+              className={menuTab(activeTab) === tab.id ? 'active' : ''}
               key={tab.id}
               onClick={() => onTab(tab.id)}
               title={collapsed ? tab.label : undefined}
@@ -132,7 +132,7 @@ export function Topbar({activeTab, actions, onViewShares, onOpenAutomationHistor
           process." -- which was the same sentence on all nine tabs, so it said
           nothing about the one you were on and was read once and then never
           again. */}
-      <h1>{tabs.find((tab) => tab.id === activeTab)?.label}</h1>
+      <h1>{tabs.find((tab) => tab.id === menuTab(activeTab))?.label}</h1>
       <div className="actions">
         {/* Left of the tab's own actions: what somebody has sent you is not an
             action on the current tab, and it should not move when the tab

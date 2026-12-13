@@ -1,63 +1,34 @@
-/* Phones tab: a device workspace. A list of cloud phones on the left; the
- * selected one on the right, in a device frame with its live screen, a nav bar
- * beneath it and the ADB / typing panel beside it. */
+/* My Hardware: a grid of cards, the cloud machine and the phones. Opening one
+ * shows that one: the machine's settings, or the phone in a device frame with
+ * its live screen, a nav bar beneath it and the ADB / typing panel beside it. */
 
-.phones {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.phones-side {
+.hardware { display: flex; flex-direction: column; gap: 16px; }
+.hardware-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-soft); }
+.hardware-back { align-self: flex-start; }
+.hardware-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.hardware-grid > button {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.phones-head {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-}
-
-.phones-head h2 { margin: 0; font-size: 15px; color: var(--ink); }
-.phones-quota { font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
-.phones-head button { white-space: nowrap; justify-content: center; }
-
-.phones-list { display: flex; flex-direction: column; gap: 6px; }
-
-.phone-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  height: auto;
+  min-height: 132px;
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--paper);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
   color: var(--ink);
   text-align: left;
+  white-space: normal;
   cursor: pointer;
-  transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease);
+  transition: border-color 120ms var(--ease);
 }
-.phone-row:hover { border-color: var(--ink-faint); }
-.phone-row.active { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-
-.phone-row-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #3ddc84;
-  color: #fff;
-  flex: none;
-}
-.phone-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.phone-row-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phone-row-meta { font-size: 12px; color: var(--ink-soft); }
+.hardware-grid > button:hover { border-color: var(--ink-faint); }
+.hardware-grid strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.hardware-grid small { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.hardware-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #3ddc84; color: #fff; }
+.hardware-icon.machine { background: #4263eb; }
 
 .phone-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ink-faint); }
 .phone-dot.ready { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 20%, transparent); }
@@ -173,10 +144,6 @@
 .phone-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .phone-panel-foot { margin-top: auto; display: flex; justify-content: flex-end; }
 
-.phones-empty {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 1000px) {
   .phones { grid-template-columns: 1fr; }
 }
@@ -184,7 +151,7 @@
   .phones-stage { flex-wrap: wrap; }
 }
 
-/* My Hardware: the cloud machine, above the phones. */
+/* The cloud machine, opened. */
 .cloud-machine {
   flex: none;
   padding: 18px 20px;

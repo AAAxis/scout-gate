@@ -1,47 +1,27 @@
-// The Extensions tab: what this org has, and what it could add.
+// Browser extensions: what this org's agents launch with, and adding one by its
+// Web Store link or from a folder. The other view of the Extensions tab is the
+// website's Integrations page (WebTabs.tsx).
 //
-// Split out of SimpleTabs.tsx the same way Cookies and Bookmarks were -- it
-// grew two views and a card grid, which is past what "a list and nothing else"
-// covers.
-//
-// Two views rather than two tabs in the rail. Installing is something you do
-// once and then forget, so it does not deserve permanent nav real estate; but
-// it is also the answer to "where do I get more", which a modal hidden behind
-// an Add button was never going to be. The chips are the same control the
-// proxy-mode selector uses.
-//
-// No panel around any of this. The cards *are* the content, so wrapping them
-// in a raised white sheet stacked a surface on a surface and made the page
-// read as one object containing small ones rather than as a set of things.
-//
-// Installed is a single grid, not "Bundled" plus "Added by your team". Two
-// headed sections meant a fresh install opened on a heading followed by an
-// apology -- "No extensions added yet" -- for a state that is not a problem
-// and needs no words. The badge on each card already says where it came from,
-// and the grid ends in an Add tile, so the same information is there as an
-// invitation instead of an absence.
+// A single grid with no panel around it: the cards are the content, the badge
+// on each says where it came from, and the grid ends in an Add tile.
 import {useEffect, useState} from 'react';
-import {BadgeCheck, Check, Download, FolderUp, Link2, Plus, ShieldCheck, Trash2} from 'lucide-react';
+import {BadgeCheck, FolderUp, Link2, Plus, ShieldCheck, Trash2} from 'lucide-react';
 import {Badge} from '../ui/Badge';
 import {ExtensionMark} from '../ui/icons';
 import {
-  BUILT_IN_EXTENSIONS, CATALOG_CATEGORIES, EXTENSION_CATALOG, builtInExtensionEnabled,
+  BUILT_IN_EXTENSIONS, EXTENSION_CATALOG, builtInExtensionEnabled,
   extensionLogo,
 } from '../../data/extensionCatalog';
 import {native} from '../../native';
 import {useOrg} from '../../org';
 import {useWorkspace} from '../../workspace/WorkspaceProvider';
 import type {ReactNode} from 'react';
-import type {BuiltInExtension, CatalogExtension} from '../../data/extensionCatalog';
+import type {BuiltInExtension} from '../../data/extensionCatalog';
 import type {SharedExtension} from '../../types';
-
-type View = 'installed' | 'discover';
 
 export function ExtensionsTab({onAddExtension}: {onAddExtension: () => void}) {
   const {data, library} = useWorkspace();
-  const [view, setView] = useState<View>('installed');
-  // Bundled plus shared, which is what "Installed" means on the chip above and
-  // in the grid below. Off ones are still installed, so this is not a count of
+  // Bundled plus shared, as in the grid below. Off ones are still installed, so this is not a count of
   // what is running.
   const installedCount =
     BUILT_IN_EXTENSIONS.length + data.state.shared_extensions.length;
@@ -53,23 +33,6 @@ export function ExtensionsTab({onAddExtension}: {onAddExtension: () => void}) {
           another on the right. Loose on the page these three read as three
           unrelated controls sitting above the cards. */}
       <section className="integration-bar">
-        {/* radiogroup, matching the proxy-mode chips in ProfileModal -- these
-          * are one choice of two, and a `tablist` would owe the reader
-          * aria-controls and real tabpanels that this does not have. */}
-        <div className="choice-chips" role="radiogroup" aria-label="Extensions view">
-          {(['installed', 'discover'] as const).map((option) => (
-            <button
-              aria-checked={view === option}
-              className={view === option ? 'choice-chip active' : 'choice-chip'}
-              key={option}
-              onClick={() => setView(option)}
-              role="radio"
-              type="button"
-            >
-              {option === 'installed' ? 'Installed' : 'Discover'}
-            </button>
-          ))}
-        </div>
         <div className="integration-bar-side">
           <span className="integration-bar-count">
             <strong>{installedCount}</strong> installed
@@ -85,9 +48,7 @@ export function ExtensionsTab({onAddExtension}: {onAddExtension: () => void}) {
         </div>
       </section>
 
-      {view === 'installed' ?
-        <InstalledView onBrowse={() => setView('discover')} /> :
-        <DiscoverView />}
+      <InstalledView onAdd={onAddExtension} />
     </section>
   );
 }
@@ -96,7 +57,7 @@ export function ExtensionsTab({onAddExtension}: {onAddExtension: () => void}) {
 // Installed
 // ---------------------------------------------------------------------------
 
-function InstalledView({onBrowse}: {onBrowse: () => void}) {
+function InstalledView({onAdd}: {onAdd: () => void}) {
   const org = useOrg();
   const {data} = useWorkspace();
 
@@ -132,10 +93,10 @@ function InstalledView({onBrowse}: {onBrowse: () => void}) {
         {/* Last tile rather than a separate button, on the pattern the start
           * page's bookmark grid already uses: the way to get another one of
           * these sits where the next one would go. */}
-        <button className="extension-card extension-add-tile" onClick={onBrowse} type="button">
+        <button className="extension-card extension-add-tile" onClick={onAdd} type="button">
           <span className="extension-add-icon"><Plus size={20} strokeWidth={1.75} /></span>
           <span className="extension-add-label">Add an extension</span>
-          <span className="extension-add-hint">Browse the catalog</span>
+          <span className="extension-add-hint">Paste its Web Store link</span>
         </button>
       </div>
     </>
@@ -250,71 +211,7 @@ function SharedExtensionCard({extension}: {extension: SharedExtension}) {
 }
 
 // ---------------------------------------------------------------------------
-// Discover
-// ---------------------------------------------------------------------------
-
-// Twelve entries in four labelled groups. No search box: a filter earns its
-// place when scrolling is the slower way to find something, and at this size
-// the whole catalog fits in about a screen. Anything not here is reached by
-// pasting its Web Store link, which is what the header button is for.
-function DiscoverView() {
-  const {data, library} = useWorkspace();
-  // Matched on the Web Store id, not the name: the name is whatever whoever
-  // added it typed, and an extension added by link would otherwise still read
-  // as installable here.
-  const installedIds = new Set(
-      data.state.shared_extensions.map((extension) => extension.webstoreId));
-
-  return (
-    <>
-      {CATALOG_CATEGORIES.map((category) => (
-        <section className="extensions-category" key={category.id}>
-          <h2 className="extensions-group">{category.label}</h2>
-          <div className="extension-grid">
-            {EXTENSION_CATALOG
-                .filter((entry) => entry.category === category.id)
-                .map((entry) => (
-                  <CatalogCard
-                    entry={entry}
-                    installed={installedIds.has(entry.id)}
-                    key={entry.id}
-                    onInstall={() => void library.addExtensionFromWebStore(entry.id, entry.name)}
-                  />
-                ))}
-          </div>
-        </section>
-      ))}
-    </>
-  );
-}
-
-function CatalogCard({entry, installed, onInstall}: {
-  entry: CatalogExtension;
-  installed: boolean;
-  onInstall: () => void;
-}) {
-  return (
-    <article className="extension-card">
-      <div className="extension-card-head">
-        <ExtensionMark logo={extensionLogo(entry.slug)} />
-        <h3>{entry.name}</h3>
-        {/* Green, the same tone Connected takes on the Integrations tab: this
-            is the one chip in the catalog that means "already yours", and it
-            answers the Install button that would otherwise be here. */}
-        {installed && <Badge tone="active" icon={<Check size={12} />}>Installed</Badge>}
-      </div>
-      <p>{entry.tagline}</p>
-      {!installed && (
-        <div className="extension-card-foot">
-          <button onClick={onInstall}><Download size={16} /> Install</button>
-        </div>
-      )}
-    </article>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// The card both views share
+// The card
 // ---------------------------------------------------------------------------
 
 function ExtensionCard({action, badge, enabled, logo, name, note, onToggle, status, tagline, tint,
