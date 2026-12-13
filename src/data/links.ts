@@ -11,10 +11,13 @@ import type {PlanKey} from '../plans';
 // routes.
 //
 // When real documentation ships, change it here and every button follows.
+/** The website's support address. Opens the mail app; main.cjs allows this one. */
+export const SUPPORT_EMAIL = 'info@chatkit.cc';
+export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
+
 export const SITE_LINKS = {
   docs: '/how-it-works',
   pricing: '/#pricing',
-  support: '/support',
   // The API reference on the website. The launcher used to carry its own API
   // tab; that surface (endpoints, curl examples, key management) now lives on
   // the site, and the Integrations tab links here instead.

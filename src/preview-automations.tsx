@@ -40,6 +40,7 @@ function Preview() {
           onCreateDemoProfile={() => {}}
           onRun={() => {}}
           onHistory={() => {}}
+          onResults={() => undefined}
           onShare={() => {}}
           onOpenSite={() => {}}
           onNewConnector={() => {}}

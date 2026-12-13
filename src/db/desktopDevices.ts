@@ -33,3 +33,24 @@ export async function signedOut(deviceId: string): Promise<void> {
   const {error} = await client.rpc('desktop_signed_out', {p_device_id: deviceId});
   raise(error, 'desktopDevices.signedOut');
 }
+
+export type DesktopDevice = {
+  id: string; name: string | null; platform: string | null; app_version: string | null;
+  ip: string | null; last_seen_at: string; signed_out_at: string | null;
+};
+
+export async function list(orgId: string): Promise<DesktopDevice[]> {
+  const client = optionalClient();
+  if (!client) {
+    return [];
+  }
+  const {data, error} = await client
+      // Not in the generated types yet.
+      .from('desktop_devices' as never)
+      .select('id,name,platform,app_version,ip,last_seen_at,signed_out_at')
+      .eq('org_id', orgId)
+      .order('last_seen_at', {ascending: false})
+      .limit(20);
+  raise(error, 'desktopDevices.list');
+  return (data || []) as unknown as DesktopDevice[];
+}

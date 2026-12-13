@@ -98,7 +98,7 @@ export function PlanWelcomeModal({plan, limits, previous, orgName, onClose}: {
 
       <p className="plan-welcome-note">
         {(limits.seats === null || limits.seats > 1) ?
-          'Invite the rest of the team from the Team tab — everyone shares the same ' +
+          'Invite the rest of the team in Settings → Team — everyone shares the same ' +
             'agents, proxies, cookie sets and automations.' :
           'Everything syncs to your account, so signing in on another machine brings the ' +
             'whole workspace with it.'}

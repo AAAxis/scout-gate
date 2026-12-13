@@ -3,6 +3,7 @@
 // setting as the website's Hardware tab (/api/runners/mode).
 import {useCallback, useEffect, useState} from 'react';
 import {Cloud, Monitor} from 'lucide-react';
+import {ConnectedComputers} from './ConnectedComputers';
 import {native} from '../../native';
 import {useOrg} from '../../org';
 import {supabase} from '../../supabase';
@@ -76,6 +77,7 @@ export function useCloudMachine() {
 
 export function CloudMachine({machine}: {machine: ReturnType<typeof useCloudMachine>}) {
   const {state, busy, error, choose, now} = machine;
+  const {orgId} = useOrg();
   return (
     <section className="cloud-machine">
       <div className="cloud-machine-head">
@@ -102,6 +104,7 @@ export function CloudMachine({machine}: {machine: ReturnType<typeof useCloudMach
       {state?.runner?.state === 'error' && <p className="form-error">{state.runner.error || 'The machine reported a problem.'}</p>}
       {state && !state.canChange && <p>Only owners and admins can change this.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
+      <ConnectedComputers orgId={orgId} />
     </section>
   );
 }

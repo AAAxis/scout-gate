@@ -71,3 +71,4 @@
 /* Phones tab (cloud Android phones). */
 @import './styles/features/phones.css';
 @import './styles/features/web-tabs.css';
+@import './styles/features/website-parity.css';

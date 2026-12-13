@@ -105,7 +105,7 @@ export function InviteMemberModal({onClose, onInvite, seatsLeft}: {
         {!outcome.emailed && (
           <p className="field-hint">
             The invitation itself is fine — it is saved and holding a seat. Only the
-            email failed. You can try again from the Team tab.
+            email failed. You can try again from Settings → Team.
           </p>
         )}
       </Modal>

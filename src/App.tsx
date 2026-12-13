@@ -13,8 +13,6 @@ import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
 import type {ChatRequest} from './components/tabs/WebTabs';
-import {TeamTab} from './components/tabs/TeamTab';
-import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
 import {AutomationModal} from './components/modals/AutomationModal';
 import {ConnectorModal} from './components/modals/ConnectorModal';
@@ -22,6 +20,7 @@ import {CreateWithAiModal} from './components/modals/CreateWithAiModal';
 import {RecordAutomationModal} from './components/modals/RecordAutomationModal';
 import {RunAutomationModal} from './components/modals/RunAutomationModal';
 import {RunLogModal} from './components/modals/RunLogModal';
+import type {RunView} from './components/modals/RunLogModal';
 import {CookieSetModal} from './components/modals/CookieSetModal';
 import {
   AutomationDeleteModal, ProfileDeleteModal, ProxyDeleteModal, ErrorModal,
@@ -44,6 +43,7 @@ import {
   ChangelogModal, OAuthApprovalModal,
 } from './components/modals/SettingsModal';
 import {SettingsDialog} from './settings/SettingsDialog';
+import type {TeamView} from './settings/sections/TeamSection';
 import type {SettingsSectionId} from './settings/SettingsDialog';
 import {describeStartup} from './lib/startup';
 import {LoadingState} from './components/ui/LoadingState';
@@ -70,6 +70,7 @@ import {
 import {useEditors} from './hooks/useEditors';
 import {useNewArrivals} from './hooks/useNewArrivals';
 import {useRecentChats} from './hooks/useRecentChats';
+import {useSidebarFigures} from './hooks/useSidebarFigures';
 import {useReleaseNotes, useResourceStatus, useUpdater} from './hooks/useNativeState';
 import {useSignIn} from './hooks/useSignIn';
 import {native} from './native';
@@ -107,6 +108,8 @@ export function App() {
   const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
   const [openChat, setOpenChat] = useState<string | null>(null);
   const chats = useRecentChats(org.orgId, openChat);
+  // Leaving New chat is when searches and leads have just moved these.
+  const figures = useSidebarFigures(org.orgId, `${activeTab}:${openChat}`);
   const showChat = (id: string | null) => {
     setChatRequest((last) => ({id, at: last.at + 1}));
     setOpenChat(id);
@@ -159,6 +162,11 @@ export function App() {
   const [connectorDraft, setConnectorDraft] =
     useState<{connector: ScoutConnector; exists: boolean} | null>(null);
   const [historyFor, setHistoryFor] = useState<ScoutAutomation | null>(null);
+  const [historyView, setHistoryView] = useState<RunView>('log');
+  const showHistory = (automation: ScoutAutomation, view: RunView = 'log') => {
+    setHistoryView(view);
+    setHistoryFor(automation);
+  };
   // The automation whose delete confirmation is open. Beside automationDraft
   // rather than in useEditors because only the editor raises it -- the card in
   // the grid has no Delete any more.
@@ -172,7 +180,7 @@ export function App() {
   // each tab because four tabs raise it and the dialog is one -- the same reason
   // the delete confirmations live in useEditors.
   const [sharing, setSharing] = useState<ShareRequest | null>(null);
-  // Which half of the Team tab is showing. Held here, not in the tab, because
+  // Which part of Settings > Team is showing. Held here, not there, because
   // the inbox bell's "View all" has to land on the Shared view specifically --
   // the same reason the folder ids for three other tabs live up here.
   const [teamView, setTeamView] = useState<TeamView>('members');
@@ -411,6 +419,11 @@ export function App() {
         collapsed={railCollapsed}
         newCounts={arrivals.counts}
         chats={chats}
+        figures={figures}
+        onCredits={() => {
+          setSettingsSection('plan');
+          setSettingsOpen(true);
+        }}
         openChat={openChat}
         onChat={showChat}
         onCreateWorkspace={() => setCreatingWorkspace(true)}
@@ -435,7 +448,8 @@ export function App() {
           actions={renderTopActions()}
           onViewShares={() => {
             setTeamView('shared');
-            setActiveTab('team');
+            setSettingsSection('team');
+            setSettingsOpen(true);
           }}
           // A bell notification opens the run history it reports on. The
           // automation may have been deleted since -- then the Automations tab
@@ -445,7 +459,7 @@ export function App() {
             const automation = data.state.automations.find(
                 (item) => item.id === automationId);
             if (automation) {
-              setHistoryFor(automation);
+              showHistory(automation);
             } else {
               setActiveTab('automations');
             }
@@ -512,6 +526,9 @@ export function App() {
           onSignOut={() => void signOut()}
           resourceState={resourceState}
           section={settingsSection}
+          teamView={teamView}
+          onTeamView={setTeamView}
+          onShare={setSharing}
           onUpdaterAction={(action) => void updater.run(action)}
           releaseNotes={releaseNotes}
           updateState={updater.updateState}
@@ -540,7 +557,7 @@ export function App() {
           orgName={org.org?.name || ''}
           onDone={() => {
             setSetupDone(true);
-            // Pull the row back so Settings and the Team tab show the business
+            // Pull the row back so Settings shows the business
             // name straight away rather than after the next focus refresh.
             void org.reload();
           }}
@@ -798,7 +815,7 @@ export function App() {
         />
       )}
       {historyFor && (
-        <RunLogModal automation={historyFor} onClose={() => setHistoryFor(null)} />
+        <RunLogModal automation={historyFor} initialView={historyView} onClose={() => setHistoryFor(null)} />
       )}
       {runningAutomation && (
         <RunAutomationModal
@@ -948,7 +965,8 @@ export function App() {
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}
             onRun={setRunningAutomation}
-            onHistory={setHistoryFor}
+            onHistory={(automation) => showHistory(automation)}
+            onResults={(automation) => showHistory(automation, 'results')}
             onShare={setSharing}
             onOpenSite={openAccountPage}
             onNewConnector={() => setConnectorDraft({
@@ -961,17 +979,6 @@ export function App() {
         );
       case 'phones':
         return <PhonesTab />;
-      // No renderTopActions() case, like Automations and Extensions: the Invite
-      // button belongs in this tab's own bar, beside the seat count it changes.
-      case 'team':
-        return (
-          <TeamTab
-            view={teamView}
-            onView={setTeamView}
-            onShare={setSharing}
-            onOpenSite={openAccountPage}
-          />
-        );
       // Counted the way settings/SettingsDialog.tsx counts them, and for the
       // same reasons: Trash does not count against the profile limit until a
       // profile is restored, and automations are hard-deleted so every row in

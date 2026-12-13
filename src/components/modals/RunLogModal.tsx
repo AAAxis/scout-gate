@@ -8,6 +8,7 @@
 import {useEffect, useState} from 'react';
 import {Badge} from '../ui/Badge';
 import {Modal} from '../ui/Modal';
+import {RunResults} from '../automations/RunResults';
 import {native} from '../../native';
 import * as db from '../../db';
 import {useOrg} from '../../org';
@@ -30,11 +31,16 @@ function depthOf(path: string): number {
   return path ? path.split('.').length - 1 : 0;
 }
 
-export function RunLogModal({automation, onClose}: {
+export type RunView = 'log' | 'results';
+
+export function RunLogModal({automation, initialView = 'log', onClose}: {
   automation: ScoutAutomation;
+  /** The log of each run, or what the runs collected as a table. */
+  initialView?: RunView;
   onClose: () => void;
 }) {
   const org = useOrg();
+  const [view, setView] = useState<RunView>(initialView);
   const {automations} = useWorkspace();
   const [history, setHistory] = useState<AutomationRun[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -105,11 +111,22 @@ export function RunLogModal({automation, onClose}: {
   return (
     <Modal
       onClose={onClose}
-      className="run-log-modal"
+      className={view === 'results' ? 'run-log-modal is-results' : 'run-log-modal'}
       title={automation.name}
       subtitle="Run history"
     >
-      <div className="run-log-layout">
+      <div className="run-view-tabs">
+        {([['log', 'Runs'], ['results', 'Results']] as const).map(([id, label]) => (
+          <button
+            aria-pressed={view === id}
+            className={view === id ? 'choice-chip active' : 'choice-chip'}
+            key={id}
+            onClick={() => setView(id)}
+            type="button"
+          >{label}</button>
+        ))}
+      </div>
+      {view === 'results' ? <RunResults automationId={automation.id} name={automation.name} orgId={org.orgId} /> : <div className="run-log-layout">
         <aside className="run-log-list">
           {loading && merged.length === 0 && <p className="field-hint">Loading…</p>}
           {!loading && merged.length === 0 && (
@@ -177,7 +194,7 @@ export function RunLogModal({automation, onClose}: {
             </>
           )}
         </div>
-      </div>
+      </div>}
     </Modal>
   );
 }

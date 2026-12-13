@@ -53,6 +53,26 @@
   min-width: 0;
 }
 
+/* The Settings panel is narrow: a long name or address gives way before the
+   buttons at the end of the row do. */
+.team-member-text {
+  max-width: 190px;
+}
+
+.team-tab .table-wrap :is(th, td) {
+  padding-inline: 8px;
+}
+
+.team-tab .table-wrap :is(th, td):first-child {
+  padding-left: 14px;
+}
+
+.team-member-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .team-member-email {
   color: var(--ink-soft);
   font-size: 12px;

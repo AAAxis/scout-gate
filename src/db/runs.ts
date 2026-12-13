@@ -7,6 +7,7 @@ import type {AutomationRun} from '../types';
 import {optionalClient, raise, requireClient} from './client';
 import {rowToRun, runToRow} from './mappers';
 import type {AutomationRunRow} from './rows';
+import type {Run} from '../lib/runData';
 
 const COLUMNS =
   'id,org_id,automation_id,automation_name,profile_id,profile_name,trigger,status,' +
@@ -37,6 +38,23 @@ export async function list(
       .limit(options.limit ?? DEFAULT_LIMIT);
   raise(error, 'runs.list');
   return ((data || []) as unknown as AutomationRunRow[]).map(rowToRun);
+}
+
+// What each run collected, without its log, which is most of a run's size.
+export async function listResults(orgId: string, automationId: string, limit = 200): Promise<Run[]> {
+  const client = optionalClient();
+  if (!client) {
+    return [];
+  }
+  const {data, error} = await client
+      .from('automation_runs')
+      .select('id,started_at,status,profile_name,trigger,vars')
+      .eq('org_id', orgId)
+      .eq('automation_id', automationId)
+      .order('started_at', {ascending: false})
+      .limit(limit);
+  raise(error, 'runs.listResults');
+  return (data || []) as unknown as Run[];
 }
 
 // Inserted when the run starts, not when it ends.

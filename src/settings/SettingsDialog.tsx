@@ -10,9 +10,10 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  CreditCard, PackageOpen, Palette, SlidersHorizontal, User, X,
+  CreditCard, PackageOpen, Palette, SlidersHorizontal, User, Users, X,
 } from 'lucide-react';
 import * as db from '../db';
+import type {ShareRequest} from '../components/modals/ShareModal';
 import type {ReleaseNotes, ResourceState, UpdateState} from '../native';
 import {useOrg} from '../org';
 import {useWorkspace} from '../workspace/WorkspaceProvider';
@@ -20,10 +21,12 @@ import {AccountSection} from './sections/AccountSection';
 import {AppearanceSection} from './sections/AppearanceSection';
 import {GeneralSection} from './sections/GeneralSection';
 import {PlanUsageSection} from './sections/PlanUsageSection';
+import {TeamSection} from './sections/TeamSection';
+import type {TeamView} from './sections/TeamSection';
 import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'appearance' | 'general' | 'updates';
+  'account' | 'plan' | 'team' | 'appearance' | 'general' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -35,6 +38,10 @@ type SectionDef = {
 const SECTIONS: SectionDef[] = [
   {id: 'account', label: 'Account', group: 'Account', icon: User},
   {id: 'plan', label: 'Plan & usage', group: 'Account', icon: CreditCard},
+  // Shown to everyone rather than hidden behind the plan: a single-seat org gets
+  // the upsell instead of a roster, which is how someone on Base finds out that
+  // a team is what the next tier buys.
+  {id: 'team', label: 'Team', group: 'Account', icon: Users},
   // AI providers used to live here as its own Workspace group. They became
   // connectors -- one kind among several, only ever used from automations --
   // and moved to Automations → Connectors, taking the group with them.
@@ -77,6 +84,10 @@ export type SettingsDialogProps = {
   // rather than merely unlikely.
   section: SettingsSectionId;
   onSectionChange: (section: SettingsSectionId) => void;
+  // Which part of Team is showing. App's, so the bell's "View all" can open Shared.
+  teamView: TeamView;
+  onTeamView: (view: TeamView) => void;
+  onShare: (request: ShareRequest) => void;
 };
 
 export function SettingsDialog(props: SettingsDialogProps) {
@@ -95,7 +106,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      // A dialog opened from here (invite, share, remove) sits on top; Escape must not close what is under it.
+      if (event.key === 'Escape' && document.querySelectorAll('.modal-backdrop').length < 2) {
         event.stopPropagation();
         props.onClose();
       }
@@ -187,7 +199,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {active === 'account' && (
               <AccountSection
                 onMessage={toast.setMessage}
-                onOpenSite={props.onOpenSite}
                 onRenameOrg={renameOrg}
                 onSignOut={props.onSignOut}
               />
@@ -195,6 +206,14 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {active === 'plan' && (
               <PlanUsageSection
                 onOpenPlans={props.onOpenPlans}
+                onOpenSite={props.onOpenSite}
+              />
+            )}
+            {active === 'team' && (
+              <TeamSection
+                view={props.teamView}
+                onView={props.onTeamView}
+                onShare={props.onShare}
                 onOpenSite={props.onOpenSite}
               />
             )}

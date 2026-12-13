@@ -1,0 +1,98 @@
+/* What the website's dashboard shows and this app now does too: the menu's
+ * search and credits, an automation's results, credit history, computers. */
+
+.sidebar-search {
+  align-items: center;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--ink-faint);
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+}
+.sidebar-search:focus-within { border-color: var(--ink-faint); }
+.sidebar-search input {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  flex: 1;
+  font-size: 12.5px;
+  height: 30px;
+  min-height: 0;
+  min-width: 0;
+  outline: none;
+  padding: 0;
+}
+/* The ring is on the box, not on the field inside it. */
+.sidebar .sidebar-search input[aria-label]:focus-visible { border: 0; box-shadow: none; outline: none; }
+.sidebar-search kbd { font: inherit; font-size: 10px; }
+.sidebar-none { color: var(--ink-faint); font-size: 12px; margin: 8px 12px; }
+
+/* The menu's foot: pushed down with the account row below it. */
+.sidebar-credits {
+  align-items: stretch;
+  background: none;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  color: var(--ink-soft);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+  height: auto;
+  margin-top: auto;
+  padding: 8px 12px 10px;
+  text-align: left;
+}
+.sidebar-credits:not(:disabled):hover { background: var(--hover); box-shadow: none; }
+.sidebar-credits strong { color: var(--ink); }
+.sidebar-credits + .account { margin-top: 0; }
+.sidebar-credits-bar { background: var(--border); border-radius: 999px; height: 4px; overflow: hidden; }
+.sidebar-credits-bar > span { background: var(--ink-soft); display: block; height: 100%; }
+
+.run-view-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.profile-modal.run-log-modal.is-results { max-width: 1180px; width: min(1180px, calc(100vw - 48px)); }
+.run-results-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.run-results-bar select { max-width: 280px; width: auto; }
+.run-results-bar label { align-items: center; display: inline-flex; gap: 6px; }
+.run-results-bar label input { height: auto; margin: 0; min-height: 0; width: auto; }
+.run-results-export { align-items: center; color: var(--ink-soft); display: inline-flex; gap: 6px; margin-left: auto; }
+
+.run-results-table, .credit-history, .computers { overflow: auto; }
+.run-results-table { border: 1px solid var(--border); border-radius: var(--radius); max-height: 60vh; }
+:is(.run-results-table, .credit-history, .computers) table { border-collapse: collapse; font-size: 12px; min-width: 100%; text-align: left; }
+.run-results-table table { width: max-content; }
+:is(.run-results-table, .credit-history, .computers) :is(th, td) {
+  border-bottom: 1px solid var(--border-soft);
+  max-width: 320px;
+  overflow: hidden;
+  padding: 8px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-results-table thead th { background: var(--surface); position: sticky; top: 0; }
+:is(.run-results-table, .credit-history, .computers) th { color: var(--ink-soft); font-weight: 600; }
+.credit-history { margin-top: 4px; }
+.credit-history :is(th, td):last-child { text-align: right; }
+.credit-history .is-plus { color: var(--success); }
+.credit-history > button { margin-top: 10px; }
+.computers { margin-top: 18px; }
+.computers h3 { color: var(--ink); font-size: 13px; margin: 0 0 6px; }
+.computers .phone-dot { display: inline-block; margin-right: 4px; }
+
+.settings-inline { align-items: center; display: flex; gap: 8px; }
+.settings-inline input { min-width: 0; }
+.hardware-new { align-items: center; display: inline-flex; gap: 8px; }
+.hardware-new select { width: auto; }
