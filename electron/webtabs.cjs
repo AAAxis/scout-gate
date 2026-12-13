@@ -1,4 +1,4 @@
-// New chat, Inbox and Integrations: the website's own pages, shown in the app.
+// New chat, Inbox and Extensions: the website's own pages, shown in the app.
 //
 // The renderer mounts one <webview>; this module decides everything about it.
 // The page is ordinary web content and is treated as such: its own storage
@@ -17,6 +17,9 @@ const PROD = 'https://www.scoutweb.one';
 // Only an unpackaged copy can be pointed at a local site.
 const SITE = (!app.isPackaged && process.env.SCOUT_WEB_TABS_URL || PROD).replace(/\/+$/, '');
 const ORIGINS = new Set(SITE === PROD ? [PROD, 'https://scoutweb.one'] : [new URL(SITE).origin]);
+
+const EXTENSION_WRITES = ['rpc/set_built_in_extensions', 'shared_extensions']
+    .map((path) => `*://*/rest/v1/${path}*`);
 
 let guest = null;
 let shownFor = '';
@@ -55,6 +58,13 @@ function prepare(win) {
   const ses = session.fromPartition(PARTITION);
   ses.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'clipboard-sanitized-write'));
   ses.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-sanitized-write');
+
+  // The page saves extension switches straight to the database, while agents
+  // launch from the app's own copy: say when one was saved, so it is read again.
+  ses.webRequest.onCompleted({urls: EXTENSION_WRITES}, (done) => {
+    if (done.method === 'OPTIONS' || done.method === 'GET' || done.statusCode >= 300) return;
+    if (!win.isDestroyed()) win.webContents.send('scout:web-tab', {extensionsChanged: true});
+  });
 
   win.webContents.on('will-attach-webview', (event, prefs, params) => {
     if (params.partition !== PARTITION || params.src !== 'about:blank') {

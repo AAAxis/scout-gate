@@ -1,4 +1,4 @@
-// New chat, Inbox and Integrations: the website's own pages, so the app and
+// New chat, Inbox and Extensions: the website's own pages, so the app and
 // scoutweb.one never drift apart. One <webview>, mounted on the first visit and
 // then kept, so a search or a page being made carries on while you are on
 // another tab. What it may show and reach is decided in electron/webtabs.cjs.
@@ -8,6 +8,7 @@ import {WEB_TABS} from '../../data/tabs';
 import {native} from '../../native';
 import {useOrg} from '../../org';
 import {supabase} from '../../supabase';
+import {useWorkspace} from '../../workspace/WorkspaceProvider';
 import type {TabId} from '../../data/tabs';
 
 // What the page calls the tabs this app has its own version of.
@@ -26,6 +27,7 @@ export function WebTabs({activeTab, chat, onTab, onChat}: {
   onChat: (id: string | null) => void;
 }) {
   const {orgId, userId} = useOrg();
+  const {refresh} = useWorkspace();
   const page = WEB_TABS[activeTab];
   const [mounted, setMounted] = useState(false);
   const [ready, setReady] = useState(false);
@@ -70,7 +72,14 @@ export function WebTabs({activeTab, chat, onTab, onChat}: {
 
   const openRef = useRef(open);
   openRef.current = open;
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   useEffect(() => native?.onWebTab?.((event) => {
+    if (event.extensionsChanged) {
+      // Agents launch from the app's copy of the switches.
+      void refreshRef.current();
+      return;
+    }
     if (!pageRef.current) return;
     if (event.signedOut) {
       setState({loading: true, error: null});

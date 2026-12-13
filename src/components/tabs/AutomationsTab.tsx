@@ -77,7 +77,7 @@ const RUN_GLYPH: Record<RunStatus, typeof CircleCheck> = {
 
 export function AutomationsTab({
   folderId, onFolderId, onNewFolder, onEditFolder,
-  onEdit, onNew, onRecord, onLoadExample, onCreateDemoProfile, onRun, onHistory, onShare, onOpenSite,
+  onEdit, onNew, onRecord, onCreateWithAi, onLoadExample, onCreateDemoProfile, onRun, onHistory, onShare, onOpenSite,
   onNewConnector, onEditConnector, newIds,
 }: {
   // '' is All automations and TRASH_FOLDER_ID is Trash; anything else is a
@@ -92,6 +92,7 @@ export function AutomationsTab({
   onNew: () => void;
   // Opens the Record dialog: do it once in a profile, get the steps.
   onRecord: () => void;
+  onCreateWithAi: () => void;
   // Inserts the pre-written example and opens it. Unlike onNew it writes a row
   // before the editor opens, which is what makes it a normal automation from
   // the first moment rather than a draft with special provenance.
@@ -294,6 +295,9 @@ export function AutomationsTab({
                   same reason: loading the example is an INSERT, so an org with
                   no automation slots left must not be offered it only to be
                   refused by trg_automation_limit after the click. */}
+              <button className="ghost" onClick={onCreateWithAi}>
+                <Sparkles size={18} /> Create with AI
+              </button>
               <button className="ghost" onClick={onRecord}>
                 <Circle size={14} className="record-dot" /> Record one
               </button>
@@ -393,6 +397,16 @@ export function AutomationsTab({
                   'Do it once in an agent and get the steps'}
               >
                 <Circle size={14} className="record-dot" /> Record
+              </button>
+              <button
+                className="ghost"
+                disabled={atCap}
+                onClick={onCreateWithAi}
+                title={atCap ?
+                  'Your plan doesn\'t include any more automations.' :
+                  'Say what it should do and get the steps'}
+              >
+                <Sparkles size={16} /> Create with AI
               </button>
               <button
                 className="ghost"

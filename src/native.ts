@@ -317,6 +317,15 @@ export type IntegrationVerification = {
   checks: IntegrationCheck[];
 };
 
+/** What the website's AI wrote, checked there against the step schema. */
+export type AiAutomation = {
+  name: string;
+  description: string;
+  steps: Array<{id: string; type: string; label?: string} & Record<string, unknown>>;
+  parameters: Array<{name: string; label?: string; kind: 'text'; default?: string}>;
+  checks: string[];
+};
+
 type ScoutNative = {
   launchProfile(payload: LaunchProfilePayload, extraArgs?: string[]): Promise<{
     ok: boolean;
@@ -503,7 +512,7 @@ type ScoutNative = {
   // The website's pages in the app (electron/webtabs.cjs).
   openWebTab?(payload: {token: string; tab: string; chat?: string | null; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
   clearWebTabs?(): Promise<void>;
-  onWebTab?(callback: (event: {tab?: string; chat?: string | null; signedOut?: boolean}) => void): () => void;
+  onWebTab?(callback: (event: {tab?: string; chat?: string | null; signedOut?: boolean; extensionsChanged?: boolean}) => void): () => void;
   // Cloud Android phones (electron/phones.cjs): the website's /api/phones with
   // the session token, and a loopback ADB tunnel per phone.
   phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
@@ -511,6 +520,9 @@ type ScoutNative = {
   /** The website's /api/runners/mode: where the workspace's jobs run. */
   runnerApi?(payload: {method?: 'GET' | 'POST'; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;
+  /** The website's /api/automations/create. Charged only when an automation comes back. */
+  createAutomationWithAi?(payload: {token: string; text: string}):
+    Promise<{ok: boolean; status: number; body: {automation?: AiAutomation; message?: string} | null}>;
   openPhoneTunnel?(phoneId: string, url: string): Promise<{ok: true; port: number} | {ok: false; error: string}>;
   closePhoneTunnel?(phoneId: string): Promise<void>;
   phoneTunnels?(): Promise<Record<string, number>>;
@@ -620,22 +632,8 @@ type ScoutNative = {
   onResourceState?(callback: (state: ResourceState) => void): () => void;
   getApiStatus?(): Promise<ApiState>;
   onApiState?(callback: (state: ApiState) => void): () => void;
-  selectExtensionFolder?(): Promise<string | null>;
-  zipExtensionFolder?(folderPath: string): Promise<{ok: boolean; base64?: string; error?: string}>;
-  // Downloads a built-in whose files are not vendored in extensions/ (currently
-  // CaptchaPlugin alone, ~56 MB). Resolves {ok:false} instead of throwing so the
-  // caller can leave the org's toggle off and surface the reason.
-  installBuiltInExtension?(
-    key: keyof BuiltInExtensionToggles,
-  ): Promise<{ok: boolean; error?: string; alreadyInstalled?: boolean}>;
-  // Which of those this machine has on disk. The toggle is org-wide but the
-  // bytes are local, so a card needs both to know what to offer.
-  builtInExtensionStatus?(): Promise<{installed: Partial<Record<string, boolean>>}>;
   // Picks up anything a teammate enabled on their own machine.
   catchUpBuiltInExtensions?(toggles: BuiltInExtensionToggles | undefined): Promise<{ok: boolean}>;
-  onBuiltInDownloadProgress?(
-    callback: (payload: {key: string; receivedBytes: number; totalBytes: number}) => void,
-  ): () => void;
   selectCookieFile?(): Promise<CookieFileSelection | null>;
   // Several at once, for the cookie import dialog. Null when the picker was
   // cancelled; never an empty array.

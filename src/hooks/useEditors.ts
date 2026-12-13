@@ -44,7 +44,6 @@ export function useEditors() {
   // first, and closing it has to leave the inspector standing.
   const [cookieSetOpen, setCookieSetOpen] = useState<ScoutCookie | null>(null);
   const [assignCookieSet, setAssignCookieSet] = useState<ScoutCookie | null>(null);
-  const [extensionAddOpen, setExtensionAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [proxyImportOpen, setProxyImportOpen] = useState(false);
   const [cookieImportOpen, setCookieImportOpen] = useState(false);
@@ -136,8 +135,6 @@ export function useEditors() {
     setCookieSetOpen,
     assignCookieSet,
     setAssignCookieSet,
-    extensionAddOpen,
-    setExtensionAddOpen,
     importOpen,
     setImportOpen,
     proxyImportOpen,
@@ -160,7 +157,6 @@ export function useEditors() {
       setCookiePickerOpen(false);
       setCookieSetOpen(null);
       setAssignCookieSet(null);
-      setExtensionAddOpen(false);
       setImportOpen(false);
       setProxyImportOpen(false);
       setCookieImportOpen(false);

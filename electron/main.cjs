@@ -1330,11 +1330,7 @@ function webstoreCachePath(extensionId) {
   return path.join(sharedExtensionsRoot(), extensionId);
 }
 
-// `onProgress({receivedBytes, totalBytes})` is optional and fires as bytes
-// arrive; totalBytes is 0 when the server sends no content-length. Only the
-// CaptchaPlugin enable flow passes it -- at ~56 MB that download is long enough
-// that a card with no progress bar reads as a frozen one.
-function downloadBuffer(url, redirectsLeft = 5, onProgress = null) {
+function downloadBuffer(url, redirectsLeft = 5) {
   if (url.startsWith('data:')) {
     const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(url);
     if (!match) {
@@ -1348,7 +1344,7 @@ function downloadBuffer(url, redirectsLeft = 5, onProgress = null) {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirectsLeft > 0) {
         res.resume();
         resolve(downloadBuffer(
-            new URL(res.headers.location, url).toString(), redirectsLeft - 1, onProgress));
+            new URL(res.headers.location, url).toString(), redirectsLeft - 1));
         return;
       }
       if (res.statusCode !== 200) {
@@ -1360,16 +1356,8 @@ function downloadBuffer(url, redirectsLeft = 5, onProgress = null) {
         reject(failure);
         return;
       }
-      const totalBytes = Number(res.headers['content-length']) || 0;
-      let receivedBytes = 0;
       const chunks = [];
-      res.on('data', (chunk) => {
-        chunks.push(chunk);
-        if (onProgress) {
-          receivedBytes += chunk.length;
-          onProgress({receivedBytes, totalBytes});
-        }
-      });
+      res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => resolve(Buffer.concat(chunks)));
       res.on('error', reject);
     }).on('error', reject);
@@ -1493,11 +1481,11 @@ function copyPathRecursive(from, to, dirent = null) {
 // Google's public CRX update endpoint -- the same one Chrome itself uses to
 // fetch/update webstore extensions, so this always gets whatever the
 // developer currently has published, with no re-hosting on our side.
-async function downloadWebstoreExtension(extensionId, destDir, onProgress = null) {
+async function downloadWebstoreExtension(extensionId, destDir) {
   const url = 'https://clients2.google.com/service/update2/crx?response=redirect' +
       '&acceptformat=crx2,crx3&prodversion=124.0.0.0' +
       `&x=id%3D${extensionId}%26installsource%3Dondemand%26uc`;
-  const crxBuffer = await downloadBuffer(url, 5, onProgress);
+  const crxBuffer = await downloadBuffer(url);
   const zipOffset = crxZipOffset(crxBuffer);
   unzipBufferTo(crxBuffer.subarray(zipOffset), destDir);
 }
@@ -1553,14 +1541,12 @@ async function materializeSharedExtension(entry) {
 // every profile.
 //
 // The org-wide toggle and the bytes live in different places: the toggle is
-// cloud state shared by the team, the bytes are local to one machine. So there
-// are two ways in. The enable click downloads with progress and only then
-// writes the toggle. A colleague's machine never clicks anything, so it also
-// gets a quiet catch-up pass at app start for "toggle on, files missing".
+// cloud state shared by the team and saved by the website's Extensions page, the
+// bytes are local to one machine. A quiet catch-up pass, at app start and when a
+// switch changes, downloads whatever is on with its files missing.
 // ---------------------------------------------------------------------------
 
-// key -> in-flight promise, so the enable click and the catch-up pass can never
-// run two 56 MB downloads of the same extension at once.
+// key -> in-flight promise, so two catch-up passes can never run two 56 MB downloads of the same extension at once.
 const webstoreBuiltInDownloads = new Map();
 
 // A CRX whose zip has a single top-level folder unpacks one level too deep.
@@ -1584,17 +1570,10 @@ function flattenNestedExtensionDir(destDir) {
   fs.rmSync(nestedPath, {recursive: true, force: true});
 }
 
-function sendBuiltInDownloadProgress(key, progress) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('scout:built-in-download-progress', {key, ...progress});
-  }
-}
-
 // Downloads a Web Store built-in into this machine's cache if it is not already
-// there. Never throws: returns {ok} so the enable click can leave the toggle
-// off and say why. `notify` is false for the unattended catch-up pass, which
-// has no card waiting on a progress bar.
-async function ensureWebstoreBuiltIn(key, {notify = false} = {}) {
+// there. Never throws: returns {ok}, and a failed one is tried again the next
+// time the switches are read.
+async function ensureWebstoreBuiltIn(key) {
   const entry = builtInExtensions.builtInExtension(key);
   if (!entry || entry.source.kind !== 'webstore') {
     return {ok: false, error: `"${key}" is not a Web Store built-in extension.`};
@@ -1610,18 +1589,7 @@ async function ensureWebstoreBuiltIn(key, {notify = false} = {}) {
   const run = (async () => {
     try {
       fs.rmSync(destDir, {recursive: true, force: true});
-      // Throttled to whole percent: a 56 MB body arrives in thousands of
-      // chunks, and one IPC message per chunk would cost more than the
-      // download.
-      let lastPercent = -1;
-      await downloadWebstoreExtension(entry.source.id, destDir, !notify ? null : (progress) => {
-        const percent = progress.totalBytes ?
-          Math.floor((progress.receivedBytes / progress.totalBytes) * 100) : -1;
-        if (percent !== lastPercent) {
-          lastPercent = percent;
-          sendBuiltInDownloadProgress(key, progress);
-        }
-      });
+      await downloadWebstoreExtension(entry.source.id, destDir);
       flattenNestedExtensionDir(destDir);
       if (!isLoadableExtensionDir(destDir)) {
         throw new Error('downloaded package has no readable manifest.json');
@@ -1648,23 +1616,6 @@ function catchUpWebstoreBuiltIns(toggles) {
     if (!builtInExtensions.builtInEnabled(toggles, entry)) continue;
     if (isLoadableExtensionDir(webstoreCachePath(entry.source.id))) continue;
     void ensureWebstoreBuiltIn(entry.key);
-  }
-}
-
-// Zips a locally-picked extension folder to a temp file and returns its
-// bytes base64-encoded, so the renderer (which already holds the
-// authenticated Supabase client) can upload it to Storage itself -- main.cjs
-// never needs its own Supabase credentials.
-function zipFolderToBase64(folderPath) {
-  const tmpZip = path.join(os.tmpdir(), `scout-ext-upload-${crypto.randomUUID()}.zip`);
-  try {
-    const result = spawnSync('/usr/bin/zip', ['-r', '-q', tmpZip, '.'], {cwd: folderPath});
-    if (result.status !== 0) {
-      throw new Error(`zip failed: ${result.stderr?.toString() || result.status}`);
-    }
-    return fs.readFileSync(tmpZip).toString('base64');
-  } finally {
-    fs.rmSync(tmpZip, {force: true});
   }
 }
 
@@ -3581,55 +3532,11 @@ ipcMain.handle('scout:install-update', async () => {
   return {ok: true};
 });
 
-// Downloads a Web Store built-in on demand -- the enable click. Resolves
-// {ok:false, error} rather than throwing so the Extensions tab can leave the
-// switch off and show why, instead of writing a toggle every profile then
-// silently launches without.
-ipcMain.handle('scout:install-built-in-extension', async (_event, {key}) =>
-  ensureWebstoreBuiltIn(key, {notify: true}));
-
-// Which Web Store built-ins this machine actually has on disk. The toggle is
-// org-wide, the bytes are per machine, so the card needs both to know whether
-// to offer Enable, a progress bar, or nothing.
-ipcMain.handle('scout:built-in-extension-status', async () => {
-  const installed = {};
-  for (const entry of builtInExtensions.BUILT_IN_EXTENSIONS) {
-    if (entry.source.kind !== 'webstore') continue;
-    installed[entry.key] = isLoadableExtensionDir(webstoreCachePath(entry.source.id));
-  }
-  return {installed};
-});
-
-// Fired once when the workspace's cloud state loads: picks up anything a
-// teammate enabled on their machine. Fire-and-forget by design.
+// Fired when the workspace's cloud state loads or its switches change: picks up
+// anything enabled here or by a teammate. Fire-and-forget by design.
 ipcMain.handle('scout:catch-up-built-in-extensions', async (_event, {toggles}) => {
   catchUpWebstoreBuiltIns(toggles);
   return {ok: true};
-});
-
-ipcMain.handle('scout:select-extension-folder', async () => {
-  const result = await dialog.showOpenDialog({
-    title: 'Select unpacked extension folder',
-    properties: ['openDirectory'],
-  });
-  if (result.canceled || !result.filePaths[0]) {
-    return null;
-  }
-  return result.filePaths[0];
-});
-
-// Zips a locally-picked extension folder and returns it base64-encoded so
-// the renderer can upload it to Supabase Storage with its own authenticated
-// client -- this process never needs its own Supabase credentials.
-ipcMain.handle('scout:zip-extension-folder', async (_event, folderPath) => {
-  try {
-    if (!folderPath || !fs.existsSync(path.join(folderPath, 'manifest.json'))) {
-      return {ok: false, error: 'Not a valid unpacked extension folder (no manifest.json).'};
-    }
-    return {ok: true, base64: zipFolderToBase64(folderPath)};
-  } catch (error) {
-    return {ok: false, error: error instanceof Error ? error.message : String(error)};
-  }
 });
 
 ipcMain.handle('scout:select-cookie-file', async () => {
@@ -4911,6 +4818,7 @@ ipcMain.handle('scout:web-tab-open', async (_event, payload) => webtabs.open(pay
 ipcMain.handle('scout:web-tab-clear', async () => webtabs.clear());
 ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
+ipcMain.handle('scout:automation-create-ai', async (_event, payload) => phones.createAutomation(payload || {}));
 ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
 ipcMain.handle('scout:phone-tunnel-close', async (_event, {phoneId}) => phones.closeTunnel(phoneId));
 ipcMain.handle('scout:phone-tunnels', async () => phones.openTunnels());

@@ -30,13 +30,22 @@ async function runnerApi({method = 'GET', token, body}) {
   return siteApi('/api/runners/mode', {method, token, body});
 }
 
-async function siteApi(route, {method, token, body}) {
+// "Create with AI" on Automations: a description in, steps out. A hard request
+// can take the site two or three tries.
+async function createAutomation({token, text}) {
+  if (!token) {
+    return {ok: false, status: 401, body: {message: 'Sign in first.'}};
+  }
+  return siteApi('/api/automations/create', {method: 'POST', token, body: {text: String(text || '')}, timeout: 200000});
+}
+
+async function siteApi(route, {method, token, body, timeout = 90000}) {
   try {
     const res = await fetch(`${SITE}${route}`, {
       method,
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(timeout),
     });
     return {ok: res.ok, status: res.status, body: await res.json().catch(() => ({}))};
   } catch (error) {
@@ -128,4 +137,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {phoneView, phonesApi, runnerApi, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {phoneView, phonesApi, runnerApi, createAutomation, openTunnel, closeTunnel, openTunnels, closeAll};

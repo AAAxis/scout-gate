@@ -297,6 +297,14 @@ export function WorkspaceProvider({children}: {children: ReactNode}) {
     },
     automations: {
       runs: {},
+      newAutomation: () => ({
+        id: `new-${Date.now()}`, name: 'New automation', steps: [], variables: {}, parameters: [], pinned: false,
+        timeout_ms: 300000, close_on_finish: false, created_at: new Date().toISOString(),
+      }),
+      save: async (next, exists) => {
+        setAutomations((list) => (exists ? list.map((item) => (item.id === next.id ? next : item)) : [next, ...list]));
+        return null;
+      },
       setStarred: (id, starred) => setStars((current) =>
         starred ? [...current, id] : current.filter((item) => item !== id)),
       setTelegramPref: () => {},

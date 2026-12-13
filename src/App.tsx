@@ -10,7 +10,6 @@ import {Sidebar, Topbar, UpdateToast} from './components/Shell';
 import {ProfilesTab} from './components/tabs/ProfilesTab';
 import {ProxiesTab} from './components/tabs/ProxiesTab';
 import {AutomationsTab} from './components/tabs/AutomationsTab';
-import {ExtensionsTab} from './components/tabs/ExtensionsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
 import type {ChatRequest} from './components/tabs/WebTabs';
@@ -19,6 +18,7 @@ import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
 import {AutomationModal} from './components/modals/AutomationModal';
 import {ConnectorModal} from './components/modals/ConnectorModal';
+import {CreateWithAiModal} from './components/modals/CreateWithAiModal';
 import {RecordAutomationModal} from './components/modals/RecordAutomationModal';
 import {RunAutomationModal} from './components/modals/RunAutomationModal';
 import {RunLogModal} from './components/modals/RunLogModal';
@@ -28,7 +28,7 @@ import {
 } from './components/modals/ConfirmModals';
 import type {AutomationDeleteRequest} from './components/modals/ConfirmModals';
 import {BookmarkModal, FolderModal, ProxyModal, StatusModal} from './components/modals/EditorModals';
-import { CookiePickerModal, ExtensionAddModal,
+import { CookiePickerModal, 
 } from './components/modals/LibraryModals';
 import {ImportProfilesModal} from './components/modals/ImportProfilesModal';
 import {ImportProxiesModal} from './components/modals/ImportProxiesModal';
@@ -78,7 +78,7 @@ import {describeDbError} from './db/errors';
 import {useOrg} from './org';
 import {supabase} from './supabase';
 import {useWorkspace} from './workspace/WorkspaceProvider';
-import {WEB_TABS, menuTab} from './data/tabs';
+import {WEB_TABS} from './data/tabs';
 import type {TabId} from './data/tabs';
 
 export function App() {
@@ -150,6 +150,7 @@ export function App() {
   // dialog has to carry which one this is rather than infer it.
   // The Record dialog (RecordAutomationModal), filed in this folder on create.
   const [recordOpen, setRecordOpen] = useState(false);
+  const [askAiOpen, setAskAiOpen] = useState(false);
   const [automationDraft, setAutomationDraft] =
     useState<{automation: ScoutAutomation; exists: boolean} | null>(null);
   // The connector being added or edited, on the automationDraft pattern and
@@ -450,22 +451,6 @@ export function App() {
             }
           }}
         />}
-        {menuTab(activeTab) === 'integrations' && (
-          <div className="choice-chips extension-views" role="radiogroup" aria-label="Extensions view">
-            {([['integrations', 'Integrations'], ['extensions', 'Browser extensions']] as const).map(([id, label]) => (
-              <button
-                aria-checked={activeTab === id}
-                className={activeTab === id ? 'choice-chip active' : 'choice-chip'}
-                key={id}
-                onClick={() => setActiveTab(id)}
-                role="radio"
-                type="button"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
         <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} />
         {WEB_TABS[activeTab] ? null : data.loading ? (
           <LoadingState
@@ -625,9 +610,6 @@ export function App() {
           }}
         />
       )}
-      {editors.extensionAddOpen && (
-        <ExtensionAddModal onClose={() => editors.setExtensionAddOpen(false)} />
-      )}
       {editors.importOpen && <ImportProfilesModal onClose={() => editors.setImportOpen(false)} />}
       {editors.proxyImportOpen && (
         <ImportProxiesModal
@@ -721,6 +703,16 @@ export function App() {
           connector={connectorDraft.connector}
           exists={connectorDraft.exists}
           onClose={() => setConnectorDraft(null)}
+        />
+      )}
+      {askAiOpen && (
+        <CreateWithAiModal
+          folderId={automationFolderId && automationFolderId !== TRASH_FOLDER_ID ? automationFolderId : null}
+          onClose={() => setAskAiOpen(false)}
+          onCreated={(automation) => {
+            setAskAiOpen(false);
+            setAutomationDraft({automation, exists: true});
+          }}
         />
       )}
       {recordOpen && (
@@ -951,6 +943,7 @@ export function App() {
               exists: false,
             })}
             onRecord={() => setRecordOpen(true)}
+            onCreateWithAi={() => setAskAiOpen(true)}
             onLoadExample={() => void loadExampleAutomation()}
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}
@@ -966,8 +959,6 @@ export function App() {
             newIds={arrivals.newIds.automations}
           />
         );
-      case 'extensions':
-        return <ExtensionsTab onAddExtension={() => editors.setExtensionAddOpen(true)} />;
       case 'phones':
         return <PhonesTab />;
       // No renderTopActions() case, like Automations and Extensions: the Invite

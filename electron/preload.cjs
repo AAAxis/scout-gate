@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
   },
   phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
   runnerApi: (payload) => ipcRenderer.invoke('scout:runner-api', payload),
+  createAutomationWithAi: (payload) => ipcRenderer.invoke('scout:automation-create-ai', payload),
   openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),
   closePhoneTunnel: (phoneId) => ipcRenderer.invoke('scout:phone-tunnel-close', {phoneId}),
   phoneTunnels: () => ipcRenderer.invoke('scout:phone-tunnels'),
@@ -162,18 +163,8 @@ contextBridge.exposeInMainWorld('scoutNative', {
     ipcRenderer.on('scout:api-state', listener);
     return () => ipcRenderer.removeListener('scout:api-state', listener);
   },
-  selectExtensionFolder: () => ipcRenderer.invoke('scout:select-extension-folder'),
-  zipExtensionFolder: (folderPath) => ipcRenderer.invoke('scout:zip-extension-folder', folderPath),
-  installBuiltInExtension: (key) =>
-    ipcRenderer.invoke('scout:install-built-in-extension', {key}),
-  builtInExtensionStatus: () => ipcRenderer.invoke('scout:built-in-extension-status'),
   catchUpBuiltInExtensions: (toggles) =>
     ipcRenderer.invoke('scout:catch-up-built-in-extensions', {toggles}),
-  onBuiltInDownloadProgress: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('scout:built-in-download-progress', listener);
-    return () => ipcRenderer.removeListener('scout:built-in-download-progress', listener);
-  },
   selectCookieFile: () => ipcRenderer.invoke('scout:select-cookie-file'),
   selectCookieFiles: () => ipcRenderer.invoke('scout:select-cookie-files'),
   selectCookieFolder: () => ipcRenderer.invoke('scout:select-cookie-folder'),
