@@ -497,8 +497,8 @@ constant would also collide on the primary key the second time anyone loaded
 it. Once inserted it is a row like any other. Nothing reads it at runtime,
 nothing keys off its name, and no code path asks "is this the example?" —
 keep it that way, or the first user who renames it finds a feature that
-stopped working. Its `else` branch is currently the one that always runs: we do
-not rank for "monti browser" and the site is not indexed.
+stopped working. Its `else` branch is there because our site may not be on page
+one for the query: it opens the site directly, so the demo always ends there.
 
 **Do not add `--remote-allow-origins`.** It used to be `*` on every automation
 launch, which let any web page reach the CDP socket. Our clients send no

@@ -36,7 +36,7 @@ Scout Web is one half of a deliberate two-process design:
 
 ```
 ┌───────────────────────┐        launch payload         ┌───────────────────────┐
-│    Scout Web     │ ─────────────────────────────▶│    Monti Browser      │
+│    Scout Web     │ ─────────────────────────────▶│   Scout Web Browser   │
 │  (this repo, open     │   (proxy, fingerprint,        │  (proprietary,        │
 │   source)             │    cookies, extensions)       │   closed source)      │
 │                       │                               │                       │
@@ -49,12 +49,12 @@ Scout Web is one half of a deliberate two-process design:
 └───────────────────────┘                               └───────────────────────┘
 ```
 
-Scout Web never embeds browser UI, and Monti Browser never signs in to an
+Scout Web never embeds browser UI, and Scout Web Browser never signs in to an
 account or shows any management surface. Each browser session is handed
 exactly one launch payload and nothing else — it doesn't know your account
 exists.
 
-Monti Browser is our proprietary anti-detect Chromium engine — it's closed
+Scout Web Browser is our proprietary anti-detect Chromium engine — it's closed
 source and distributed as a compiled binary that Scout Web downloads and
 launches on demand. This repo is the entire open-source surface of the
 product: the control plane, the UI, and the launch orchestration.
