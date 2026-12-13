@@ -96,32 +96,21 @@ const BUILT_IN_EXTENSIONS = [
     // native button existed. Only ever removes THIS entry's own id, so a button
     // the user pinned by hand is left alone -- see unpinRetiredExtensions.
     unpin: true,
-    // The Scout Panel: the browser's side-panel dashboard. Cookie export/import
-    // and sync, the session's proxy readout, and this launch's automations,
-    // plus (when this profile has a cookie file assigned) the seed the
-    // extension's own background.js imports once on first run.
+    // Two buttons, Import cookies and Save cookies, plus what background.js does
+    // with no controls: importing the seed once on first run when this profile
+    // has a cookie file assigned, and saving changes back to its cookie set.
     //
-    // The key stays `cookie_manager` though the extension is no longer only
-    // about cookies. It is the contract between this table, the card in
+    // `cookie_manager` is the contract between this table, the card in
     // src/data/extensionCatalog.ts and the org's saved built_in_extensions
     // state -- renaming it would read as a missing key, fall back to
     // defaultEnabled, and silently discard every org's saved preference.
     configure: async (payload, extensionDir, deps) => {
-      // Lets the panel show which profile it is attached to (Monti Browser
-      // windows are otherwise unlabeled from the extension's point of view).
+      // Names the file that Save cookies writes.
       fs.writeFileSync(path.join(extensionDir, 'profile-meta.json'), JSON.stringify({
         id: payload.id || '',
         name: payload.name || '',
       }, null, 2));
-      // Everything the panel paints before it has talked to anyone: the proxy
-      // verdict as homeProxyStatus composed it in the renderer, the theme to
-      // paint it in, and the automations this launch may run. Written only when
-      // the renderer supplied one, so the panel reads the file's absence as
-      // "this window was not launched from Scout Web" -- the same contract
-      // scout-launch.json already has for sync.
-      //
-      // No 0600 here, unlike scout-launch.json below: this file carries no
-      // credential. The run token stays in that one.
+      // The theme to paint the panel and its toolbar icon in.
       if (payload.sessionPanel) {
         fs.writeFileSync(path.join(extensionDir, 'scout-session.json'),
             JSON.stringify(payload.sessionPanel, null, 2));

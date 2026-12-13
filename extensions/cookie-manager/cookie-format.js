@@ -1,4 +1,4 @@
-// Cookie parsing/writing shared by background.js, popup.js and editor.js.
+// Cookie parsing/writing shared by background.js and sidepanel.js.
 //
 // A plain-JS port of launcher/src/lib/cookieFile.ts (itself a port of the
 // parsing in electron/main.cjs -- see that file's header). Deliberately

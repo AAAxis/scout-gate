@@ -115,37 +115,15 @@ describe('cookie_manager configure', () => {
     expect(meta).toEqual({id: 'p1', name: 'Profile One'});
   });
 
-  // The side panel's first paint. Written verbatim, not reshaped: the panel
-  // renders homeProxyStatus() output as the renderer composed it, so anything
-  // this hop rewrote would be a second opinion about the same session.
   it('writes scout-session.json verbatim when the launch carries panel data', async () => {
     const dir = tempDir();
-    const sessionPanel = {
-      profile: {id: 'p1', name: 'Profile One'},
-      theme: 'dark',
-      proxy: {
-        ok: true,
-        title: 'Anti-detect proxy active',
-        detail: '1.2.3.4:8080 · Los Angeles, California, US · 131 ms',
-        fields: [
-          {label: 'Exit', value: '142.252.99.144', mono: true, note: '131 ms'},
-          {label: 'Timezone', value: 'America/Los_Angeles', mono: true,
-            note: 'matches exit', noteTone: 'ok'},
-        ],
-      },
-      recheckable: true,
-      automations: [{id: 'a1', name: 'Warm up feed'}],
-    };
+    const sessionPanel = {theme: 'dark', toolbarDark: true};
     await builtInExtension('cookie_manager')!.configure!(
         {id: 'p1', name: 'Profile One', sessionPanel}, dir, deps);
     const written = JSON.parse(fs.readFileSync(path.join(dir, 'scout-session.json'), 'utf8'));
     expect(written).toEqual(sessionPanel);
   });
 
-  // Its absence is the panel's only signal that this window was not launched
-  // from the launcher -- the same contract scout-launch.json has for sync. A
-  // stub file with empty fields would make the panel paint a session that does
-  // not exist.
   it('writes no scout-session.json when the launch carries none', async () => {
     const dir = tempDir();
     await builtInExtension('cookie_manager')!.configure!(
@@ -395,7 +373,7 @@ describe('Scout Web Panel manifest', () => {
 
   it('ships every file the panel loads', () => {
     const dir = path.join(__dirname, '../../extensions/cookie-manager');
-    for (const file of ['sidepanel.html', 'sidepanel.css', 'sidepanel.js', 'icons.js']) {
+    for (const file of ['sidepanel.html', 'sidepanel.css', 'sidepanel.js']) {
       expect(fs.existsSync(path.join(dir, file)), `${file} is missing`).toBe(true);
     }
   });
@@ -412,6 +390,15 @@ describe('Scout Web Panel manifest', () => {
     for (const source of sources) {
       expect(fs.existsSync(path.join(dir, source)), `${source} is missing`).toBe(true);
     }
+  });
+
+  // The helper is Import cookies and Save cookies and nothing else, on purpose.
+  it('has exactly two buttons and only the permissions they need', () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, '../../extensions/cookie-manager/sidepanel.html'), 'utf8');
+    expect([...html.matchAll(/<button[^>]*>([^<]+)</g)].map((match) => match[1]))
+        .toEqual(['Import cookies', 'Save cookies']);
+    expect(manifest.permissions).toEqual(['cookies', 'downloads', 'sidePanel', 'storage']);
   });
 
   // A toolbar button whose icon file does not exist renders as a blank square

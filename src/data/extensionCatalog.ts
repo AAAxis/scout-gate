@@ -72,19 +72,15 @@ export const BUILT_IN_EXTENSIONS: BuiltInExtension[] = [
   {
     key: 'cookie_manager',
     defaultEnabled: true,
-    // The key stays `cookie_manager` though the extension outgrew cookies: it
-    // is what electron/built-in-extensions.cjs, this card and the org's saved
+    // The key is not the name on the card: `cookie_manager` is what electron/built-in-extensions.cjs, this card and the org's saved
     // built_in_extensions state agree on, and renaming it would read as a
     // missing key, fall back to defaultEnabled, and discard every org's saved
     // preference.
     name: 'Scout Helper',
-    tagline: 'The side panel in every agent window: proxy status, cookies and this launch’s automations.',
-    // Spells out what else goes away, because the name no longer does. Turning
-    // this off used to cost cookie tooling alone; it now also takes the proxy
-    // readout and the automation runner with it.
-    note: 'Switching this off removes the whole panel — the session’s exit, timezone and device ' +
-      'checks, cookie sync, and the automation runner. It also seeds an agent with the cookie set ' +
-      'assigned to it, once, on its first launch.',
+    tagline: 'Import and save cookies in every agent window.',
+    // Spells out what else goes away, because two buttons do not suggest it.
+    note: 'Switching this off also stops an agent’s cookies being loaded on its first launch and ' +
+      'saved back to its cookie set as you browse.',
     // Its icon is the Scout Web mark itself -- same winged helmet as
     // extensions/cookie-manager/icons/on-light/icon-128.png, reused from the
     // copy the sidebar already masks so there is one file to change if the mark
