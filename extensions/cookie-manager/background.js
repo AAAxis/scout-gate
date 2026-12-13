@@ -10,9 +10,9 @@ const SYNC_STATE_KEY = 'scoutSyncState';
 // itself; changes spaced further apart (ad/analytics/session-refresh churn is
 // routinely 3-5s apart) would each fire their own push and can reach the cap.
 // PUSH_MIN_INTERVAL_MS is a floor under the debounce for exactly that case,
-// with enough headroom (10/min) that a manual "Sync now" click or two never
-// tips it over. PUSH_RETRY_DELAY_MS/PUSH_RATE_LIMIT_RETRY_DELAY_MS back a
-// single bounded retry after an automatic push fails outright -- see
+// with some headroom (10/min).
+// PUSH_RETRY_DELAY_MS/PUSH_RATE_LIMIT_RETRY_DELAY_MS back a single bounded
+// retry after an automatic push fails outright -- see
 // `retryQueued` below for how that stays bounded rather than a hot loop.
 const PUSH_DEBOUNCE_MS = 3000;
 const PUSH_MIN_INTERVAL_MS = 6000;
@@ -31,8 +31,8 @@ async function hashText(text) {
 // ---- launch config ---------------------------------------------------------
 // scout-launch.json is written per launch by built-in-extensions.cjs and only
 // when the launcher minted a run token. Absent file => the extension is
-// running outside a profile launch (or minting failed): sync is shown as
-// unavailable, everything else still works.
+// running outside a profile launch (or minting failed): nothing is auto-saved,
+// everything else still works.
 async function launchConfig() {
   try {
     const response = await fetch(chrome.runtime.getURL('scout-launch.json'));
@@ -44,37 +44,21 @@ async function launchConfig() {
   }
 }
 
-async function profileMeta() {
-  try {
-    const response = await fetch(chrome.runtime.getURL('profile-meta.json'));
-    if (!response.ok) return {};
-    return await response.json();
-  } catch {
-    return {};
-  }
-}
-
-// What the side panel paints before it has talked to anyone: this profile, the
-// theme to paint in, the proxy verdict as the launcher composed it, and the
-// automations this launch may run. Written per launch by built-in-extensions.cjs
-// from the renderer's own homeProxyStatus() output, so the panel and the start
-// page describe one session in one set of words.
-//
-// Absent for the same reason scout-launch.json is: the extension is running
-// outside a profile launch. The panel says so rather than inventing a session.
+// The theme this launch was opened with, written by built-in-extensions.cjs.
+// Absent when the extension is running outside a profile launch.
 async function sessionData() {
   try {
     const response = await fetch(chrome.runtime.getURL('scout-session.json'));
     if (!response.ok) return null;
     const parsed = await response.json();
-    return parsed && parsed.proxy ? parsed : null;
+    return parsed || null;
   } catch {
     return null;
   }
 }
 
 // ---- sync state --------------------------------------------------------------
-// Everything the badge and popup need lives here, not in module-scope
+// Everything auto-save and its badge need lives here, not in module-scope
 // variables: a service worker can be evicted between any two lines, and the
 // next event wakes a fresh instance with no memory of what this one was doing.
 //
@@ -83,15 +67,13 @@ async function sessionData() {
 //                    (403/429/5xx) still counts as reachable:true -- the
 //                    launcher answered, it just refused or rejected.
 //   lastErrorKind    '' | 'network' | 'refused' | 'server-error' |
-//                    'rate-limited' | 'saved-none' | 'import-failed' |
+//                    'rate-limited' | 'other-workspace' | 'saved-none' |
 //                    'internal'. 'network' is the only kind that pairs with
 //                    reachable:false; the rest are answered rejections of
 //                    one shape or another. 'refused' (HTTP 403, "Not
 //                    allowed") is specifically a dead/invalid run token;
 //                    'server-error' is everything else non-2xx (5xx, or an
 //                    unparseable body) and says nothing about the token.
-//   lastErrorSource  '' | 'push' | 'pull' -- which operation produced
-//                    lastError/lastErrorKind, since both share these fields.
 //   signature        SHA-256 hex digest of ScoutCookieFormat.jarSignature(),
 //                    not the raw tab-separated dump: that string is
 //                    hundreds of KB for a real jar and this is rewritten on
@@ -105,25 +87,9 @@ async function sessionData() {
 //                    previous launch can never short-circuit a real push.
 //   lastAttemptAt    epoch ms of the last actual network push attempt (not
 //                    the time it was scheduled); backs PUSH_MIN_INTERVAL_MS.
-//   lastSet          name of the cookie set the last successful push/pull
-//                    touched, so the popup can say where a push landed.
-//   pushSuppressed   true after this window loaded a set it is NOT assigned
-//                    to. See suppressAfterArbitraryLoad below: the jar now
-//                    holds set B while the push loop is aimed at set A, so
-//                    every push is stopped until the user says where the
-//                    changes should go. Distinct from `paused`, which is the
-//                    user's own switch -- this one is the engine refusing to
-//                    write somewhere it would be wrong, and it is cleared by
-//                    loading the assigned set again or by an explicit resume.
-//   loadedSetId      id of the non-assigned set this window loaded, and
-//   loadedSetName    its name, so the card can say which one and offer to
-//                    save back to it by id. Both '' when nothing arbitrary
-//                    has been loaded.
 const DEFAULT_SYNC = {
-  available: false, paused: false, inSync: false, reachable: true,
-  pushedAt: 0, pushedCount: 0, lastError: '', lastErrorKind: '', lastErrorSource: '',
-  signature: '', pushTokenHash: '', pushPending: false, lastAttemptAt: 0, lastSet: '',
-  pushSuppressed: false, loadedSetId: '', loadedSetName: '',
+  available: false, inSync: false, reachable: true, lastError: '', lastErrorKind: '',
+  signature: '', pushTokenHash: '', pushPending: false, lastAttemptAt: 0,
 };
 
 async function getSyncState() {
@@ -161,23 +127,18 @@ function setSyncState(patch) {
 // them into one red bang was actively misleading for the one class of bug
 // this whole feature exists to fix (a stale/expired run token).
 //
-// The '×' glyph specifically means "your run token looks dead" -- gated on
-// lastErrorSource === 'push' so a pull failure (e.g. loadEntries throwing,
-// answered as its own HTTP 500 "server-error") can never paint it. A pull
-// hitting a genuine 403 does still leave `refused` in lastError text for the
-// popup to read, it just does not drive this specific glyph, which is
-// documented as describing push sync status. 'server-error' (any 5xx, or an
-// unparseable body) never gets a dedicated glyph on either path -- it falls
-// through to pending/inSync, same as the app-level kinds below.
+// The '×' glyph specifically means "your run token looks dead". 'server-error'
+// (any 5xx, or an unparseable body) never gets a dedicated glyph -- it falls
+// through to pending/inSync, same as the app-level kinds.
 async function updateBadge(sync) {
   const state = sync || await getSyncState();
   let text = '';
   let color = '#1a7f3c';
-  if (state.available && !state.paused) {
+  if (state.available) {
     if (!state.reachable) {
       text = '!';
       color = '#d53c32';
-    } else if (state.lastErrorKind === 'refused' && state.lastErrorSource === 'push') {
+    } else if (state.lastErrorKind === 'refused') {
       text = '×';
       color = '#d53c32';
     } else if (state.lastErrorKind === 'rate-limited') {
@@ -189,7 +150,7 @@ async function updateBadge(sync) {
     }
     // In-sync deliberately shows NO badge. A steady-state green check on the
     // toolbar icon reads as clutter, not information -- the badge exists to
-    // flag problems, and the panel itself is where healthy sync status lives.
+    // flag problems.
   }
   try {
     await chrome.action.setBadgeText({text});
@@ -202,9 +163,8 @@ async function updateBadge(sync) {
 }
 
 // ---- launcher round trip -----------------------------------------------------
-// Shared by push and pull so both classify failures the same way (Important
-// 1 and 3): a thrown fetch (nothing answered) is 'network'. A response that
-// parses but carries status:false or a non-2xx is split three ways by status
+// Classifies every failure: a thrown fetch (nothing answered) is 'network'.
+// A response that parses but carries status:false or a non-2xx is split three ways by status
 // code: 429 is 'rate-limited' (self-clearing, unlike a dead token); 403 is
 // 'refused', run-token.cjs's one and only "Not allowed" refusal, i.e.
 // specifically a dead/invalid/expired run token; everything else (5xx, or a
@@ -254,8 +214,7 @@ async function fetchLauncher(url, payload) {
 }
 
 // ---- push (browser -> launcher) --------------------------------------------
-async function pushToLauncher(opts) {
-  const manual = Boolean(opts && opts.manual);
+async function pushToLauncher() {
   try {
     const config = await launchConfig();
     if (!config) {
@@ -272,65 +231,15 @@ async function pushToLauncher(opts) {
     // gets a chance to read it.
     const tokenHash = await hashText(config.token);
     if (state.pushTokenHash !== tokenHash) {
-      // The error fields go with the watermark, for the same reason and on the
-      // same evidence: they describe an attempt made against a token that no
-      // longer exists. Keeping them made a healthy relaunch open on "Launcher
-      // rejected the request" -- the panel accusing the new session of the old
-      // one's failure -- until the first push happened to succeed and clear it.
-      // The suppression goes with the watermark too, and for a stronger
-      // reason than the error fields do: it describes THIS window's jar
-      // holding a set the profile is not assigned to, and a fresh token means
-      // a fresh launch whose jar is whatever that launch seeded. Carrying it
-      // over would leave a new session permanently refusing to sync because
-      // of something the previous one loaded.
+      // The error fields go with the watermark: they describe an attempt made
+      // against a token that no longer exists.
       state = await setSyncState({
         inSync: false, signature: '', pushTokenHash: tokenHash,
-        lastError: '', lastErrorKind: '', lastErrorSource: '',
-        pushSuppressed: false, loadedSetId: '', loadedSetName: '',
+        lastError: '', lastErrorKind: '',
       });
     }
 
-    // The jar is mid-rewrite: a pull is clearing it and importing a set. A
-    // push now would send a half-applied jar, and in replace mode that can
-    // briefly be an EMPTY one. Requeued rather than dropped, so the real push
-    // still happens once the jar settles.
-    //
-    // In memory rather than in storage on purpose: if this worker is evicted
-    // the import dies with it, so the flag can never be left stuck on.
-    if (jarWriteDepth > 0) {
-      queuePush(PUSH_DEBOUNCE_MS);
-      return {ok: false, error: 'Waiting for the cookie import to finish.'};
-    }
-
-    // Applies to the manual path as well, unlike `paused` below. "Sync now"
-    // while a foreign set is loaded is not an escape hatch -- it is exactly
-    // the bug: it would write set B's jar into set A, which is the profile's
-    // assigned set and what it launches with. The panel disables the button
-    // and offers "save to «B»" or "save as new" instead.
-    if (state.pushSuppressed) {
-      await setSyncState({pushPending: false});
-      return {
-        ok: false,
-        error: state.loadedSetName ?
-          `This window is holding "${state.loadedSetName}", which isn't assigned to ` +
-              'this profile. Changes are not being saved.' :
-          'Syncing is stopped: this window is holding a set it is not assigned.',
-      };
-    }
-
-    if (!manual && state.paused) {
-      // Pausing clears the last failure too. An error kind is a statement about
-      // the last attempt; while paused there will be no next attempt, so a kind
-      // left here can never be disproved -- and classifySync would go on
-      // reporting a dead token as the reason sync is idle when the real reason
-      // is that the user turned it off.
-      await setSyncState({
-        pushPending: false, lastError: '', lastErrorKind: '', lastErrorSource: '',
-      });
-      return {ok: false, error: 'Sync is paused.'};
-    }
-
-    if (!manual && state.lastAttemptAt) {
+    if (state.lastAttemptAt) {
       const elapsed = Date.now() - state.lastAttemptAt;
       // A negative elapsed value only happens if the system clock moved
       // backwards (NTP correction) -- treat that as "the floor is already
@@ -350,7 +259,7 @@ async function pushToLauncher(opts) {
     // state would let a transient failure (network blip, a 5xx) stick
     // forever once the jar goes quiet, since nothing would ever run the real
     // request that could clear it.
-    if (!manual && state.inSync && state.signature === signature && !state.lastErrorKind) {
+    if (state.inSync && state.signature === signature && !state.lastErrorKind) {
       await setSyncState({pushPending: false});
       return {ok: true, unchanged: true};
     }
@@ -363,12 +272,9 @@ async function pushToLauncher(opts) {
     if (!result.ok) {
       await setSyncState({
         reachable: result.kind !== 'network', pushPending: false,
-        lastError: result.message, lastErrorKind: result.kind, lastErrorSource: 'push',
+        lastError: result.message, lastErrorKind: result.kind,
       });
-      // Retries are only for the automatic path -- a manual failure must not
-      // arm or disarm that bookkeeping, or an interleaved manual click could
-      // let the "single" retry budget re-charge indefinitely.
-      if (!manual) queueRetry(result.kind);
+      queueRetry(result.kind);
       return {ok: false, error: result.message};
     }
     retryQueued = false;
@@ -386,16 +292,15 @@ async function pushToLauncher(opts) {
       const message = 'Launcher did not save the pushed cookies (none were recognizable).';
       await setSyncState({
         reachable: true, inSync: false, pushPending: false,
-        lastError: message, lastErrorKind: 'saved-none', lastErrorSource: 'push',
+        lastError: message, lastErrorKind: 'saved-none',
       });
       return {ok: false, error: message};
     }
     await setSyncState({
       reachable: true, inSync: true, signature, pushPending: false,
-      pushedAt: Date.now(), pushedCount: saved, lastError: '', lastErrorKind: '', lastErrorSource: '',
-      lastSet: result.body.set || '',
+      lastError: '', lastErrorKind: '',
     });
-    return {ok: true, count: saved, set: result.body.set || undefined};
+    return {ok: true};
   } catch (error) {
     // Nothing above this point (config/state lookups, chrome.cookies.getAll,
     // hashing) was inside a catch -- a throw there used to escape as an
@@ -405,7 +310,7 @@ async function pushToLauncher(opts) {
     const message = error && error.message ? error.message : String(error);
     console.error('Scout cookie sync: push crashed', error);
     await setSyncState({
-      pushPending: false, lastError: message, lastErrorKind: 'internal', lastErrorSource: 'push',
+      pushPending: false, lastError: message, lastErrorKind: 'internal',
     }).catch(reportUnhandled('persisting push crash state'));
     return {ok: false, error: message};
   }
@@ -453,548 +358,12 @@ function schedulePush() {
   queuePush(PUSH_DEBOUNCE_MS);
 }
 
-// ---- list (launcher -> browser, read-only) ---------------------------------
-// What the launcher holds for this profile, without applying any of it.
-//
-// Unlike pullFromLauncher below, this touches nothing: no import, no jar
-// change, and -- importantly -- no sync state. A failure here is the user
-// looking something up, not the sync engine failing, and writing lastErrorKind
-// from it would make an expanded list repaint the sync card as broken.
-async function listLauncherCookies(setId) {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, error: 'This window was not launched from Scout Web.'};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/cookies/list-for-profile`,
-      {runToken: config.token, ...(setId ? {setId} : {})});
-  if (!result.ok) {
-    return {ok: false, error: result.message, kind: result.kind};
-  }
-  return {
-    ok: true,
-    set: result.body.set || null,
-    setId: result.body.setId || null,
-    count: Number(result.body.count) || 0,
-    cookies: Array.isArray(result.body.cookies) ? result.body.cookies : [],
-  };
-}
-
-// Every cookie set in this launch's workspace, metadata only, for the panel's
-// picker. Touches no sync state, for the same reason listLauncherCookies does
-// not: this is the user looking something up, not the sync engine failing.
-async function listLauncherCookieSets() {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, available: false,
-      error: 'This window was not launched from Scout Web.'};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/cookies/list-sets-for-profile`,
-      {runToken: config.token});
-  if (!result.ok) {
-    return {ok: false, available: true, error: result.message, kind: result.kind};
-  }
-  return {
-    ok: true,
-    available: true,
-    assignedId: result.body.assignedId || null,
-    sets: Array.isArray(result.body.sets) ? result.body.sets : [],
-  };
-}
-
-// ---- pull (launcher -> browser) --------------------------------------------
-// `setId` picks a set this profile is not assigned to -- the panel's picker
-// over the workspace's whole library. Absent means the assigned set.
-//
-// Two things this function does that it did not before a picker existed:
-//
-//   1. It REPLACES rather than merges. importCookies only ever calls
-//      chrome.cookies.set, so "Load from Launcher" used to leave everything
-//      already in the jar in place -- despite the button's own hint saying it
-//      replaces this browser's cookies, which had simply been false since it
-//      was written. With one assigned set the difference was mostly invisible;
-//      with a picker it is dangerous, because applying set B over set A leaves
-//      a jar that is neither, and that jar is what gets saved back.
-//   2. It stops the push loop when the loaded set is not the assigned one --
-//      see suppressAfterArbitraryLoad.
-async function pullFromLauncher(setId) {
-  try {
-    const config = await launchConfig();
-    if (!config) {
-      return {ok: false, error: 'This window was not launched from Scout Web.'};
-    }
-    const result = await fetchLauncher(
-        `http://127.0.0.1:${config.apiPort}/v1/cookies/pull-for-profile`,
-        {runToken: config.token, ...(setId ? {setId} : {})});
-    if (!result.ok) {
-      // Persisted the same way a push failure is (Important 1): closing the
-      // popup used to make a 403/429/dead-connection on pull evaporate
-      // entirely while the badge kept showing whatever it showed before.
-      await setSyncState({
-        reachable: result.kind !== 'network',
-        lastError: result.message, lastErrorKind: result.kind, lastErrorSource: 'pull',
-      });
-      return {ok: false, error: result.message};
-    }
-
-    const cookies = Array.isArray(result.body.cookies) ? result.body.cookies : [];
-    // Whether what arrived is the set this profile launches with. The launcher
-    // decides this, not the panel: `assigned` is computed there against
-    // profiles.cookie_id, and a set with no assignment at all reads as
-    // assigned so an ordinary "Load from Launcher" never suppresses anything.
-    const assigned = result.body.assigned !== false;
-    const loadedName = result.body.set || '';
-    const loadedId = result.body.setId || '';
-
-    if (!cookies.length) {
-      // Nothing to apply, so nothing was replaced and the jar is untouched --
-      // which means this is NOT a moment to suppress the push loop either. An
-      // empty set is a set with no cookies in it, not a set that took over
-      // this window.
-      await setSyncState({
-        reachable: true, lastError: '', lastErrorKind: '', lastErrorSource: '',
-        lastSet: loadedName,
-      });
-      return {ok: true, count: 0, failed: 0, cleared: 0, set: result.body.set || null,
-        setId: loadedId || null, assigned};
-    }
-
-    // Clear, then import: the two halves of "replace". Counted separately so a
-    // clear that only half worked is visible rather than folded into the
-    // import's own numbers -- the same discipline `failed` already follows.
-    //
-    // Both are inside jarWriteDepth so the push loop cannot catch the jar
-    // mid-rewrite. The window between the clear and the last set() is the one
-    // moment this browser's jar is genuinely empty, and pushing THAT into a
-    // cookie set would be the worst failure this file can produce.
-    let cleared;
-    let imported;
-    jarWriteDepth++;
-    try {
-      cleared = await clearJar();
-      imported = await importCookies(cookies);
-    } finally {
-      jarWriteDepth--;
-    }
-
-    if (imported.count === 0) {
-      // Distinct from "the launcher had nothing for you" above: this is
-      // "the launcher answered with N cookies and every single one of them
-      // failed to apply", which used to come back as the identical
-      // {ok:true,count:0} (Important 2).
-      const message = `None of the ${cookies.length} cookies from the launcher could be applied to this browser.`;
-      await setSyncState({
-        reachable: true, lastError: message, lastErrorKind: 'import-failed', lastErrorSource: 'pull',
-      });
-      return {ok: false, count: 0, failed: imported.failed, cleared: cleared.count,
-        set: result.body.set || null, setId: loadedId || null, assigned, error: message};
-    }
-    await setSyncState({
-      reachable: true, lastError: '', lastErrorKind: '', lastErrorSource: '',
-      lastSet: loadedName,
-      // The whole point of the one-shot picker. Loading a set this profile is
-      // not assigned to leaves the jar and the sync target disagreeing: the
-      // jar holds B, the push loop writes to A. Left alone, chrome.cookies
-      // .onChanged fires within three seconds of the import and A -- the set
-      // the profile actually launches with -- gets overwritten with B's
-      // cookies. Set B applied, set A destroyed, six seconds, no warning.
-      //
-      // Suppressed rather than redirected to B: redirecting would silently
-      // start rewriting a teammate's stored set with whatever this window does
-      // next, which is a bigger surprise than "changes aren't being saved".
-      // The panel says which set is loaded and offers both ways out.
-      //
-      // Loading the ASSIGNED set is the opposite -- it makes the jar and the
-      // launcher agree again -- so it clears the suppression.
-      ...(assigned ?
-        {pushSuppressed: false, loadedSetId: '', loadedSetName: ''} :
-        {pushSuppressed: true, loadedSetId: loadedId, loadedSetName: loadedName}),
-    });
-    // A partial failure (some cookies applied, some did not) is surfaced via
-    // `failed` on an otherwise-ok response rather than treated as a state
-    // error: the pull did substantially work, unlike the all-failed case
-    // above.
-    return {ok: true, count: imported.count, failed: imported.failed,
-      cleared: cleared.count, clearFailed: cleared.failed,
-      set: result.body.set || null, setId: loadedId || null, assigned};
-  } catch (error) {
-    const message = error && error.message ? error.message : String(error);
-    console.error('Scout cookie sync: pull crashed', error);
-    await setSyncState({
-      lastError: message, lastErrorKind: 'internal', lastErrorSource: 'pull',
-    }).catch(reportUnhandled('persisting pull crash state'));
-    return {ok: false, error: message};
-  }
-}
-
-// ---- save-as (browser -> launcher, library save) ---------------------------
-// A user-named snapshot into the Cookies tab -- deliberately separate from
-// pushToLauncher above. It shares that function's transport (fetchLauncher,
-// the same push-from-profile route, `saveAs` in the body) but touches NONE of
-// its bookkeeping: no read or write of SYNC_STATE_KEY, so inSync, signature,
-// pushTokenHash and lastAttemptAt are exactly as this call found them. A
-// named snapshot is not a sync, and must never advance or reset the
-// watermark the automatic push loop depends on -- a failed save-as here must
-// not make the next real sync think it has something to retry, and a
-// successful one must not make it think a push already landed.
-//
-// Failures are returned straight to the caller (the popup's status line or
-// the editor's dialog), not persisted into lastError/lastErrorKind: those
-// fields drive the toolbar badge and the popup's sync card, both of which
-// describe the *automatic* sync loop. This is a one-off action the user is
-// watching happen; there is nothing for a badge glyph to add, and folding a
-// save-as failure into 'lastErrorSource: push' would make it indistinguishable
-// from a real sync failure (e.g. wrongly painting the "dead token" '×' badge
-// off a save-as that failed for an unrelated reason, like an empty jar).
-async function saveAsSet(name, cookies) {
-  try {
-    const config = await launchConfig();
-    if (!config) {
-      return {ok: false, error: 'This window was not launched from Scout Web.'};
-    }
-    const jar = Array.isArray(cookies) ? cookies : await chrome.cookies.getAll({});
-    if (!jar.length) {
-      return {ok: false, error: 'There are no cookies to save.'};
-    }
-    const result = await fetchLauncher(
-        `http://127.0.0.1:${config.apiPort}/v1/cookies/push-from-profile`,
-        {runToken: config.token, cookies: jar, saveAs: name});
-    if (!result.ok) {
-      return {ok: false, error: result.message};
-    }
-    const saved = Number(result.body.saved) || 0;
-    if (!saved) {
-      // The launcher answered 200 but recognized none of the cookies -- same
-      // "the request completed but nothing came of it" case pushToLauncher
-      // treats as saved-none, just not persisted into sync state here.
-      return {ok: false, error: 'Scout Web did not recognize any of the cookies to save.'};
-    }
-    return {ok: true, saved, set: result.body.set || ''};
-  } catch (error) {
-    const message = error && error.message ? error.message : String(error);
-    console.error('Scout cookie sync: save-as-set crashed', error);
-    return {ok: false, error: message};
-  }
-}
-
-// ---- overwrite an existing set (browser -> launcher) -----------------------
-// The explicit counterpart to saveAsSet: the same route and the same
-// bookkeeping discipline (none), but writing over a set that already exists
-// instead of creating a new one.
-//
-// Manual only, and it must stay that way. The automatic push loop cannot reach
-// this function -- schedulePush calls pushToLauncher, which sends no
-// saveToSetId -- and that separation is what stops a keyless document that
-// browses the open web from quietly rewriting a teammate's stored session.
-// There is no undo: the launcher's savePayload uploads a new object and deletes
-// the superseded one, so the previous contents are gone once this succeeds. The
-// panel confirms, naming the set and both counts, before calling it.
-async function overwriteSet(setId, cookies) {
-  try {
-    if (!setId) {
-      return {ok: false, error: 'No cookie set was named.'};
-    }
-    const config = await launchConfig();
-    if (!config) {
-      return {ok: false, error: 'This window was not launched from Scout Web.'};
-    }
-    const jar = Array.isArray(cookies) ? cookies : await chrome.cookies.getAll({});
-    if (!jar.length) {
-      return {ok: false, error: 'There are no cookies to save.'};
-    }
-    const result = await fetchLauncher(
-        `http://127.0.0.1:${config.apiPort}/v1/cookies/push-from-profile`,
-        {runToken: config.token, cookies: jar, saveToSetId: setId});
-    if (!result.ok) {
-      return {ok: false, error: result.message};
-    }
-    const saved = Number(result.body.saved) || 0;
-    if (!saved) {
-      return {ok: false, error: 'Scout Web did not recognize any of the cookies to save.'};
-    }
-    return {ok: true, saved, set: result.body.set || ''};
-  } catch (error) {
-    const message = error && error.message ? error.message : String(error);
-    console.error('Scout cookie sync: overwrite-set crashed', error);
-    return {ok: false, error: message};
-  }
-}
-
-// Puts the push loop back on the assigned set after an arbitrary load.
-//
-// Deliberately does NOT reload the assigned set first. The user has a jar in
-// front of them -- possibly one they have been working in since the load -- and
-// silently throwing it away to restore coherence would be a worse surprise than
-// the one this whole mechanism exists to prevent. What it does is exactly what
-// it says: from here on, this window's cookies go back to the assigned set, and
-// the first push will overwrite it. The panel warns in those words.
-async function resumeSyncToAssigned() {
-  await setSyncState({
-    pushSuppressed: false, loadedSetId: '', loadedSetName: '',
-    // The watermark cannot be trusted across a suppression: it describes a jar
-    // from before the foreign set was applied, and leaving it would let the
-    // unchanged-shortcut skip the very first push -- the one that makes the
-    // assigned set match what is on screen.
-    inSync: false, signature: '',
-  });
-  return await pushToLauncher({manual: true});
-}
-
-// ---- side panel: proxy re-check and automation runs -------------------------
-// Both spend the same run token the cookie sync engine above spends, and both
-// go through fetchLauncher so a dead token, a throttle and a 5xx are classified
-// here exactly once. Neither reads or writes SYNC_STATE_KEY: like saveAsSet,
-// these are one-off actions the user is watching happen, and folding their
-// failures into lastError/lastErrorKind would paint the cookie badge red for
-// something that has nothing to do with cookies.
-//
-// The run token authorizes exactly these two things plus the two cookie routes.
-// Neither request carries anything the caller chose beyond an automation id the
-// launcher already handed this session -- no proxy, no steps, no profile.
-async function recheckProxy() {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, error: 'This window was not launched from Scout Web.'};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/proxies/recheck-from-page`,
-      {runToken: config.token});
-  if (!result.ok) {
-    return {ok: false, error: result.message};
-  }
-  return {
-    ok: true,
-    proxyOk: Boolean(result.body.proxyOk),
-    title: result.body.title || '',
-    detail: result.body.detail || '',
-    fields: Array.isArray(result.body.fields) ? result.body.fields : [],
-  };
-}
-
-// Every automation in this launch's workspace, for the panel's list.
-//
-// The panel's first paint still comes from scout-session.json -- the launch
-// snapshot, which works with the launcher closed -- and this replaces it. Quiet
-// on failure for the same reason automationStatus is: a window opened outside
-// the launcher, or with the launcher since closed, is an ordinary state and the
-// panel keeps showing the snapshot rather than painting an error over it.
-async function listAutomations() {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, available: false};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/automations/list-from-page`,
-      {runToken: config.token});
-  if (!result.ok) {
-    return {ok: false, available: true, error: result.message};
-  }
-  return {
-    ok: true,
-    available: true,
-    automations: Array.isArray(result.body.automations) ? result.body.automations : [],
-  };
-}
-
-// Two routes, one button.
-//
-// An automation this launch was handed goes to run-from-page, which resolves it
-// out of the run token and therefore works with the launcher window closed --
-// which is most of the value of pinning one. Anything else has to go to
-// run-any-from-page, where the launcher's renderer resolves it on demand, and
-// that route answers 503 when the window is shut.
-//
-// The choice is made from the launch snapshot rather than by trying one route
-// and falling back on a 403: a 403 is deliberately the same answer for an
-// unknown token as for an unoffered automation (run-token.cjs), so treating it
-// as "try the other one" would turn every genuinely dead token into two
-// requests and a misleading second error.
-async function runAutomation(automationId) {
-  if (!automationId) {
-    return {ok: false, error: 'No automation was named.'};
-  }
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, error: 'This window was not launched from Scout Web.'};
-  }
-  const session = await sessionData();
-  const offered = (session && Array.isArray(session.automations) ? session.automations : [])
-      .some((item) => item && item.id === automationId);
-  const path = offered ? 'run-from-page' : 'run-any-from-page';
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/automations/${path}`,
-      {runToken: config.token, automationId});
-  // The launcher answers identically for every refusal, so there is nothing
-  // more specific to say than that it did not start.
-  return result.ok ? {ok: true} : {ok: false, error: result.message};
-}
-
-// What is running against this profile right now, or null.
-//
-// Scoped to the profile by the launcher, not by this extension: the run may have
-// been started from the launcher's own window, by a schedule, or by an MCP tool,
-// and all three are exactly as relevant to the person watching this window as one
-// started from the panel.
-//
-// This is the one call the panel makes on a timer, so its failure is quiet by
-// design: `ok: false` with no `error` when the window has no launch credential at
-// all. A poll that painted an error banner every second on a window opened
-// outside the launcher would be worse than one that says nothing.
-async function automationStatus() {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, available: false};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/automations/status-from-page`,
-      {runToken: config.token});
-  if (!result.ok) {
-    return {ok: false, available: true, error: result.message};
-  }
-  // Both null-able, and both nulls are successful answers that must not be
-  // confused with a failed poll -- the panel paints an idle list for those and
-  // leaves the last known state alone for a failure.
-  //
-  // `last` is the run that most recently FINISHED against this profile. Without
-  // it the progress card is a bar that vanishes: the launcher answers out of its
-  // live map, so the instant a run seals there is nothing to report and the card
-  // disappears without ever saying whether it worked.
-  return {
-    ok: true,
-    available: true,
-    run: result.body.run || null,
-    last: result.body.last || null,
-  };
-}
-
-// Stops whatever is running against this profile. Names no run: the launcher
-// resolves that from the token's own profile, so there is nothing here for a
-// caller to aim.
-async function cancelAutomation() {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, error: 'This window was not launched from Scout Web.'};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/automations/cancel-from-page`,
-      {runToken: config.token});
-  if (!result.ok) {
-    return {ok: false, error: result.message};
-  }
-  // False when there was nothing left to stop -- a run that ended between the
-  // last poll and the click. Reported rather than treated as a failure.
-  return {ok: true, cancelled: Boolean(result.body.cancelled)};
-}
-
-// Brings the launcher forward on its Automations tab, naming nothing.
-//
-// The panel's empty state is the only caller: a launch with no automations
-// attached has nothing to run, and "go and attach one" is the only useful thing
-// that screen can offer. Naming no automation is what the launcher reads as "the
-// tab, no particular row" -- see authorizeOpen in run-token.cjs for why widening
-// the route that far is safe.
-async function openAutomationsInLauncher() {
-  const config = await launchConfig();
-  if (!config) {
-    return {ok: false, error: 'This window was not launched from Scout Web.'};
-  }
-  const result = await fetchLauncher(
-      `http://127.0.0.1:${config.apiPort}/v1/automations/open-in-launcher`,
-      {runToken: config.token});
-  return result.ok ? {ok: true} : {ok: false, error: result.message};
-}
-
-// ---- import / export -------------------------------------------------------
-function downloadFile(filename, text, mime) {
-  const url = `data:${mime};charset=utf-8,${encodeURIComponent(text)}`;
-  return chrome.downloads.download({url, filename, saveAs: true});
-}
-
-async function currentSiteDomain() {
-  const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-  try {
-    if (!tab || !tab.url) return '';
-    const url = new URL(tab.url);
-    // Only http(s) tabs are "a site" with a cookie-bearing domain -- a
-    // chrome://, chrome-extension://, about:, or file: active tab (this
-    // popup's own extension page counts, since chrome.tabs.query can return
-    // it) has a hostname too, but showing that hostname read as "the site"
-    // in the popup instead surfaced this extension's own ID.
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.hostname : '';
-  } catch {
-    return '';
-  }
-}
-
-async function exportCookies(scope, format) {
-  const domain = scope === 'site' ? await currentSiteDomain() : '';
-  if (scope === 'site' && !domain) return {count: 0};
-  const cookies = await chrome.cookies.getAll(domain ? {domain} : {});
-  if (!cookies.length) return {count: 0};
-  const meta = await profileMeta();
-  const stem = (meta.name || domain || 'scout-cookies')
-      .replace(/[^a-z0-9._-]+/gi, '-').replace(/^-+|-+$/g, '') || 'scout-cookies';
-  if (format === 'netscape') {
-    await downloadFile(`${stem}-cookies.txt`,
-        ScoutCookieFormat.toNetscapeCookies(cookies), 'text/plain');
-  } else {
-    await downloadFile(`${stem}-cookies.json`,
-        ScoutCookieFormat.toCookieJson(cookies), 'application/json');
-  }
-  return {count: cookies.length};
-}
-
+// ---- import ----------------------------------------------------------------
 function cookieUrl(cookie) {
   if (cookie.url) return cookie.url;
   const domain = String(cookie.domain || '').replace(/^\./, '');
   const path = cookie.path || '/';
   return `${cookie.secure ? 'https' : 'http'}://${domain}${path}`;
-}
-
-// Greater than zero while a pull is rewriting the jar. Read by pushToLauncher,
-// which requeues rather than sending a half-applied -- or, for the moment
-// between the clear and the first set, entirely empty -- jar.
-//
-// Module scope rather than storage: a service worker can be evicted between any
-// two lines, but if it is, the import it was running dies with it, so there is
-// no state left to be stale. A persisted flag could get stuck on and stop
-// syncing until the next launch.
-let jarWriteDepth = 0;
-
-// Empties this browser's jar, so an import can replace rather than merge.
-//
-// chrome.cookies.remove, not chrome.browsingData.removeCookies: browsingData is
-// not in this extension's permissions (and asking for it would be asking for a
-// great deal more than this needs), and it would also clear localStorage,
-// IndexedDB and service worker registrations for every origin -- far past
-// "replace the cookies".
-//
-// partitionKey and storeId are carried through when present. A partitioned
-// cookie removed without its key is not removed at all, and it would survive
-// into the "replaced" jar as a leftover from the previous set.
-async function clearJar() {
-  const existing = await chrome.cookies.getAll({});
-  let removed = 0;
-  let failed = 0;
-  for (const cookie of existing) {
-    try {
-      const details = {url: cookieUrl(cookie), name: cookie.name};
-      if (cookie.storeId) details.storeId = cookie.storeId;
-      if (cookie.partitionKey) details.partitionKey = cookie.partitionKey;
-      const result = await chrome.cookies.remove(details);
-      // remove() resolves with null when nothing matched -- an httpOnly cookie
-      // whose url we reconstructed wrongly, most often. Counted as failed
-      // rather than removed: the caller reports it, and a jar that says it was
-      // replaced when it was not is the thing this whole change is fixing.
-      if (result) removed++;
-      else failed++;
-    } catch (error) {
-      failed++;
-      console.warn('Scout cookie clear failed', cookie.domain, cookie.name, error);
-    }
-  }
-  return {count: removed, failed};
 }
 
 // Returns both how many cookies actually made it into the browser and how
@@ -1021,7 +390,9 @@ async function importCookies(rawCookies) {
         httpOnly: cookie.httpOnly,
         sameSite: cookie.sameSite,
       };
-      if (cookie.domain) details.domain = cookie.domain;
+      // A __Host- cookie belongs to one exact host, and Chrome refuses to set it
+      // when any domain is given. Sites keep sign-ins in these.
+      if (cookie.domain && !cookie.name.startsWith('__Host-')) details.domain = cookie.domain;
       if (cookie.expirationDate) details.expirationDate = cookie.expirationDate;
       await chrome.cookies.set(details);
       imported++;
@@ -1033,40 +404,11 @@ async function importCookies(rawCookies) {
   return {count: imported, failed};
 }
 
-// ---- status for the side panel ----------------------------------------------
-async function statusForPanel() {
-  const [meta, sync, seedState, all, siteDomain] = await Promise.all([
-    profileMeta(),
-    getSyncState(),
-    chrome.storage.local.get([SEED_IMPORTED_KEY, 'seededAt', 'seededCount']),
-    chrome.cookies.getAll({}),
-    currentSiteDomain(),
-  ]);
-  const site = siteDomain ? await chrome.cookies.getAll({domain: siteDomain}) : [];
-  const config = await launchConfig();
-  return {
-    profile: meta.id ? {id: meta.id, name: meta.name || ''} : null,
-    sync: {...sync, available: Boolean(config)},
-    seed: {
-      imported: Boolean(seedState[SEED_IMPORTED_KEY]),
-      seededAt: seedState.seededAt || 0,
-      seededCount: seedState.seededCount || 0,
-    },
-    counts: {total: all.length, site: site.length, siteDomain},
-  };
-}
-
 // ---- messages --------------------------------------------------------------
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   void (async () => {
     try {
       switch (message && message.type) {
-        case 'get-status':
-          sendResponse(await statusForPanel());
-          return;
-        case 'get-session':
-          sendResponse({ok: true, session: await sessionData()});
-          return;
         case 'toolbar-theme':
           // The panel telling us what prefers-color-scheme actually resolved to
           // in this browser, which beats the appearance the launcher guessed at
@@ -1074,80 +416,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           applyActionIcon(Boolean(message.dark));
           sendResponse({ok: true});
           return;
-        case 'recheck-proxy':
-          sendResponse(await recheckProxy());
+        case 'import-cookies':
+          sendResponse(await importCookies(message.cookies));
           return;
-        case 'run-automation':
-          sendResponse(await runAutomation(message.automationId));
-          return;
-        case 'list-automations':
-          sendResponse(await listAutomations());
-          return;
-        case 'automation-status':
-          sendResponse(await automationStatus());
-          return;
-        case 'cancel-automation':
-          sendResponse(await cancelAutomation());
-          return;
-        case 'open-automations':
-          sendResponse(await openAutomationsInLauncher());
-          return;
-        case 'sync-now':
-          sendResponse(await pushToLauncher({manual: true}));
-          return;
-        case 'set-paused': {
-          const paused = Boolean(message.paused);
-          await setSyncState({paused});
-          if (!paused) {
-            // Changes made while paused had nowhere to go and the next
-            // automatic trigger could be arbitrarily far off -- unpausing
-            // has to be a trigger itself (Important 11).
-            void pushToLauncher().catch(reportUnhandled('push after unpause'));
-          }
-          sendResponse({ok: true});
-          return;
-        }
-        case 'pull-from-launcher':
-          // `setId` omitted -> the assigned set, which is what the single
-          // "Load from Launcher" button always meant. Present -> the panel's
-          // picker chose a set from the workspace library.
-          sendResponse(await pullFromLauncher(message.setId));
-          return;
-        case 'list-launcher-cookies':
-          sendResponse(await listLauncherCookies(message.setId));
-          return;
-        case 'list-launcher-cookie-sets':
-          sendResponse(await listLauncherCookieSets());
-          return;
-        case 'overwrite-set':
-          sendResponse(await overwriteSet(message.setId, message.cookies));
-          return;
-        case 'resume-sync':
-          sendResponse(await resumeSyncToAssigned());
-          return;
-        case 'save-as-set':
-          // `message.cookies` omitted -> the whole current jar (popup's
-          // "Save to Cookies tab…"); present -> exactly the rows the caller
-          // chose (editor's scope picker: selected / filtered / all).
-          sendResponse(await saveAsSet(message.name, message.cookies));
-          return;
-        case 'export-cookies':
-          sendResponse(await exportCookies(message.scope, message.format));
-          return;
-        case 'import-cookies': {
-          const cookies = Array.isArray(message.cookies) ? message.cookies :
-            Array.isArray(message.cookies && message.cookies.cookies) ?
-              message.cookies.cookies : [];
-          const result = await importCookies(cookies);
-          sendResponse({count: result.count, failed: result.failed});
-          return;
-        }
         default:
           sendResponse({ok: false, error: 'Unknown message'});
       }
     } catch (error) {
       // A handler throwing here (rather than returning an error shape) would
-      // leave sendResponse uncalled and the popup's await hanging forever with
+      // leave sendResponse uncalled and the panel's await hanging forever with
       // nothing on screen -- the same class of silent failure this rewrite
       // exists to close, just one layer up from the network calls.
       const errorMessage = error && error.message ? error.message : String(error);
@@ -1191,8 +468,6 @@ async function importSeedCookiesIfPresent() {
   await chrome.storage.local.set({
     [SEED_IMPORTED_KEY]: true,
     [SEED_SIGNATURE_KEY]: signature,
-    seededAt: Date.now(),
-    seededCount: result.count,
   });
 }
 

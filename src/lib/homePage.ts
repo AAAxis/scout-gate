@@ -97,16 +97,9 @@ function checkAgeNote(checkedAt?: string | null): string {
 // timezone's verdict -- and `noteTone` colours it, since "matches exit" and
 // "≠ America/Chicago" are the same slot carrying opposite news. A note with no
 // tone is neutral, which is what a fact rather than a verdict should be.
-//
-// `icon` names an entry in the side panel's own icon table
-// (extensions/cookie-manager/icons.js), not a path -- this object is serialized
-// into scout-session.json and handed to a document with no bundler, so the
-// glyph has to be looked up on the other side. Optional because a panel loading
-// a session snapshot written by an older launcher must still draw its rows.
 export type SessionField = {
   label: string;
   value: string;
-  icon?: string;
   mono?: boolean;
   note?: string;
   noteTone?: 'ok' | 'bad';
@@ -205,17 +198,11 @@ export function homeProxyStatus(profile: ScoutProfile, proxy: ScoutProxy | null)
     return {note: 'not resolved — re-check', noteTone: 'bad' as const};
   })();
 
-  // The glyphs are the four facts, not decoration: a globe for where the
-  // traffic leaves, a pin for where that lands, a clock for the zone the
-  // profile claims and a monitor for the machine it claims to be. Same job the
-  // start page's rowIcon does one section down -- four rows of uppercase labels
-  // in one weight are told apart by shape before they are read.
   const fields: SessionField[] = [
-    {label: 'Exit', value: egressIp || proxyLabel, icon: 'globe', mono: true, note: latency},
+    {label: 'Exit', value: egressIp || proxyLabel, mono: true, note: latency},
     {
       label: 'Location',
       value: proxyLocationLabel(proxy) || 'Unknown',
-      icon: 'mapPin',
       // When this reading was taken. The row is composed at launch from the
       // stored columns of whatever check ran last, which can be days old and
       // from a different exit if the proxy rotates -- and the panel gave no
@@ -225,11 +212,10 @@ export function homeProxyStatus(profile: ScoutProfile, proxy: ScoutProxy | null)
     {
       label: 'Timezone',
       value: effectiveTimezone || 'Not set',
-      icon: 'clock',
       mono: true,
       ...timezoneNote,
     },
-    {label: 'Device', value: machine || 'Default', icon: 'monitor'},
+    {label: 'Device', value: machine || 'Default'},
   ];
   return {
     ok: true,

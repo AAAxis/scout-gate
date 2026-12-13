@@ -32,12 +32,8 @@ export function buildLaunchPayload(
   // port. Read from one place so the tiles on the page and the port behind them
   // cannot disagree, which they could when this was keyed off `startPage`.
   const pinnedAutomations = startPageAutomations(state.automations, profile);
-  const tileAutomations = pinnedAutomations.map((item) => ({id: item.id, name: item.name}));
-  // The same list again, with what a start-page card shows and the side panel's
-  // list does not: the description, and how many steps there are. Kept separate
-  // from tileAutomations rather than widening it, because that object is also
-  // the side panel's contract (SessionPanelData in native.ts, asserted by
-  // sessionPanelContract.test.ts) and the panel draws a one-line list.
+  // What a start-page card shows: the name, the description, and how many steps
+  // there are.
   //
   // `steps` itself never travels. It carries selectors, urls and typed values,
   // and this lands in a file:// document that goes on to visit arbitrary sites;
@@ -48,11 +44,6 @@ export function buildLaunchPayload(
     description: item.description || '',
     stepCount: item.steps?.length || 0,
   }));
-  // Composed once, spent twice: the start page's status pill and the browser
-  // side panel's Session card are both built from this object. Deriving it in
-  // each place instead is how one session ends up described two ways -- the
-  // panel calling a proxy active while the page it opened over calls it
-  // unverified.
   const proxyStatus = homeProxyStatus(profile, proxy);
   // The theme is read here rather than inside either surface, for the reason
   // the homeHtml comment below gives: both consumers are pure functions of
@@ -135,16 +126,6 @@ export function buildLaunchPayload(
     // because it costs a download), and that polarity lives in the registry.
     builtInExtensions: state.built_in_extensions,
     startPage: startPage || null,
-    // Only when this launch has a credential to spend. Without one the panel
-    // could paint a proxy card but neither re-check it nor run anything on it,
-    // and half a dashboard whose controls all refuse is worse than a panel that
-    // says plainly it was not launched from the launcher.
-    sessionPanel: startPage ? {
-      profile: {id: profile.id, name: profile.name},
-      theme,
-      proxy: proxyStatus,
-      recheckable,
-      automations: tileAutomations,
-    } : null,
+    sessionPanel: startPage ? {theme} : null,
   };
 }

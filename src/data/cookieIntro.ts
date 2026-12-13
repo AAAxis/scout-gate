@@ -28,7 +28,7 @@ export const COOKIE_INTRO_STEPS: IntroStep[] = [
   },
   {
     title: 'Where to get them',
-    body: 'Launch any agent and use the built-in Scout Web Cookie Manager to export the ' +
+    body: 'Launch any agent, open the built-in Scout Helper and press Save cookies to export the ' +
       'session you are signed into — that is the shortest route, and the file lands in ' +
       'the right shape. Anything else that exports cookies works too: Cookie-Editor or ' +
       'EditThisCookie in a normal Chrome, an export from another anti-detect tool, or a ' +
