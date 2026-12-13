@@ -58,6 +58,10 @@ import type {RunStatus} from '../../automations/types';
 // in Settings because it is only ever used from this tab.
 type View = 'all' | 'pinned' | 'mine' | 'connectors' | 'bot';
 
+// Hidden for now: the tab opens on All and stays there. The views behind the
+// chips are kept, so showing them again is this one word.
+const SHOW_VIEW_CHIPS: boolean = false;
+
 // The verdict's glyph. A coloured dot said "something happened"; a tick, a
 // triangle and a cross say what happened, which is the whole of what the row is
 // for at a glance across a grid.
@@ -332,7 +336,7 @@ export function AutomationsTab({
           bars use: what you are looking at on the left, how many there are and
           how to make another on the right. */}
       <section className="integration-bar">
-        <div className="choice-chips" role="radiogroup" aria-label="Automations view">
+        {SHOW_VIEW_CHIPS && <div className="choice-chips" role="radiogroup" aria-label="Automations view">
           {(['all', 'pinned', 'mine', 'connectors', 'bot'] as const)
               .filter((option) => option !== 'mine' || showAssignee)
               .map((option) => (
@@ -350,7 +354,7 @@ export function AutomationsTab({
                         option === 'connectors' ? 'Connectors' : 'Notification bot'}
                 </button>
               ))}
-        </div>
+        </div>}
         {view === 'bot' ? null : view === 'connectors' ? (
           <div className="integration-bar-side">
             <span className="integration-bar-count">
