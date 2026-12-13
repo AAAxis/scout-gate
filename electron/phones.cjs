@@ -9,7 +9,9 @@
 const net = require('node:net');
 const WebSocket = require('ws');
 
-const SITE = 'https://www.scoutweb.one';
+// Only an unpackaged copy can be pointed at a local site, as in webtabs.cjs.
+const SITE = (process.env.SCOUT_WEB_TABS_URL && !require('electron').app?.isPackaged && process.env.SCOUT_WEB_TABS_URL ||
+  'https://www.scoutweb.one').replace(/\/+$/, '');
 const tunnels = new Map(); // phoneId -> {server, port, url, sockets:Set}
 
 async function phonesApi({method = 'GET', path = '', token, body}) {
@@ -37,6 +39,17 @@ async function createAutomation({token, text}) {
     return {ok: false, status: 401, body: {message: 'Sign in first.'}};
   }
   return siteApi('/api/automations/create', {method: 'POST', token, body: {text: String(text || '')}, timeout: 200000});
+}
+
+// Deletes a chat the person started, with its pages and pictures.
+async function deleteChat({id, token}) {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(id))) {
+    return {ok: false, status: 400, body: {message: 'Bad request'}};
+  }
+  if (!token) {
+    return {ok: false, status: 401, body: {message: 'Sign in first.'}};
+  }
+  return siteApi(`/api/chats/${id}`, {method: 'DELETE', token, timeout: 30000});
 }
 
 async function siteApi(route, {method, token, body, timeout = 90000}) {
@@ -137,4 +150,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {phoneView, phonesApi, runnerApi, createAutomation, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};

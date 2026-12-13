@@ -13,6 +13,7 @@ import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
 import type {ChatRequest} from './components/tabs/WebTabs';
+import type {ChatTitle} from './db/leadChats';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
 import {AutomationModal} from './components/modals/AutomationModal';
 import {ConnectorModal} from './components/modals/ConnectorModal';
@@ -107,13 +108,23 @@ export function App() {
   // New chat: which chat was asked for here, and which one the page is showing.
   const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
   const [openChat, setOpenChat] = useState<string | null>(null);
-  const chats = useRecentChats(org.orgId, openChat);
+  const recentChats = useRecentChats(org.orgId, org.userId, openChat);
   // Leaving New chat is when searches and leads have just moved these.
   const figures = useSidebarFigures(org.orgId, `${activeTab}:${openChat}`);
   const showChat = (id: string | null) => {
     setChatRequest((last) => ({id, at: last.at + 1}));
     setOpenChat(id);
     setActiveTab('chat');
+  };
+  const openChatRef = useRef(openChat);
+  openChatRef.current = openChat;
+  const deleteChat = async (chat: ChatTitle) => {
+    if (!window.confirm(`Delete “${chat.title || 'New chat'}”? Web pages and pictures made in it are deleted too, and a published page goes offline. This can’t be undone.`)) return;
+    // Read after the wait: another chat may be open by now. The tab stays the one you are on.
+    if (await recentChats.remove(chat.id) && openChatRef.current === chat.id) {
+      setChatRequest((last) => ({id: null, at: last.at + 1}));
+      setOpenChat(null);
+    }
   };
   // Another workspace has its own chats.
   useEffect(() => {
@@ -418,7 +429,10 @@ export function App() {
         activeTab={activeTab}
         collapsed={railCollapsed}
         newCounts={arrivals.counts}
-        chats={chats}
+        chats={recentChats.chats}
+        chatError={recentChats.error}
+        onMoveChat={recentChats.move}
+        onDeleteChat={(chat) => void deleteChat(chat)}
         figures={figures}
         onCredits={() => {
           setSettingsSection('plan');
