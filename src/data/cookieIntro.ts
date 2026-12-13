@@ -6,8 +6,8 @@
 //
 // Two screens rather than three because there are only two questions people
 // arrive with. What is this, and where do I get one.
-import cookieManagerShot from '../assets/intro/cookie-manager.png';
 import cookieSetShot from '../assets/intro/cookie-set.png';
+import cookiesLibraryShot from '../assets/intro/cookies-library.png';
 import type {IntroStep} from './profileIntro';
 
 export const COOKIE_INTRO_STEPS: IntroStep[] = [
@@ -36,9 +36,9 @@ export const COOKIE_INTRO_STEPS: IntroStep[] = [
       'file on "+ Cookie-set" and it is in the library. Cookies expire, so a set that ' +
       'worked last month may need re-exporting — open one to see what is in it and when ' +
       'it runs out.',
-    caption: 'The Scout Web Cookie Manager, in a launched agent\'s extensions menu.',
-    figure: 'cookie-manager',
-    image: cookieManagerShot,
+    caption: 'The Cookies tab: your saved sets, and the button that adds one.',
+    figure: 'cookies-library',
+    image: cookiesLibraryShot,
     fill: true,
   },
 ];

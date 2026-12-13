@@ -55,7 +55,7 @@ export const PROFILE_INTRO_STEPS: IntroStep[] = [
     body: 'The platform and fingerprint decide what a site sees; the proxy decides where ' +
       'it appears to be. Scout Web keeps those consistent for you: pick a platform and the ' +
       'hardware re-rolls to match it, and the timezone and language follow the proxy.',
-    caption: 'A new profile: its proxy and fingerprint.',
+    caption: 'A new agent: its proxy and fingerprint.',
     figure: 'profile-identity',
     image: identityShot,
     fill: true,
