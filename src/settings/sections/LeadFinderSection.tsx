@@ -1,4 +1,5 @@
-// Lead finder: which browser profile searches each network on this computer.
+// Lead finder, shown inside General: which browser profile searches each
+// network on this computer.
 //
 // The searches themselves are queued on scoutweb.one and run by
 // src/hooks/useLeadFinder.ts while this app is open. Without a choice here the
@@ -39,7 +40,7 @@ export function LeadFinderSection() {
 
   return (
     <>
-      <SettingsGroup>
+      <SettingsGroup title="Lead finder">
         <SettingsRow
           label="Searches from scoutweb.one"
           description={eligible ?
