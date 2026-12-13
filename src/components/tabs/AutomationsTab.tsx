@@ -863,8 +863,7 @@ export function AutomationsTab({
           </div>
         ) : view === 'pinned' ? (
           <p className="automation-view-empty">
-            No automations are on your start pages yet. Open one and pin it, or pin it
-            from the Start page tab.
+            No automations are on your start pages yet. Open one and pin it.
           </p>
         ) : view === 'mine' ? (
           <p className="automation-view-empty">

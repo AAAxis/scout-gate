@@ -31,7 +31,6 @@ type Marks = Record<NewKind, string>;
 const KIND_FOR_TAB: Partial<Record<TabId, NewKind>> = {
   profiles: 'profiles',
   proxies: 'proxies',
-  cookies: 'cookies',
   automations: 'automations',
 };
 
@@ -133,6 +132,10 @@ export function useNewArrivals(activeTab: TabId): NewArrivals {
   const counts = useMemo(() => {
     const next: Partial<Record<TabId, number>> = {};
     for (const kind of NEW_KINDS) {
+      // Cookie sets have no tab of their own to badge.
+      if (kind === 'cookies') {
+        continue;
+      }
       // Against `stored`, not `frozen`: the badge is the thing that must clear
       // the moment you open the tab.
       const size = arrivalsSince(arrivals[kind], stored[kind], userId).size;

@@ -22,23 +22,6 @@
  * row is .integration-bar and the admin note is .api-note, both borrowed whole
  * from the Integrations tab so the two card tabs are laid out the same way. */
 
-.extensions-category {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Category labels in Discover. Caption weight: the chips above already say
- * which view this is, so these should sort the cards, not announce them. */
-.extensions-group {
-  color: var(--ink-faint);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  margin: 0;
-  text-transform: uppercase;
-}
-
 /* Same track as .integration-grid, and for the same reason: a card head is a
  * mark, a name and a chip, which does not fit in 260px. */
 .extension-grid {

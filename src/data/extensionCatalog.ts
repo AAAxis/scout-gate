@@ -126,22 +126,14 @@ export function builtInExtensionEnabled(
 }
 
 // ---------------------------------------------------------------------------
-// The Discover catalog.
+// Names, taglines and artwork for popular Web Store extensions, so one added by
+// its link is drawn properly.
 //
-// Curated rather than searched: Google publishes no Web Store search API, and
-// scraping the store's HTML would break on any markup change. The trade is
-// that a new entry needs a release -- acceptable, because the escape hatch
-// (paste any Web Store link) already covers everything not listed here.
-//
-// `id` is the 32-character Web Store id and is what actually gets installed,
-// so a wrong one silently installs the wrong extension. scripts/
+// `id` is the 32-character Web Store id. scripts/
 // fetch-catalog-icons.cjs downloads each CRX and asserts its manifest name
 // matches `name` below, which turns that into a build-time failure. Run it
 // after editing this list.
 // ---------------------------------------------------------------------------
-
-export type CatalogCategory =
-  'captcha' | 'identity' | 'network' | 'privacy';
 
 export type CatalogExtension = {
   id: string;
@@ -150,15 +142,7 @@ export type CatalogExtension = {
   slug: string;
   name: string;
   tagline: string;
-  category: CatalogCategory;
 };
-
-export const CATALOG_CATEGORIES: Array<{id: CatalogCategory; label: string}> = [
-  {id: 'captcha', label: 'Captcha & automation'},
-  {id: 'identity', label: 'Cookies & identity'},
-  {id: 'network', label: 'Proxy & network'},
-  {id: 'privacy', label: 'Privacy & blocking'},
-];
 
 export const EXTENSION_CATALOG: CatalogExtension[] = [
   {
@@ -168,83 +152,71 @@ export const EXTENSION_CATALOG: CatalogExtension[] = [
     // verbatim so fetch-catalog-icons.cjs can assert the id resolves to it.
     name: 'Captcha Solver: Auto Recognition and Bypass',
     tagline: 'Hands captchas to the 2Captcha service and fills in the answer.',
-    category: 'captcha',
   },
   {
     id: 'mpbjkejclgfgadiemmefgebjfooflfhl',
     slug: 'buster',
     name: 'Buster: Captcha Solver for Humans',
     tagline: 'Solves reCAPTCHA audio challenges in one click.',
-    category: 'captcha',
   },
   {
     id: 'dhdgffkkebhmkfjojejmpbldmpobfkfo',
     slug: 'tampermonkey',
     name: 'Tampermonkey',
     tagline: 'Runs your own userscripts on any page.',
-    category: 'captcha',
   },
   {
     id: 'mooikfkahbdckldjjndioackbalphokd',
     slug: 'selenium-ide',
     name: 'Selenium IDE',
     tagline: 'Record and replay a browser flow without writing code.',
-    category: 'captcha',
   },
   {
     id: 'hlkenndednhfkekhgcdicdfddnkalmdm',
     slug: 'cookie-editor',
     name: 'Cookie-Editor',
     tagline: 'Read, edit and delete a site\'s cookies from the toolbar.',
-    category: 'identity',
   },
   {
     id: 'edacconmaakjimmfgnblocblbcdcpbko',
     slug: 'session-buddy',
     name: 'Session Buddy',
     tagline: 'Saves and restores a window\'s open tabs as a named session.',
-    category: 'identity',
   },
   {
     id: 'djflhoibgkdhkhhcedjiklpkjnoahfmg',
     slug: 'user-agent-switcher',
     name: 'User-Agent Switcher for Chrome',
     tagline: 'Overrides the UA string per site. Agent fingerprints override it back.',
-    category: 'identity',
   },
   {
     id: 'padekgcemlokbadohgkifijomclgjgif',
     slug: 'switchyomega',
     name: 'Proxy SwitchyOmega',
     tagline: 'Per-site proxy rules, on top of the agent\'s own proxy.',
-    category: 'network',
   },
   {
     id: 'lckanjgmijmafbedllaakclkaicjfmnk',
     slug: 'clearurls',
     name: 'ClearURLs',
     tagline: 'Strips tracking parameters out of every link you follow.',
-    category: 'network',
   },
   {
     id: 'ddkjiahejlhfcafbddmgiahcphecmpfh',
     slug: 'ublock-origin-lite',
     name: 'uBlock Origin Lite',
     tagline: 'Content blocker. The MV3 build, since MV2 uBlock is delisted.',
-    category: 'privacy',
   },
   {
     id: 'pkehgijcmpdhfbdbbnkijodmdjhbjlgp',
     slug: 'privacy-badger',
     name: 'Privacy Badger',
     tagline: 'Learns and blocks trackers as you browse.',
-    category: 'privacy',
   },
   {
     id: 'eimadpbcbfnmbkopoojfekhnkhdbieeh',
     slug: 'dark-reader',
     name: 'Dark Reader',
     tagline: 'Generates a dark theme for any site.',
-    category: 'privacy',
   },
 ];

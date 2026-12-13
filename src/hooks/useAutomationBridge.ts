@@ -394,10 +394,10 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
             });
           } catch (error) {
             console.error('cookie-sync push: could not create the named set', error);
-            throw new Error('Could not save these cookies to the Cookies tab.');
+            throw new Error('Could not save this cookie set.');
           }
           if (!created) {
-            throw new Error('Could not save these cookies to the Cookies tab.');
+            throw new Error('Could not save this cookie set.');
           }
           toast.setMessage(`Saved ${entries.length} cookies to "${created.name}"`);
           return {saved: entries.length, set: created.name};

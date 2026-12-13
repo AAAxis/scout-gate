@@ -19,8 +19,20 @@ async function phonesApi({method = 'GET', path = '', token, body}) {
   if (!token) {
     return {ok: false, status: 401, body: {message: 'Sign in first.'}};
   }
+  return siteApi(`/api/phones${path}`, {method, token, body});
+}
+
+// Where the workspace's jobs run: its cloud machine or this computer.
+async function runnerApi({method = 'GET', token, body}) {
+  if (!['GET', 'POST'].includes(method) || !token) {
+    return {ok: false, status: 401, body: {message: 'Sign in first.'}};
+  }
+  return siteApi('/api/runners/mode', {method, token, body});
+}
+
+async function siteApi(route, {method, token, body}) {
   try {
-    const res = await fetch(`${SITE}/api/phones${path}`, {
+    const res = await fetch(`${SITE}${route}`, {
       method,
       headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
       body: body ? JSON.stringify(body) : undefined,
@@ -116,4 +128,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {phoneView, phonesApi, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {phoneView, phonesApi, runnerApi, openTunnel, closeTunnel, openTunnels, closeAll};

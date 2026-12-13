@@ -3,18 +3,16 @@
 // workspace/ (data and mutations), hooks/ (effects) or components/.
 import {useEffect, useRef, useState} from 'react';
 import type {ScoutAutomation, ScoutConnector} from './types';
-import {BookOpen, CircleAlert, CircleCheck, Plus, Upload, UserPlus} from 'lucide-react';
+import {CircleAlert, CircleCheck, Plus, Upload, UserPlus} from 'lucide-react';
 import {CopyButton} from './components/ui/CopyButton';
 import {SignIn} from './components/SignIn';
 import {Sidebar, Topbar, UpdateToast} from './components/Shell';
 import {ProfilesTab} from './components/tabs/ProfilesTab';
 import {ProxiesTab} from './components/tabs/ProxiesTab';
-import {CookiesTab} from './components/tabs/CookiesTab';
-import {StartPageTab} from './components/tabs/StartPageTab';
 import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {ExtensionsTab} from './components/tabs/ExtensionsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
-import {IntegrationsTab} from './components/tabs/IntegrationsTab';
+import {WebTabs} from './components/tabs/WebTabs';
 import {TeamTab} from './components/tabs/TeamTab';
 import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
@@ -29,13 +27,10 @@ import {
 } from './components/modals/ConfirmModals';
 import type {AutomationDeleteRequest} from './components/modals/ConfirmModals';
 import {BookmarkModal, FolderModal, ProxyModal, StatusModal} from './components/modals/EditorModals';
-import {IntegrationModal} from './components/modals/IntegrationModal';
-import {
-  BookmarkImportModal, CookiePickerModal, ExtensionAddModal,
+import { CookiePickerModal, ExtensionAddModal,
 } from './components/modals/LibraryModals';
 import {ImportProfilesModal} from './components/modals/ImportProfilesModal';
 import {ImportProxiesModal} from './components/modals/ImportProxiesModal';
-import {ImportCookiesModal} from './components/modals/ImportCookiesModal';
 import {IntroModal} from './components/modals/IntroModal';
 import {LeaveTeamModal} from './components/modals/LeaveTeamModal';
 import {PersonalWorkspaceModal} from './components/modals/PersonalWorkspaceModal';
@@ -50,15 +45,12 @@ import {
 import {SettingsDialog} from './settings/SettingsDialog';
 import type {SettingsSectionId} from './settings/SettingsDialog';
 import {describeStartup} from './lib/startup';
-import {BusyButton} from './components/ui/BusyButton';
 import {LoadingState} from './components/ui/LoadingState';
 import {RefreshButton} from './components/ui/RefreshButton';
-import {COOKIE_INTRO_STEPS} from './data/cookieIntro';
 import {PROFILE_INTRO_STEPS} from './data/profileIntro';
 import {DEFAULT_FOLDER_ICON} from './data/folderIcons';
 import {DEFAULT_PROFILE_COLOR, normalizeProfileColor} from './lib/profileColors';
 import {newProfileDraft, profileFromDraft} from './drafts';
-import {findIntegration} from './data/integrations';
 import {SITE_LINKS} from './data/links';
 import {runTarget} from './automations/target';
 import {SITE_URL} from './lib/auth';
@@ -83,8 +75,8 @@ import * as db from './db';
 import {describeDbError} from './db/errors';
 import {useOrg} from './org';
 import {supabase} from './supabase';
-import {useAsyncAction} from './useAsyncAction';
 import {useWorkspace} from './workspace/WorkspaceProvider';
+import {WEB_TABS, menuTab} from './data/tabs';
 import type {TabId} from './data/tabs';
 
 export function App() {
@@ -100,7 +92,6 @@ export function App() {
   const integrations = useIntegrations(apiKeys, apiState);
   const editors = useEditors();
   const oauth = useOAuthApproval(apiKeys.refresh);
-  const {run, isPending} = useAsyncAction();
 
   const [activeTab, setActiveTab] = useState<TabId>('profiles');
   // What a teammate -- or an agent over MCP -- has added since this machine last
@@ -123,7 +114,6 @@ export function App() {
   // because creating a folder from the dialog switches the view to it.
   const [profileFolderId, setProfileFolderId] = useState('');
   const [proxyFolderId, setProxyFolderId] = useState('');
-  const [cookieFolderId, setCookieFolderId] = useState('');
   const [automationFolderId, setAutomationFolderId] = useState('');
   // What a just-created folder was suggested from -- a tag for a profile
   // folder, an ISO country code for a proxy one. Held for exactly one hand-off:
@@ -139,7 +129,6 @@ export function App() {
   const [introOpen, setIntroOpen] = useState(false);
   // Unlike the profiles one this is never shown unprompted -- there is no
   // "seen" flag for it, only the About button on the Cookies tab.
-  const [cookieIntroOpen, setCookieIntroOpen] = useState(false);
   // The automation being edited, and whether it already exists -- create and
   // replace are separate writes on purpose (see src/db/automations.ts), so the
   // dialog has to carry which one this is rather than infer it.
@@ -192,6 +181,7 @@ export function App() {
   async function signOut() {
     await reportDesktopSignedOut();
     await supabase?.auth.signOut();
+    await native?.clearWebTabs?.();
     setSettingsOpen(false);
     editors.closeAll();
     // Keys and integration status belong to the outgoing user. The workspace
@@ -396,7 +386,6 @@ export function App() {
     return <SignIn state={signIn} />;
   }
 
-  const openIntegration = findIntegration(integrations.openId);
 
   return (
     <main className={railCollapsed ? 'app-shell rail-collapsed' : 'app-shell'}>
@@ -419,7 +408,9 @@ export function App() {
       />
 
       <section className="content">
-        <Topbar
+        {/* The website's pages bring their own title bar, but Integrations is
+            one view of Extensions and sits under this one. */}
+        {(!WEB_TABS[activeTab] || activeTab === 'integrations') && <Topbar
           activeTab={activeTab}
           actions={renderTopActions()}
           onViewShares={() => {
@@ -439,8 +430,25 @@ export function App() {
               setActiveTab('automations');
             }
           }}
-        />
-        {data.loading ? (
+        />}
+        {menuTab(activeTab) === 'integrations' && (
+          <div className="choice-chips extension-views" role="radiogroup" aria-label="Extensions view">
+            {([['integrations', 'Integrations'], ['extensions', 'Browser extensions']] as const).map(([id, label]) => (
+              <button
+                aria-checked={activeTab === id}
+                className={activeTab === id ? 'choice-chip active' : 'choice-chip'}
+                key={id}
+                onClick={() => setActiveTab(id)}
+                role="radio"
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <WebTabs activeTab={activeTab} onTab={setActiveTab} />
+        {WEB_TABS[activeTab] ? null : data.loading ? (
           <LoadingState
             label="Loading cloud data"
             detail="Agents, proxies, bookmarks, and extensions are syncing."
@@ -598,17 +606,6 @@ export function App() {
           }}
         />
       )}
-      {cookieIntroOpen && (
-        <IntroModal
-          steps={COOKIE_INTRO_STEPS}
-          onClose={() => setCookieIntroOpen(false)}
-          finishLabel="Add a cookie-set"
-          onFinish={() => {
-            setCookieIntroOpen(false);
-            editors.setCookieImportOpen(true);
-          }}
-        />
-      )}
       {editors.extensionAddOpen && (
         <ExtensionAddModal onClose={() => editors.setExtensionAddOpen(false)} />
       )}
@@ -620,30 +617,12 @@ export function App() {
           onClose={() => editors.setProxyImportOpen(false)}
         />
       )}
-      {editors.cookieImportOpen && (
-        <ImportCookiesModal
-          // Trash is a view, not a folder, so it never becomes a destination.
-          folderId={cookieFolderId === TRASH_FOLDER_ID ? null : cookieFolderId || null}
-          onClose={() => editors.setCookieImportOpen(false)}
-        />
-      )}
-      {editors.bookmarkImportOpen && (
-        <BookmarkImportModal onClose={() => editors.setBookmarkImportOpen(false)} />
-      )}
       {oauth.request && (
         <OAuthApprovalModal
           request={oauth.request}
           folder={oauth.folder}
           onFolder={oauth.setFolder}
           onRespond={(approved) => void oauth.respond(approved)}
-        />
-      )}
-      {openIntegration && (
-        <IntegrationModal
-          integration={openIntegration}
-          integrations={integrations}
-          apiKeys={apiKeys}
-          apiState={apiState}
         />
       )}
 
@@ -707,12 +686,8 @@ export function App() {
               setFolderFillCountry(seed || '');
               return;
             }
-            // Cookie and automation folders are never suggested from anything,
+            // Automation folders are never suggested from anything,
             // so there is no seed to hand on -- just select the new folder.
-            if (editors.folderDraft?.kind === 'cookie') {
-              setCookieFolderId(folderId);
-              return;
-            }
             if (editors.folderDraft?.kind === 'automation') {
               setAutomationFolderId(folderId);
               return;
@@ -927,39 +902,6 @@ export function App() {
             newIds={arrivals.newIds.proxies}
           />
         );
-      case 'cookies':
-        return (
-          <CookiesTab
-            folderId={cookieFolderId}
-            onFolderId={setCookieFolderId}
-            onOpenCookieSet={editors.setCookieSetOpen}
-            onAssignCookieSet={editors.setAssignCookieSet}
-            onNewCookieSet={() => editors.setCookieImportOpen(true)}
-            onShowAbout={() => setCookieIntroOpen(true)}
-            onNewFolder={() => editors.setFolderDraft({
-              kind: 'cookie',
-              name: '',
-              icon: DEFAULT_FOLDER_ICON,
-              color: DEFAULT_PROFILE_COLOR,
-            })}
-            onEditFolder={(folder) => editors.setFolderDraft({
-              id: folder.id,
-              kind: 'cookie',
-              name: folder.name,
-              icon: folder.icon || DEFAULT_FOLDER_ICON,
-              color: normalizeProfileColor(folder.color),
-            })}
-            onShare={setSharing}
-            newIds={arrivals.newIds.cookies}
-          />
-        );
-      case 'startPage':
-        return (
-          <StartPageTab
-            onAddBookmark={editors.newBookmark}
-            onEditBookmark={editors.editBookmark}
-          />
-        );
       case 'automations':
         return (
           <AutomationsTab
@@ -1009,15 +951,6 @@ export function App() {
         return <ExtensionsTab onAddExtension={() => editors.setExtensionAddOpen(true)} />;
       case 'phones':
         return <PhonesTab />;
-      case 'integrations':
-        return (
-          <IntegrationsTab
-            apiKeys={apiKeys}
-            integrations={integrations}
-            onOpen={integrations.open}
-            onOpenApiPage={() => openAccountPage(SITE_LINKS.api)}
-          />
-        );
       // No renderTopActions() case, like Automations and Extensions: the Invite
       // button belongs in this tab's own bar, beside the seat count it changes.
       case 'team':
@@ -1041,15 +974,7 @@ export function App() {
             onFolderId={setProfileFolderId}
             onEditProfile={editors.editProfile}
             onEditFingerprint={(profile) => editors.editProfile(profile, 'fingerprint')}
-            onOpenCookieSet={(cookie) => {
-              // The tab as well as the dialog: dismissing the inspector should
-              // leave you looking at the library the set lives in, not at the
-              // profiles table you came from. And its folder, or the table
-              // behind it would be filtered to somewhere the set is not.
-              setActiveTab('cookies');
-              setCookieFolderId(cookie.folder_id || '');
-              editors.setCookieSetOpen(cookie);
-            }}
+            onOpenCookieSet={editors.setCookieSetOpen}
             onNewProfile={editors.newProfile}
             onNewFolder={() => editors.setFolderDraft({
               kind: 'profile',
@@ -1113,30 +1038,6 @@ export function App() {
             </button>
             <button onClick={editors.newProxy}><Plus size={16} /> Add proxy</button>
           </>
-        );
-      case 'cookies':
-        return (
-          <>
-            <button className="ghost" onClick={() => setCookieIntroOpen(true)}>
-              <BookOpen size={16} /> About
-            </button>
-            <BusyButton
-              busy={isPending('add-cookie-set')}
-              busyLabel="Uploading…"
-              onClick={() => editors.setCookieImportOpen(true)}
-            >
-              <Plus size={16} /> Cookie-set
-            </BusyButton>
-          </>
-        );
-      case 'startPage':
-        // Adding one bookmark is the "+" tile on the page itself, so the top
-        // action is the thing the page has no room for: bringing a whole
-        // browser's worth of bookmarks across.
-        return (
-          <button onClick={() => editors.setBookmarkImportOpen(true)}>
-            <Upload size={16} /> Import bookmarks
-          </button>
         );
       default:
         return null;
