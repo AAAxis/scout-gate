@@ -183,3 +183,34 @@
 @media (max-width: 760px) {
   .phones-stage { flex-wrap: wrap; }
 }
+
+/* My Hardware: the cloud machine, above the phones. */
+.cloud-machine {
+  flex: none;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+.cloud-machine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cloud-machine-head h2 { margin: 0; font-size: 15px; color: var(--ink); }
+.cloud-machine-head > span { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); }
+.cloud-machine > p { margin: 6px 0 0; font-size: 12px; color: var(--ink-soft); }
+.cloud-machine-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.cloud-machine-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  height: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+}
+.cloud-machine-options button.active { border-color: var(--ink); opacity: 1; }
+.cloud-machine-options strong { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.cloud-machine-options button > span { font-size: 12px; font-weight: 400; color: var(--ink-soft); }

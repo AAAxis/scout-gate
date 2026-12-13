@@ -500,9 +500,16 @@ type ScoutNative = {
     Promise<({ok: true} & RecordedBuild) | {ok: false; error: string}>;
   onRecorderAction?(callback: (payload: {recordingId: string; action: RecordedAction; jpeg: string | null}) => void): () => void;
   onRecorderEnded?(callback: (payload: {recordingId: string; reason: string}) => void): () => void;
+  // The website's pages in the app (electron/webtabs.cjs).
+  openWebTab?(payload: {token: string; tab: string; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
+  clearWebTabs?(): Promise<void>;
+  onWebTab?(callback: (event: {tab?: string; signedOut?: boolean}) => void): () => void;
   // Cloud Android phones (electron/phones.cjs): the website's /api/phones with
   // the session token, and a loopback ADB tunnel per phone.
   phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
+    Promise<{ok: boolean; status: number; body: any}>;
+  /** The website's /api/runners/mode: where the workspace's jobs run. */
+  runnerApi?(payload: {method?: 'GET' | 'POST'; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;
   openPhoneTunnel?(phoneId: string, url: string): Promise<{ok: true; port: number} | {ok: false; error: string}>;
   closePhoneTunnel?(phoneId: string): Promise<void>;

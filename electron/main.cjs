@@ -82,6 +82,7 @@ const {runLeadSearch} = require('./leads/search.cjs');
 const recorder = require('./recorder/recorder.cjs');
 const recorderConvert = require('./recorder/convert.cjs');
 const phones = require('./phones.cjs');
+const webtabs = require('./webtabs.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
   createRunTokens, handleAutomationListFromPage, handleCancelRunFromPage,
@@ -1158,8 +1159,11 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // For the website's pages only; webtabs.cjs refuses anything else.
+      webviewTag: true,
     },
   });
+  webtabs.prepare(win);
   mainWindow = win;
   // A fresh renderer has not subscribed yet; it re-arms this via
   // scout:deep-link-ready. Without the reset, a link arriving during a reload
@@ -4903,7 +4907,10 @@ ipcMain.handle('scout:recorder-build', async (_event, {actions, profile, useAi, 
 
 // Cloud Android phones: the website's API (main has no CORS problem) and the
 // local ADB tunnel. electron/phones.cjs.
+ipcMain.handle('scout:web-tab-open', async (_event, payload) => webtabs.open(payload || {}));
+ipcMain.handle('scout:web-tab-clear', async () => webtabs.clear());
 ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
+ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
 ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
 ipcMain.handle('scout:phone-tunnel-close', async (_event, {phoneId}) => phones.closeTunnel(phoneId));
 ipcMain.handle('scout:phone-tunnels', async () => phones.openTunnels());

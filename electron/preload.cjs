@@ -77,7 +77,15 @@ contextBridge.exposeInMainWorld('scoutNative', {
     ipcRenderer.on('scout:recorder-ended', listener);
     return () => ipcRenderer.removeListener('scout:recorder-ended', listener);
   },
+  openWebTab: (payload) => ipcRenderer.invoke('scout:web-tab-open', payload),
+  clearWebTabs: () => ipcRenderer.invoke('scout:web-tab-clear'),
+  onWebTab: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:web-tab', listener);
+    return () => ipcRenderer.removeListener('scout:web-tab', listener);
+  },
   phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
+  runnerApi: (payload) => ipcRenderer.invoke('scout:runner-api', payload),
   openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),
   closePhoneTunnel: (phoneId) => ipcRenderer.invoke('scout:phone-tunnel-close', {phoneId}),
   phoneTunnels: () => ipcRenderer.invoke('scout:phone-tunnels'),

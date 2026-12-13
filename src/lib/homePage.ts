@@ -279,8 +279,7 @@ const SHIELD_ICON =
 // bubble through content:attr(). Escaped because it becomes an attribute value;
 // both of these carry apostrophes.
 const BOOKMARKS_NOTE =
-  "Shared across the workspace. Added in the launcher's Start page tab, and " +
-  "they appear on every agent's start page.";
+  "Shared across the workspace: they appear on every agent's start page.";
 const AUTOMATIONS_NOTE =
   "Pinned workflows appear on every agent's browser start page and run from " +
   "there in that agent's session.";

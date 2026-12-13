@@ -1,0 +1,134 @@
+// New chat, Inbox and Integrations: the website's own pages, shown in the app.
+//
+// The renderer mounts one <webview>; this module decides everything about it.
+// The page is ordinary web content and is treated as such: its own storage
+// partition, sandboxed, no preload and no Node, so it can reach neither the
+// local API's key nor anything in the launcher. It may only ever show the
+// dashboard. Links to anywhere else open in the person's browser.
+//
+// Sign-in: the app posts its access token to /auth/app, which gives the page a
+// web session of its own. The token travels in the request body, never in an
+// address.
+const {app, session, shell} = require('electron');
+
+const PARTITION = 'persist:scout-web';
+const TABS = new Set(['scrapers', 'inbox', 'integrations']);
+const PROD = 'https://www.scoutweb.one';
+// Only an unpackaged copy can be pointed at a local site.
+const SITE = (!app.isPackaged && process.env.SCOUT_WEB_TABS_URL || PROD).replace(/\/+$/, '');
+const ORIGINS = new Set(SITE === PROD ? [PROD, 'https://scoutweb.one'] : [new URL(SITE).origin]);
+
+let guest = null;
+let shownFor = '';
+let userId = '';
+
+/** 'stay' in the page, open 'outside', sign in 'again', or 'block'. */
+function decide(raw, origins = ORIGINS) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return 'block';
+  }
+  if (!origins.has(url.origin)) return url.protocol === 'https:' ? 'outside' : 'block';
+  if (url.pathname === '/login') return 'again';
+  // Google refuses to sign anyone in inside an embedded page.
+  if (url.pathname === '/api/google/connect') return 'outside';
+  return /^\/(dashboard|auth\/app|checkout|api)(\/|$)/.test(url.pathname) ? 'stay' : 'outside';
+}
+
+function openOutside(raw) {
+  const url = new URL(raw);
+  // The browser may be signed in to another account; the site checks it's the same one.
+  if (ORIGINS.has(url.origin) && url.pathname === '/api/google/connect' && userId) url.searchParams.set('as', userId);
+  void shell.openExternal(url.toString());
+}
+
+/** Locks down whatever the renderer asks to attach. */
+function prepare(win) {
+  const ses = session.fromPartition(PARTITION);
+  ses.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'clipboard-sanitized-write'));
+  ses.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-sanitized-write');
+
+  win.webContents.on('will-attach-webview', (event, prefs, params) => {
+    if (params.partition !== PARTITION || params.src !== 'about:blank') {
+      event.preventDefault();
+      return;
+    }
+    delete prefs.preload;
+    prefs.nodeIntegration = false;
+    prefs.nodeIntegrationInSubFrames = false;
+    prefs.contextIsolation = true;
+    prefs.sandbox = true;
+    prefs.webSecurity = true;
+    prefs.webviewTag = false;
+  });
+
+  win.webContents.on('did-attach-webview', (_event, contents) => {
+    guest = contents;
+    shownFor = '';
+    contents.setUserAgent(`${contents.getUserAgent()} ScoutDesktop/${app.getVersion()}`);
+    contents.on('destroyed', () => {
+      if (guest === contents) guest = null;
+    });
+    const tell = (payload) => {
+      if (!win.isDestroyed()) win.webContents.send('scout:web-tab', payload);
+    };
+    const guard = (event, url, _inPlace, isMainFrame) => {
+      if (isMainFrame === false) return; // page previews inside the page
+      const what = decide(url);
+      if (what === 'stay') return;
+      event.preventDefault();
+      if (what === 'outside') openOutside(url);
+      if (what === 'again') {
+        shownFor = '';
+        tell({signedOut: true});
+      }
+    };
+    contents.on('will-navigate', guard);
+    contents.on('will-redirect', guard);
+    contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+      if (isMainFrame) tell({tab: new URL(url).hash.slice(1).split('/')[0]});
+    });
+    contents.setWindowOpenHandler(({url}) => {
+      if (decide(url) !== 'block') openOutside(url);
+      return {action: 'deny'};
+    });
+  });
+}
+
+/** Shows one tab as the person signed in to the app, reloading only for another person or workspace. */
+async function open({token, tab, user, org} = {}) {
+  if (!guest || guest.isDestroyed()) return {ok: false, error: 'The page is still starting.'};
+  if (!token || !TABS.has(tab)) return {ok: false, error: 'Sign in first.'};
+  const key = `${user}:${org}`;
+  userId = String(user || '');
+  const onDashboard = () => guest && !guest.isDestroyed() && new URL(guest.getURL() || 'about:blank').pathname === '/dashboard';
+  if (key === shownFor && onDashboard()) {
+    await guest.executeJavaScript(
+        `if (!location.hash.startsWith('#${tab}')) location.hash = '${tab}'; undefined`);
+    return {ok: true};
+  }
+  try {
+    await guest.loadURL(`${SITE}/auth/app`, {
+      extraHeaders: 'Content-Type: application/x-www-form-urlencoded\nx-scout-app: 1',
+      postData: [{type: 'rawData', bytes: Buffer.from(new URLSearchParams({token, tab}).toString())}],
+    });
+  } catch (error) {
+    // ERR_ABORTED: a newer load replaced this one.
+    if (error?.code !== 'ERR_ABORTED') return {ok: false, error: 'Couldn’t reach scoutweb.one. Check your connection and try again.'};
+  }
+  if (!onDashboard()) return {ok: false, error: 'Couldn’t open your account just now. Try again.'};
+  shownFor = key;
+  return {ok: true};
+}
+
+/** Signing out of the app signs the page out too. */
+async function clear() {
+  shownFor = '';
+  userId = '';
+  if (guest && !guest.isDestroyed()) await guest.loadURL('about:blank').catch(() => undefined);
+  await session.fromPartition(PARTITION).clearStorageData();
+}
+
+module.exports = {prepare, open, clear, decide};
