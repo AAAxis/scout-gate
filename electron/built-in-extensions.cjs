@@ -27,7 +27,7 @@ const EXTENSIONS_ROOT = path.join(__dirname, '../extensions');
 const CAPTCHA_PLUGIN_ID = 'iomcoelgdkghlligeempdbfcaobodacg';
 
 // `key` matches a field of BuiltInExtensionToggles in src/types.ts, and the
-// `key` of an entry in src/data/extensionCatalog.ts's BUILT_IN_EXTENSIONS --
+// `key` of an entry in scout-web's lib/extensions.ts --
 // that string is the whole contract between this table and the card/toggle the
 // user actually sees, since main.cjs is CommonJS and cannot import the
 // TypeScript one.
@@ -101,7 +101,7 @@ const BUILT_IN_EXTENSIONS = [
     // has a cookie file assigned, and saving changes back to its cookie set.
     //
     // `cookie_manager` is the contract between this table, the card in
-    // src/data/extensionCatalog.ts and the org's saved built_in_extensions
+    // scout-web's lib/extensions.ts and the org's saved built_in_extensions
     // state -- renaming it would read as a missing key, fall back to
     // defaultEnabled, and silently discard every org's saved preference.
     configure: async (payload, extensionDir, deps) => {

@@ -1,5 +1,5 @@
 // Dialogs that add things to the shared library: the cookie-set picker, the
-// extension adder, the proxy-list importer and the bookmark importer. The
+// proxy-list importer and the bookmark importer. The
 // profile CSV importer used to live here too and now has its own file
 // (ImportProfilesModal.tsx) -- it grew a review table and a destination step,
 // which is more screen than the rest of this file put together.
@@ -9,7 +9,6 @@ import {BusyButton} from '../ui/BusyButton';
 import {CookieSetLabel} from '../ui/CookieSetLabel';
 import {Modal} from '../ui/Modal';
 import {parseBookmarkFile} from '../../lib/bookmarkImport';
-import {parseWebstoreExtensionId} from '../../lib/extensions';
 import {native} from '../../native';
 import {useAsyncAction} from '../../useAsyncAction';
 import {useWorkspace} from '../../workspace/WorkspaceProvider';
@@ -107,69 +106,6 @@ export function CookiePickerModal({search, onSearch, selectedId, onSelect, onClo
           );
         })}
       </div>
-    </Modal>
-  );
-}
-
-export function ExtensionAddModal({onClose}: {onClose: () => void}) {
-  const {toast, library} = useWorkspace();
-  const [link, setLink] = useState('');
-  const [name, setName] = useState('');
-
-  async function addFromLink() {
-    const webstoreId = parseWebstoreExtensionId(link);
-    if (!webstoreId) {
-      toast.setMessage('That doesn\'t look like a Chrome Web Store link or extension id.');
-      return;
-    }
-    if (await library.addExtensionFromWebStore(webstoreId, name)) {
-      onClose();
-    }
-  }
-
-  const submitOnEnter = (event: {key: string}) => {
-    if (event.key === 'Enter' && link.trim()) {
-      void addFromLink();
-    }
-  };
-
-  return (
-    <Modal
-      className="small-modal extension-add-modal"
-      onClose={onClose}
-      title="Add from link"
-      subtitle="Share a Chrome Web Store extension with the workspace."
-    >
-      <section className="extension-add-section">
-        <label className="field wide">
-          <span>Chrome Web Store link or extension ID</span>
-          <input
-            autoFocus
-            type="text"
-            placeholder="https://chromewebstore.google.com/detail/..."
-            value={link}
-            onChange={(event) => setLink(event.target.value)}
-            onKeyDown={submitOnEnter}
-          />
-        </label>
-        <label className="field wide">
-          <span>Name (optional)</span>
-          <input
-            type="text"
-            placeholder="Defaults to the extension id"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={submitOnEnter}
-          />
-        </label>
-        {/* Link only -- "Add from folder" is its own button on the tab now,
-            going straight to the OS picker with no dialog in between. */}
-        <div className="extension-add-actions">
-          <button disabled={!link.trim()} onClick={() => void addFromLink()}>
-            Add from link
-          </button>
-        </div>
-      </section>
     </Modal>
   );
 }

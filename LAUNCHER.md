@@ -54,7 +54,7 @@ pool of profiles, proxies and cookies. Schema in `../docs/data-model.md`.
 | `rows.ts` | Hand-written row types. There is no generated `database.types.ts` and the Supabase CLI is not installed here — keep these in step with `../supabase/migrations/`. |
 | `mappers.ts` | The **only** place row columns and `src/types.ts` shapes are translated. They genuinely differ: `checked_at`↔`last_checked_at`, `cookie_id`↔`cookie_set_id`, `start_url`↔`start_urls[]`, `command_line_switches` string↔`text[]`, `custom_statuses: string[]`↔rows. |
 | `errors.ts` | `describeDbError()` — turns `profile_limit_reached`, `seat_limit_reached` and the `*_id_fs_safe` CHECKs into sentences. |
-| `orgs.ts` | `listMyOrgs`, `getOrg`, `createOrg` (the `bootstrap_org` RPC), `updateBuiltInExtensions`, `currentOrgId` |
+| `orgs.ts` | `listMyOrgs`, `getOrg`, `createOrg` (the `bootstrap_org` RPC), `currentOrgId` |
 | `profiles.ts` | `list`, `create`, `replace`, `save`, `update`, `softDelete`, `restore`, `purge`, `purgeExpired` |
 | `profileNotes.ts` | `list`, `summaries`, `add`, `edit`, `remove`. A profile's note thread. Only the `summaries` view rides in `CloudState`; the threads are read on demand with a limit, like `runs.ts`. `edit`/`remove` return null/false rather than throwing when RLS refuses — a note is only its author's to change. |
 | `proxies.ts` | `list`, `upsert`, `remove`, `recordCheck` |
@@ -82,12 +82,10 @@ Three consequences worth knowing before changing anything here:
 - **No `updated_at` trigger exists** in the database. `profiles` and `cookie_sets` writes
   set it explicitly.
 - `built_in_extensions` lives on `organizations`, whose RLS UPDATE policy is
-  `is_org_member`, so every member can toggle them — the Extensions tab states the org-wide
-  blast radius rather than disabling the switches. What holds the entitlement line is the
+  `is_org_member`, and members write it through `set_built_in_extensions`. The website's Extensions page
+  does that; the app shows that page and rereads the switches after each change. What holds the entitlement line is the
   *column* grant, not the policy: `plan`, `seat_limit`, `profile_limit`,
   `automation_limit` and `billing_status` are not in it and are service-role only.
-  `db.orgs.updateBuiltInExtensions` still asks for the row back, because RLS filters rows
-  rather than erroring and a silently-reverting toggle is the failure worth catching.
 
 ### Roles
 

@@ -11,7 +11,7 @@ import {supabase} from '../supabase';
 import {newId} from './core';
 import type {WorkspaceCore} from './core';
 import type {
-  ScoutFolder, BuiltInExtensionToggles, SharedBookmark, SharedExtension,
+  ScoutFolder, SharedBookmark,
 } from '../types';
 
 export type LibraryActions = ReturnType<typeof useLibraryActions>;
@@ -204,116 +204,6 @@ export function useLibraryActions({data, toast}: WorkspaceCore) {
     return true;
   }
 
-  // ---- Shared extensions ----------------------------------------------
-
-  // Uploads the zipped folder to Supabase Storage so every team member can
-  // materialize their own local copy later (see main.cjs's
-  // materializeSharedExtension) -- cloud state only ever holds this public
-  // URL, never the extension's files directly.
-  async function addExtensionFromFolder(): Promise<boolean> {
-    if (!native?.selectExtensionFolder || !native?.zipExtensionFolder) {
-      toast.setMessage('Native folder picker is not available. Restart Scout Web and try again.');
-      return false;
-    }
-    const folderPath = await native.selectExtensionFolder();
-    if (!folderPath?.trim()) {
-      return false;
-    }
-    if (!supabase) {
-      toast.setMessage('Cloud sync is not configured, so this extension can only be shared with your team once it is.');
-      return false;
-    }
-    toast.setMessage('Uploading extension for your team…');
-    const zipped = await native.zipExtensionFolder(folderPath);
-    if (!zipped.ok || !zipped.base64) {
-      toast.setMessage(zipped.error || 'Failed to zip that extension folder.');
-      return false;
-    }
-    const id = newId();
-    const name = folderPath.trim().split('/').filter(Boolean).at(-1) || 'Extension';
-    let uploaded: {url: string; inline: boolean};
-    try {
-      uploaded = await db.extensions.uploadPackage(id, zipped.base64);
-    } catch (error) {
-      toast.setMessage(describeDbError(error, 'Upload failed.'));
-      return false;
-    }
-    const extension: SharedExtension = {id, name, source: 'local', storageUrl: uploaded.url};
-    const ok = await withDb((activeOrgId) =>
-      db.extensions.upsert(activeOrgId, extension,
-          uploaded.inline ? null : `shared-extensions/${id}.zip`));
-    if (!ok) {
-      return false;
-    }
-    patch.extensions((list) => [...list, extension]);
-    toast.setMessage(uploaded.inline ?
-      `${name} shared inline. Check the ${db.STORAGE_BUCKET} storage bucket for large extensions.` :
-      `${name} shared with your team`);
-    return true;
-  }
-
-  // Web Store extensions need no upload at all -- every team member
-  // downloads/unpacks the same published CRX directly from Google's own CDN
-  // the first time they launch a profile that uses it.
-  async function addExtensionFromWebStore(webstoreId: string, displayName: string): Promise<boolean> {
-    if (state.shared_extensions.some((extension) => extension.webstoreId === webstoreId)) {
-      toast.setMessage('That extension is already shared');
-      return false;
-    }
-    const extension: SharedExtension = {
-      id: webstoreId,
-      name: displayName.trim() || webstoreId,
-      source: 'webstore',
-      webstoreId,
-    };
-    if (!await withDb((activeOrgId) => db.extensions.upsert(activeOrgId, extension))) {
-      return false;
-    }
-    patch.extensions((list) => [...list, extension]);
-    toast.setMessage('Extension shared with your team');
-    return true;
-  }
-
-  async function removeExtension(id: string): Promise<boolean> {
-    if (!await withDb((activeOrgId) => db.extensions.remove(activeOrgId, id))) {
-      return false;
-    }
-    patch.extensions((list) => list.filter((extension) => extension.id !== id));
-    return true;
-  }
-
-  // The shared-extension counterpart of setBuiltInExtensionEnabled below.
-  // Written through the same upsert an edit uses rather than a narrow UPDATE:
-  // the row's other columns are already in hand, and upsert is the one path
-  // that knows (org_id, id) is the composite key.
-  async function setExtensionEnabled(id: string, enabled: boolean): Promise<boolean> {
-    const current = state.shared_extensions.find((extension) => extension.id === id);
-    if (!current) {
-      return false;
-    }
-    const next: SharedExtension = {...current, enabled};
-    if (!await withDb((activeOrgId) => db.extensions.upsert(activeOrgId, next))) {
-      return false;
-    }
-    patch.extensions((list) =>
-      list.map((extension) => (extension.id === id ? next : extension)));
-    return true;
-  }
-
-  // These toggles live on the organization, not on the individual user: flipping
-  // one changes what every colleague's profiles launch with. Any member may do
-  // it -- organizations_update is is_org_member -- which is why the Extensions
-  // tab states the blast radius rather than disabling the switches.
-  async function setBuiltInExtensionEnabled(
-      key: keyof BuiltInExtensionToggles, enabled: boolean): Promise<boolean> {
-    const next = {...state.built_in_extensions, [key]: enabled};
-    if (!await withDb((activeOrgId) => db.orgs.updateBuiltInExtensions(activeOrgId, next))) {
-      return false;
-    }
-    setState((current) => ({...current, built_in_extensions: next}));
-    return true;
-  }
-
   return {
     createFolder,
     saveFolder,
@@ -322,10 +212,5 @@ export function useLibraryActions({data, toast}: WorkspaceCore) {
     saveBookmark,
     importBookmarks,
     removeBookmark,
-    addExtensionFromFolder,
-    addExtensionFromWebStore,
-    removeExtension,
-    setExtensionEnabled,
-    setBuiltInExtensionEnabled,
   };
 }

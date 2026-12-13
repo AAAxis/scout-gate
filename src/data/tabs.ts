@@ -3,7 +3,7 @@ import {
 } from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 
-export type TabId = 'profiles' | 'proxies' | 'automations' | 'extensions' | 'phones' |
+export type TabId = 'profiles' | 'proxies' | 'automations' | 'phones' |
   'inbox' | 'integrations' | 'chat' | 'team';
 
 // The website's menu in the website's order, then what only the app has.
@@ -14,7 +14,7 @@ export const tabs: Array<{id: TabId; label: string; icon: LucideIcon}> = [
   {id: 'profiles', label: 'Agents', icon: Monitor},
   {id: 'proxies', label: 'Proxies', icon: Waypoints},
   {id: 'chat', label: 'New chat', icon: Sparkles},
-  // Two views: Integrations (the website's page) and browser extensions.
+  // Connected accounts and browser extensions, one page on the website.
   {id: 'integrations', label: 'Extensions', icon: Puzzle},
   // Shown to everyone rather than hidden behind the plan: a single-seat org gets
   // the upsell hero instead of a roster, which is how someone on Base finds out
@@ -30,6 +30,3 @@ export const tabs: Array<{id: TabId; label: string; icon: LucideIcon}> = [
 export const WEB_TABS: Partial<Record<TabId, 'scrapers' | 'inbox' | 'integrations'>> = {
   chat: 'scrapers', inbox: 'inbox', integrations: 'integrations',
 };
-
-// The menu item a tab belongs to: browser extensions are a view of Extensions.
-export const menuTab = (tab: TabId): TabId => (tab === 'extensions' ? 'integrations' : tab);

@@ -510,27 +510,6 @@ export function rowToExtension(row: SharedExtensionRow): SharedExtension {
   };
 }
 
-export function extensionToRow(
-    orgId: string, extension: SharedExtension,
-    storagePath?: string | null): Insert<SharedExtensionRow> {
-  const row: Insert<SharedExtensionRow> = {
-    id: extension.id,
-    org_id: orgId,
-    name: extension.name ?? null,
-    source: extension.source,
-    webstore_id: extension.webstoreId ?? null,
-    storage_url: extension.storageUrl ?? null,
-    enabled: extension.enabled !== false,
-  };
-  // Only written on upload: it is the object key a future cleanup pass needs to
-  // delete the zip from the bucket. Omitted on a plain row edit so an upsert
-  // never blanks it.
-  if (storagePath !== undefined) {
-    row.storage_path = storagePath;
-  }
-  return row;
-}
-
 // ---- shared bookmarks ---------------------------------------------------
 
 export function rowToBookmark(row: SharedBookmarkRow): SharedBookmark {

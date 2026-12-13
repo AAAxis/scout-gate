@@ -72,7 +72,3 @@ export const defaultCloudState: CloudState = {
   telegram_prefs: [],
   telegram_link: null,
 };
-
-// BUILT_IN_EXTENSIONS moved to data/extensionCatalog.ts, where it sits next to
-// the Web Store catalog the Discover view browses and to the artwork both
-// render.
