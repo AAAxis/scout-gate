@@ -80,6 +80,11 @@
       "category": "public.app-category.productivity",
       "icon": "assets/icons/launcher-light.icns",
       "hardenedRuntime": true,
+      "entitlements": "assets/entitlements.mac.plist",
+      "entitlementsInherit": "assets/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Scout Web listens only while you record a chat message with the microphone button."
+      },
       "gatekeeperAssess": false,
       "target": [
         "dmg",

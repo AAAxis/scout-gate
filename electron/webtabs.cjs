@@ -9,7 +9,7 @@
 // Sign-in: the app posts its access token to /auth/app, which gives the page a
 // web session of its own. The token travels in the request body, never in an
 // address.
-const {app, session, shell} = require('electron');
+const {app, session, shell, systemPreferences} = require('electron');
 
 const PARTITION = 'persist:scout-web';
 const TABS = new Set(['scrapers', 'inbox', 'integrations']);
@@ -53,11 +53,28 @@ function openOutside(raw) {
   void shell.openExternal(url.toString());
 }
 
+/** What the page may use: copying, and the microphone (never the camera) for the chat's voice button. */
+function mayUse(permission, from, media) {
+  if (permission === 'clipboard-sanitized-write') return true;
+  if (permission !== 'media' || media?.length !== 1 || media[0] !== 'audio') return false;
+  try {
+    return ORIGINS.has(new URL(from).origin);
+  } catch {
+    return false;
+  }
+}
+
 /** Locks down whatever the renderer asks to attach. */
 function prepare(win) {
   const ses = session.fromPartition(PARTITION);
-  ses.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'clipboard-sanitized-write'));
-  ses.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-sanitized-write');
+  ses.setPermissionRequestHandler((_wc, permission, done, details) => {
+    if (!mayUse(permission, details.requestingUrl, details.mediaTypes)) return done(false);
+    // macOS asks the person once, for the whole app.
+    if (permission !== 'media' || process.platform !== 'darwin') return done(true);
+    systemPreferences.askForMediaAccess('microphone').then(done, () => done(false));
+  });
+  ses.setPermissionCheckHandler((_wc, permission, origin, details) =>
+    mayUse(permission, origin, [details.mediaType]));
 
   // The page saves extension switches straight to the database, while agents
   // launch from the app's own copy: say when one was saved, so it is read again.
@@ -83,7 +100,7 @@ function prepare(win) {
   win.webContents.on('did-attach-webview', (_event, contents) => {
     guest = contents;
     shownFor = '';
-    contents.setUserAgent(`${contents.getUserAgent()} ScoutDesktop/${app.getVersion()}`);
+    contents.setUserAgent(`${contents.getUserAgent()} ScoutDesktop/${app.getVersion()} ScoutMic/1`);
     contents.on('destroyed', () => {
       if (guest === contents) guest = null;
     });
