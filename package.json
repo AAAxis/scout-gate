@@ -1,6 +1,6 @@
 {
   "name": "scout-web",
-  "version": "1.0.97",
+  "version": "1.0.98",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
