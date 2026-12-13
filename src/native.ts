@@ -317,6 +317,15 @@ export type IntegrationVerification = {
   checks: IntegrationCheck[];
 };
 
+/** What the website's AI wrote, checked there against the step schema. */
+export type AiAutomation = {
+  name: string;
+  description: string;
+  steps: Array<{id: string; type: string; label?: string} & Record<string, unknown>>;
+  parameters: Array<{name: string; label?: string; kind: 'text'; default?: string}>;
+  checks: string[];
+};
+
 type ScoutNative = {
   launchProfile(payload: LaunchProfilePayload, extraArgs?: string[]): Promise<{
     ok: boolean;
@@ -501,9 +510,9 @@ type ScoutNative = {
   onRecorderAction?(callback: (payload: {recordingId: string; action: RecordedAction; jpeg: string | null}) => void): () => void;
   onRecorderEnded?(callback: (payload: {recordingId: string; reason: string}) => void): () => void;
   // The website's pages in the app (electron/webtabs.cjs).
-  openWebTab?(payload: {token: string; tab: string; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
+  openWebTab?(payload: {token: string; tab: string; chat?: string | null; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
   clearWebTabs?(): Promise<void>;
-  onWebTab?(callback: (event: {tab?: string; signedOut?: boolean; extensionsChanged?: boolean}) => void): () => void;
+  onWebTab?(callback: (event: {tab?: string; chat?: string | null; signedOut?: boolean; extensionsChanged?: boolean}) => void): () => void;
   // Cloud Android phones (electron/phones.cjs): the website's /api/phones with
   // the session token, and a loopback ADB tunnel per phone.
   phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
@@ -511,6 +520,9 @@ type ScoutNative = {
   /** The website's /api/runners/mode: where the workspace's jobs run. */
   runnerApi?(payload: {method?: 'GET' | 'POST'; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;
+  /** The website's /api/automations/create. Charged only when an automation comes back. */
+  createAutomationWithAi?(payload: {token: string; text: string}):
+    Promise<{ok: boolean; status: number; body: {automation?: AiAutomation; message?: string} | null}>;
   openPhoneTunnel?(phoneId: string, url: string): Promise<{ok: true; port: number} | {ok: false; error: string}>;
   closePhoneTunnel?(phoneId: string): Promise<void>;
   phoneTunnels?(): Promise<Record<string, number>>;

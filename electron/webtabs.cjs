@@ -40,6 +40,12 @@ function decide(raw, origins = ORIGINS) {
   return /^\/(dashboard|auth\/app|checkout|api)(\/|$)/.test(url.pathname) ? 'stay' : 'outside';
 }
 
+/** The page's address for a tab: New chat can also name the chat to show. */
+function hashFor(tab, chat) {
+  const id = tab === 'scrapers' && /^[0-9a-f-]{36}$/i.test(chat || '') ? `/${chat}` : '';
+  return `#${tab}${id}`;
+}
+
 function openOutside(raw) {
   const url = new URL(raw);
   // The browser may be signed in to another account; the site checks it's the same one.
@@ -100,7 +106,9 @@ function prepare(win) {
     contents.on('will-navigate', guard);
     contents.on('will-redirect', guard);
     contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
-      if (isMainFrame) tell({tab: new URL(url).hash.slice(1).split('/')[0]});
+      if (!isMainFrame) return;
+      const [tab, chat] = new URL(url).hash.slice(1).split('/');
+      tell({tab, chat: chat || null});
     });
     contents.setWindowOpenHandler(({url}) => {
       if (decide(url) !== 'block') openOutside(url);
@@ -110,15 +118,14 @@ function prepare(win) {
 }
 
 /** Shows one tab as the person signed in to the app, reloading only for another person or workspace. */
-async function open({token, tab, user, org} = {}) {
+async function open({token, tab, chat, user, org} = {}) {
   if (!guest || guest.isDestroyed()) return {ok: false, error: 'The page is still starting.'};
   if (!token || !TABS.has(tab)) return {ok: false, error: 'Sign in first.'};
   const key = `${user}:${org}`;
   userId = String(user || '');
   const onDashboard = () => guest && !guest.isDestroyed() && new URL(guest.getURL() || 'about:blank').pathname === '/dashboard';
   if (key === shownFor && onDashboard()) {
-    await guest.executeJavaScript(
-        `if (!location.hash.startsWith('#${tab}')) location.hash = '${tab}'; undefined`);
+    await show(tab, chat);
     return {ok: true};
   }
   shownFor = '';
@@ -133,7 +140,13 @@ async function open({token, tab, user, org} = {}) {
   }
   if (!onDashboard()) return {ok: false, error: 'Couldn’t open your account just now. Try again.'};
   shownFor = key;
+  if (chat) await show(tab, chat);
   return {ok: true};
+}
+
+async function show(tab, chat) {
+  const hash = JSON.stringify(hashFor(tab, chat));
+  await guest.executeJavaScript(`if (location.hash !== ${hash}) location.hash = ${hash}; undefined`);
 }
 
 /** Signing out of the app signs the page out too. */
@@ -144,4 +157,4 @@ async function clear() {
   await session.fromPartition(PARTITION).clearStorageData();
 }
 
-module.exports = {prepare, open, clear, decide};
+module.exports = {prepare, open, clear, decide, hashFor};

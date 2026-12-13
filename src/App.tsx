@@ -12,11 +12,13 @@ import {ProxiesTab} from './components/tabs/ProxiesTab';
 import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
+import type {ChatRequest} from './components/tabs/WebTabs';
 import {TeamTab} from './components/tabs/TeamTab';
 import type {TeamView} from './components/tabs/TeamTab';
 import {AssignCookieSetModal} from './components/modals/AssignCookieSetModal';
 import {AutomationModal} from './components/modals/AutomationModal';
 import {ConnectorModal} from './components/modals/ConnectorModal';
+import {CreateWithAiModal} from './components/modals/CreateWithAiModal';
 import {RecordAutomationModal} from './components/modals/RecordAutomationModal';
 import {RunAutomationModal} from './components/modals/RunAutomationModal';
 import {RunLogModal} from './components/modals/RunLogModal';
@@ -67,6 +69,7 @@ import {
 } from './hooks/useBackgroundWork';
 import {useEditors} from './hooks/useEditors';
 import {useNewArrivals} from './hooks/useNewArrivals';
+import {useRecentChats} from './hooks/useRecentChats';
 import {useReleaseNotes, useResourceStatus, useUpdater} from './hooks/useNativeState';
 import {useSignIn} from './hooks/useSignIn';
 import {native} from './native';
@@ -100,6 +103,20 @@ export function App() {
   // of the same watermark that have to disagree for exactly one visit. See
   // src/lib/newSince.ts.
   const arrivals = useNewArrivals(activeTab);
+  // New chat: which chat was asked for here, and which one the page is showing.
+  const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
+  const [openChat, setOpenChat] = useState<string | null>(null);
+  const chats = useRecentChats(org.orgId, openChat);
+  const showChat = (id: string | null) => {
+    setChatRequest((last) => ({id, at: last.at + 1}));
+    setOpenChat(id);
+    setActiveTab('chat');
+  };
+  // Another workspace has its own chats.
+  useEffect(() => {
+    setChatRequest((last) => ({id: null, at: last.at + 1}));
+    setOpenChat(null);
+  }, [org.orgId]);
   // The two workspace dialogs the sidebar switcher opens. Held here with every
   // other dialog rather than inside the switcher, so the switcher stays a menu
   // and closing it does not unmount what it opened.
@@ -133,6 +150,7 @@ export function App() {
   // dialog has to carry which one this is rather than infer it.
   // The Record dialog (RecordAutomationModal), filed in this folder on create.
   const [recordOpen, setRecordOpen] = useState(false);
+  const [askAiOpen, setAskAiOpen] = useState(false);
   const [automationDraft, setAutomationDraft] =
     useState<{automation: ScoutAutomation; exists: boolean} | null>(null);
   // The connector being added or edited, on the automationDraft pattern and
@@ -392,11 +410,14 @@ export function App() {
         activeTab={activeTab}
         collapsed={railCollapsed}
         newCounts={arrivals.counts}
+        chats={chats}
+        openChat={openChat}
+        onChat={showChat}
         onCreateWorkspace={() => setCreatingWorkspace(true)}
         onLeaveWorkspace={() => setLeavingWorkspace(true)}
         onSettings={() => setSettingsOpen(true)}
         onSignOut={() => void signOut()}
-        onTab={setActiveTab}
+        onTab={(tab) => (tab === 'chat' ? showChat(null) : setActiveTab(tab))}
         // Not the updater form: it would put the localStorage write inside a
         // function React is free to call twice.
         onToggleCollapsed={() => {
@@ -430,7 +451,7 @@ export function App() {
             }
           }}
         />}
-        <WebTabs activeTab={activeTab} onTab={setActiveTab} />
+        <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} />
         {WEB_TABS[activeTab] ? null : data.loading ? (
           <LoadingState
             label="Loading cloud data"
@@ -684,6 +705,16 @@ export function App() {
           onClose={() => setConnectorDraft(null)}
         />
       )}
+      {askAiOpen && (
+        <CreateWithAiModal
+          folderId={automationFolderId && automationFolderId !== TRASH_FOLDER_ID ? automationFolderId : null}
+          onClose={() => setAskAiOpen(false)}
+          onCreated={(automation) => {
+            setAskAiOpen(false);
+            setAutomationDraft({automation, exists: true});
+          }}
+        />
+      )}
       {recordOpen && (
         <RecordAutomationModal
           folderId={automationFolderId && automationFolderId !== TRASH_FOLDER_ID ? automationFolderId : null}
@@ -912,6 +943,7 @@ export function App() {
               exists: false,
             })}
             onRecord={() => setRecordOpen(true)}
+            onCreateWithAi={() => setAskAiOpen(true)}
             onLoadExample={() => void loadExampleAutomation()}
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}

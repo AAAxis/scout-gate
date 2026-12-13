@@ -4818,6 +4818,7 @@ ipcMain.handle('scout:web-tab-open', async (_event, payload) => webtabs.open(pay
 ipcMain.handle('scout:web-tab-clear', async () => webtabs.clear());
 ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
+ipcMain.handle('scout:automation-create-ai', async (_event, payload) => phones.createAutomation(payload || {}));
 ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
 ipcMain.handle('scout:phone-tunnel-close', async (_event, {phoneId}) => phones.closeTunnel(phoneId));
 ipcMain.handle('scout:phone-tunnels', async () => phones.openTunnels());

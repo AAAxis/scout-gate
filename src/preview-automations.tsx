@@ -8,6 +8,7 @@
 import {StrictMode, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {AutomationModal} from './components/modals/AutomationModal';
+import {CreateWithAiModal} from './components/modals/CreateWithAiModal';
 import type {ScoutAutomation} from './types';
 import {AutomationsTab} from './components/tabs/AutomationsTab';
 import {WorkspaceProvider} from './workspace/WorkspaceProvider';
@@ -21,6 +22,7 @@ function Preview() {
   const [folderId, setFolderId] = useState('');
   // The editor itself, so the header EditorHead draws gets exercised on this
   // side too -- it is the dialog that pattern came from.
+  const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState<ScoutAutomation | null>(null);
   return (
     <WorkspaceProvider>
@@ -33,6 +35,7 @@ function Preview() {
           onEdit={(automation) => setEditing(automation)}
           onNew={() => {}}
           onRecord={() => {}}
+          onCreateWithAi={() => setAsking(true)}
           onLoadExample={() => {}}
           onCreateDemoProfile={() => {}}
           onRun={() => {}}
@@ -48,6 +51,10 @@ function Preview() {
           newIds={new Set(['a3'])}
         />
       </main>
+      {asking && <CreateWithAiModal folderId={null} onClose={() => setAsking(false)} onCreated={(automation) => {
+        setAsking(false);
+        setEditing(automation);
+      }} />}
       {editing && (
         <AutomationModal
           automation={editing}

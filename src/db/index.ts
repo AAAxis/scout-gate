@@ -23,6 +23,7 @@ export * as cookieSets from './cookieSets';
 export * as desktopDevices from './desktopDevices';
 export * as extensions from './extensions';
 export * as folders from './folders';
+export * as leadChats from './leadChats';
 export * as leadJobs from './leadJobs';
 export * as runners from './runners';
 export * as notifications from './notifications';
