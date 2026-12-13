@@ -17,13 +17,9 @@
   min-height: 0;
 }
 
-/* Integrations: below the Extensions title and its views, edge to edge. */
+/* Extensions: below its title, edge to edge. */
 .web-tabs.is-view {
   margin: 0 -24px -24px;
-}
-
-.extension-views {
-  flex: none;
 }
 
 .web-tabs.is-away {

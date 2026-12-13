@@ -94,20 +94,6 @@ export function IntegrationMark({integration, size = 20}: {integration: Integrat
 // is black-on-transparent line art and would disappear on the dark theme's
 // raised surface. Store icons are full-colour and stay images.
 // The card's own heading carries the name, so every branch here is decorative.
-export function ExtensionMark({logo, tint}: {logo?: string; tint?: boolean}) {
-  if (tint) {
-    return <span aria-hidden="true" className="extension-mark is-scout" />;
-  }
-  if (logo) {
-    return <img alt="" className="extension-mark" src={logo} />;
-  }
-  return (
-    <span aria-hidden="true" className="extension-mark is-fallback">
-      <Puzzle size={20} strokeWidth={1.75} />
-    </span>
-  );
-}
-
 // Google's mark, inline. Lucide has no brand icons and their guidelines require
 // the official four-colour G on a sign-in button.
 export function GoogleMark() {

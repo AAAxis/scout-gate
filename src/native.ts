@@ -503,7 +503,7 @@ type ScoutNative = {
   // The website's pages in the app (electron/webtabs.cjs).
   openWebTab?(payload: {token: string; tab: string; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
   clearWebTabs?(): Promise<void>;
-  onWebTab?(callback: (event: {tab?: string; signedOut?: boolean}) => void): () => void;
+  onWebTab?(callback: (event: {tab?: string; signedOut?: boolean; extensionsChanged?: boolean}) => void): () => void;
   // Cloud Android phones (electron/phones.cjs): the website's /api/phones with
   // the session token, and a loopback ADB tunnel per phone.
   phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
@@ -620,22 +620,8 @@ type ScoutNative = {
   onResourceState?(callback: (state: ResourceState) => void): () => void;
   getApiStatus?(): Promise<ApiState>;
   onApiState?(callback: (state: ApiState) => void): () => void;
-  selectExtensionFolder?(): Promise<string | null>;
-  zipExtensionFolder?(folderPath: string): Promise<{ok: boolean; base64?: string; error?: string}>;
-  // Downloads a built-in whose files are not vendored in extensions/ (currently
-  // CaptchaPlugin alone, ~56 MB). Resolves {ok:false} instead of throwing so the
-  // caller can leave the org's toggle off and surface the reason.
-  installBuiltInExtension?(
-    key: keyof BuiltInExtensionToggles,
-  ): Promise<{ok: boolean; error?: string; alreadyInstalled?: boolean}>;
-  // Which of those this machine has on disk. The toggle is org-wide but the
-  // bytes are local, so a card needs both to know what to offer.
-  builtInExtensionStatus?(): Promise<{installed: Partial<Record<string, boolean>>}>;
   // Picks up anything a teammate enabled on their own machine.
   catchUpBuiltInExtensions?(toggles: BuiltInExtensionToggles | undefined): Promise<{ok: boolean}>;
-  onBuiltInDownloadProgress?(
-    callback: (payload: {key: string; receivedBytes: number; totalBytes: number}) => void,
-  ): () => void;
   selectCookieFile?(): Promise<CookieFileSelection | null>;
   // Several at once, for the cookie import dialog. Null when the picker was
   // cancelled; never an empty array.

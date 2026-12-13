@@ -95,8 +95,6 @@ export function useCloudData(orgId: string | null, toast: Toast) {
       setState((current) => ({...current, automation_folders: fn(current.automation_folders)})),
     cookies: (fn: (list: ScoutCookie[]) => ScoutCookie[]) =>
       setState((current) => ({...current, cookies: fn(current.cookies)})),
-    extensions: (fn: (list: SharedExtension[]) => SharedExtension[]) =>
-      setState((current) => ({...current, shared_extensions: fn(current.shared_extensions)})),
     bookmarks: (fn: (list: SharedBookmark[]) => SharedBookmark[]) =>
       setState((current) => ({...current, shared_bookmarks: fn(current.shared_bookmarks)})),
     automations: (fn: (list: ScoutAutomation[]) => ScoutAutomation[]) =>

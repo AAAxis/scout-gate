@@ -1,5 +1,5 @@
 import type {
-  ScoutOrg, BuiltInExtensionToggles, OrgMembership, OrgRole, OrgType,
+  ScoutOrg, OrgMembership, OrgRole, OrgType,
 } from '../types';
 import {optionalClient, raise, requireClient} from './client';
 import {rowToOrg} from './mappers';
@@ -113,8 +113,7 @@ export async function createOrg(name?: string): Promise<string> {
 // role.
 //
 // The one column a member may still write is built_in_extensions, through the
-// RPC below -- a policy cannot be scoped to a column, so the exception had to
-// become a function.
+// set_built_in_extensions RPC, which the website's Extensions page calls.
 //
 // The .select('id') is the same guard updateProfile and the website's
 // saveOrgProfile carry, and it was the one writer here missing it: RLS filters
@@ -150,30 +149,6 @@ export async function setTelegramBot(
   if (!data || data.length === 0) {
     throw new Error('Could not save the bot. Only the workspace owner can.');
   }
-}
-
-// The one org-wide setting any member may change, and the only reason it needs
-// a function of its own.
-//
-// A bundled extension is a shared runtime setting rather than branding, and the
-// Extensions tab has let every member toggle one since it shipped. When
-// 20260808000000 narrowed organizations_update to is_org_owner it took this
-// along with it, because an RLS policy cannot be scoped to a column -- so the
-// exception moved into set_built_in_extensions, which checks is_org_member and
-// raises rather than filtering.
-//
-// Raising is the point. The direct UPDATE this replaces needed a .select('id')
-// to notice it had changed nothing, because RLS filters rows instead of
-// erroring; a toggle that flips locally and reverts on the next load is the
-// failure mode that guard existed for. The RPC has no such shape to get wrong.
-export async function updateBuiltInExtensions(
-    orgId: string, value: BuiltInExtensionToggles): Promise<void> {
-  const client = requireClient();
-  const {error} = await client.rpc('set_built_in_extensions', {
-    p_org: orgId,
-    p_value: value,
-  });
-  raise(error, 'orgs.updateBuiltInExtensions');
 }
 
 // Who the workspace belongs to. Written by the setup prompt on first run and by
