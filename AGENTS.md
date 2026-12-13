@@ -669,7 +669,7 @@ This app runs the queue -- there is no separate bridge process.
   profile → open it → search → `leads` upsert on `(org_id, dedupe_key)` ignoring
   duplicates → job `done` with the count of NEW leads, or `failed` with a
   sentence. Jobs this install left `running` for >5 min are failed on start.
-- Profile per network: Settings → Lead finder (localStorage, per org, per
+- Profile per network: Settings → General (localStorage, per org, per
   device), else the first profile whose name or tags mention the network
   (`src/lib/leadProfiles.ts`). Never "any profile".
 - Opening the profile is the automation-run path: reuse a debuggable window, or
