@@ -1,6 +1,7 @@
 // The persistent chrome: the sidebar rail, the topbar, and the corner toasts.
 import {useEffect, useRef, useState} from 'react';
 import {PanelLeftClose, PanelLeftOpen, Search, X} from 'lucide-react';
+import {ChatList} from './ChatList';
 import {InboxBell} from './InboxBell';
 import {WorkspaceSwitcher} from './WorkspaceSwitcher';
 import {tabs} from '../data/tabs';
@@ -12,7 +13,7 @@ import type {SidebarFigures} from '../hooks/useSidebarFigures';
 import type {ResourceState, UpdateState} from '../native';
 
 export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorkspace, onLeaveWorkspace,
-  collapsed, onToggleCollapsed, newCounts, chats = [], openChat = null, onChat, figures, onCredits}: {
+  collapsed, onToggleCollapsed, newCounts, chats = [], openChat = null, onChat, chatError, onMoveChat, onDeleteChat, figures, onCredits}: {
   activeTab: TabId;
   onTab: (tab: TabId) => void;
   onSettings: () => void;
@@ -35,6 +36,10 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
   /** The one New chat is showing. */
   openChat?: string | null;
   onChat?: (id: string) => void;
+  /** Why the last move or delete didn't work. */
+  chatError?: string | null;
+  onMoveChat?: (id: string, to: number) => void;
+  onDeleteChat?: (chat: ChatTitle) => void;
   /** Credits left and new leads, as in the website's menu. */
   figures?: SidebarFigures;
   onCredits?: () => void;
@@ -169,21 +174,15 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
       {!collapsed && foundChats.length > 0 && (
         <nav aria-labelledby="recent-chats" className="recent-chats">
           <h2 id="recent-chats">Recent chats</h2>
-          {foundChats.map((chat) => {
-            const open = activeTab === 'chat' && openChat === chat.id;
-            return (
-              <button
-                aria-current={open ? 'page' : undefined}
-                className={open ? 'active' : ''}
-                key={chat.id}
-                onClick={() => onChat?.(chat.id)}
-                title={chat.title || undefined}
-                type="button"
-              >
-                <span>{chat.title || 'New chat'}</span>
-              </button>
-            );
-          })}
+          <ChatList
+            chats={foundChats}
+            onDelete={onDeleteChat}
+            // A place among the matches isn't a place in the list.
+            onMove={term ? undefined : onMoveChat}
+            onOpen={(id) => onChat?.(id)}
+            openId={activeTab === 'chat' ? openChat : null}
+          />
+          {chatError && <p className="recent-chats-error" role="alert">{chatError}</p>}
         </nav>
       )}
       {!collapsed && wallet && (

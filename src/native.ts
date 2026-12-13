@@ -523,6 +523,8 @@ type ScoutNative = {
   /** The website's /api/automations/create. Charged only when an automation comes back. */
   createAutomationWithAi?(payload: {token: string; text: string}):
     Promise<{ok: boolean; status: number; body: {automation?: AiAutomation; message?: string} | null}>;
+  // Deletes a chat on the website (electron/phones.cjs), which also removes its pages and pictures.
+  deleteChat?(payload: {id: string; token: string}): Promise<{ok: boolean; status: number; body: {error?: string}}>;
   openPhoneTunnel?(phoneId: string, url: string): Promise<{ok: true; port: number} | {ok: false; error: string}>;
   closePhoneTunnel?(phoneId: string): Promise<void>;
   phoneTunnels?(): Promise<Record<string, number>>;
