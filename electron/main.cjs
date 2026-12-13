@@ -4610,7 +4610,7 @@ ipcMain.handle('scout:start-automation-run', async (_event, payload) => {
                 connector,
                 message: rich ?
                   automationNotify.composeFinishTelegram(record) :
-                  `${title}\n${body}`,
+                  automationNotify.composeFinishPlain(record),
                 subject: title,
                 parseMode: rich ? 'HTML' : undefined,
               });

@@ -5,6 +5,7 @@
 import {describe, expect, it} from 'vitest';
 import {
   composeFinishMessage,
+  composeFinishPlain,
   composeFinishTelegram,
   shouldNotify,
 } from '../../electron/automation/notify.cjs';
@@ -183,5 +184,56 @@ describe('composeFinishTelegram', () => {
     const html = composeFinishTelegram(record({status: 'exploded'}));
     expect(html.startsWith('ℹ️')).toBe(true);
     expect(html).toContain('exploded');
+  });
+});
+
+// The automation's own words, left in a variable named run_summary.
+describe('run_summary', () => {
+  const vars = {run_summary: [
+    'Saved 1 new lead to Notion',
+    {text: 'Dana <Cohen> & co', url: 'https://app.notion.com/p/1?a=1&b="2'},
+    {text: 'Open the Notion table', url: 'https://app.notion.com/p/table'},
+  ]};
+
+  it('puts every line and link in the Telegram message, escaped', () => {
+    expect(composeFinishTelegram(record({vars}))).toBe(
+        '✅ <b>Nightly scrape finished</b>\nFinished in 42s on Amazon-3.\n\n' +
+        'Saved 1 new lead to Notion\n' +
+        '<a href="https://app.notion.com/p/1?a=1&amp;b=&quot;2">Dana &lt;Cohen&gt; &amp; co</a>\n' +
+        '<a href="https://app.notion.com/p/table">Open the Notion table</a>');
+  });
+
+  it('keeps the bell to the headline and spells links out for plain connectors', () => {
+    expect(composeFinishMessage(record({vars})).body)
+        .toBe('Finished in 42s on Amazon-3. Saved 1 new lead to Notion');
+    expect(composeFinishPlain(record({vars})))
+        .toContain('\nOpen the Notion table: https://app.notion.com/p/table');
+  });
+
+  it('takes a plain string, and changes nothing when there is none', () => {
+    expect(composeFinishTelegram(record({vars: {run_summary: 'No new leads'}})))
+        .toContain('\n\nNo new leads');
+    for (const value of [undefined, null, '', [], {}, [null, {url: 'https://x.y'}]]) {
+      expect(composeFinishTelegram(record({vars: {run_summary: value}})))
+          .toBe(composeFinishTelegram(record()));
+    }
+  });
+
+  it('still reports what was saved when the run then failed', () => {
+    const html = composeFinishTelegram(record({status: 'failed', error: 'boom', vars}));
+    expect(html).toContain('<pre>boom</pre>\n\nSaved 1 new lead');
+  });
+
+  it('drops links that are not http(s)', () => {
+    const html = composeFinishTelegram(record({
+      vars: {run_summary: [{text: 'x', url: 'javascript:alert(1)'}]}}));
+    expect(html).not.toContain('<a');
+  });
+
+  it('stays under the Telegram limit without cutting a tag', () => {
+    const line = {text: '<'.repeat(200), url: `https://x.y/${'a'.repeat(400)}`};
+    const html = composeFinishTelegram(record({vars: {run_summary: Array(50).fill(line)}}));
+    expect(html.length).toBeLessThan(4096);
+    expect(html.match(/<a /g)?.length).toBe(html.match(/<\/a>/g)?.length);
   });
 });

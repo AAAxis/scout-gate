@@ -135,12 +135,72 @@ function describeFinish(record) {
   }
 }
 
+// What the automation itself says it did, in the reader's terms: "Saved 3 new
+// leads to Notion", each with a link. The run record only knows status and
+// duration, so a run that did its job and one that found nothing otherwise
+// read the same.
+//
+// An automation opts in by leaving a variable named run_summary behind: a
+// string, or a list whose entries are strings or {text, url}. It is read off
+// the sealed record, so a `secret` parameter is already masked. Page text ends
+// up in here, hence the caps, and only http(s) links are kept.
+const SUMMARY_LINES = 30;
+const SUMMARY_TEXT = 200;
+const SUMMARY_URL = 500;
+
+function summaryLines(record) {
+  const value = record.vars && record.vars.run_summary;
+  const list = Array.isArray(value) ? value : value ? [value] : [];
+  const lines = [];
+  for (const entry of list) {
+    const raw = entry && typeof entry === 'object' ? entry : {text: entry};
+    const text = String(raw.text ?? '').replace(/\s+/g, ' ').trim().slice(0, SUMMARY_TEXT);
+    const url = /^https?:\/\/\S+$/i.test(raw.url) && raw.url.length <= SUMMARY_URL ? raw.url : '';
+    if (text) {
+      lines.push({text, url});
+    }
+    if (lines.length === SUMMARY_LINES) {
+      break;
+    }
+  }
+  return lines;
+}
+
+// Telegram refuses a message over 4096 characters, and cutting markup mid-tag
+// is refused too -- so whole lines are kept until the budget runs out.
+const TELEGRAM_BUDGET = 3900;
+
+function fitLines(lines, used) {
+  let left = TELEGRAM_BUDGET - used;
+  const kept = [];
+  for (const line of lines) {
+    left -= line.length + 1;
+    if (left < 0) {
+      break;
+    }
+    kept.push(line);
+  }
+  return kept;
+}
+
 // {title, body} for the plain-text deliveries of one finished run: the OS
 // notification, the bell row and every connector that has no rich text, all
 // from one place so they can never tell three stories.
 function composeFinishMessage(record) {
   const {title, lead, trail, error} = describeFinish(record);
-  return {title, body: `${lead}${error ? `: ${error}` : ''}${trail}`};
+  // Only the headline of the summary: this is also the bell row and the
+  // desktop notification, where a list of links is noise.
+  const [headline] = summaryLines(record);
+  const sentence = `${lead}${error ? `: ${error}` : ''}${trail}`;
+  return {title, body: headline ? `${sentence} ${headline.text}` : sentence};
+}
+
+// The whole message for a connector without rich text (Slack, email...), with
+// every summary line and its link spelled out.
+function composeFinishPlain(record) {
+  const {title, lead, trail, error} = describeFinish(record);
+  const summary = summaryLines(record).map(({text, url}) => url ? `${text}: ${url}` : text);
+  return [title, `${lead}${error ? `: ${error}` : ''}${trail}`, ...summary].join('\n');
 }
 
 // Telegram's HTML mode is the smallest of the three parse modes to get right:
@@ -170,11 +230,18 @@ function escapeHtml(text) {
 // likely to carry an angle bracket.
 function composeFinishTelegram(record) {
   const {title, lead, trail, error} = describeFinish(record);
-  return `${statusEmoji(record.status)} <b>${escapeHtml(title)}</b>\n` +
+  const message = `${statusEmoji(record.status)} <b>${escapeHtml(title)}</b>\n` +
     // `trail` is empty exactly when the plain text ends on the error's colon;
     // with the error lifted out, the sentence needs its full stop back.
     escapeHtml(`${lead}${trail || '.'}`) +
     (error ? `\n<pre>${escapeHtml(error)}</pre>` : '');
+  const summary = fitLines(
+      summaryLines(record).map(({text, url}) =>
+        url ? `<a href="${escapeHtml(url).replace(/"/g, '&quot;')}">${escapeHtml(text)}</a>` : escapeHtml(text)),
+      message.length + 1);
+  return summary.length > 0 ? `${message}\n\n${summary.join('\n')}` : message;
 }
 
-module.exports = {composeFinishMessage, composeFinishTelegram, escapeHtml, shouldNotify, statusEmoji};
+module.exports = {
+  composeFinishMessage, composeFinishPlain, composeFinishTelegram, escapeHtml, shouldNotify, statusEmoji,
+};
