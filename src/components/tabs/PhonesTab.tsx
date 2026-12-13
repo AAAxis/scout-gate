@@ -100,6 +100,7 @@ export function PhonesTab() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [text, setText] = useState('');
+  const [android, setAndroid] = useState('13');
   const tunnelsRef = useRef(tunnels);
   tunnelsRef.current = tunnels;
 
@@ -141,7 +142,7 @@ export function PhonesTab() {
 
   const create = async () => {
     setBusy('new');
-    const res = await api('POST', '', {android: '13'});
+    const res = await api('POST', '', {android});
     if (!res.ok) setError(res.body?.message || 'Could not add the hardware.');
     setBusy(null);
     void load();
@@ -183,9 +184,14 @@ export function PhonesTab() {
 
   const full = phones !== null && phones.length >= limit;
   const newButton = limit > 0 && (
-    <button className="primary" disabled={busy === 'new' || full} onClick={() => void create()} type="button">
-      <Plus size={14} /> {busy === 'new' ? 'Adding…' : 'Add hardware'}
-    </button>
+    <span className="hardware-new">
+      <select aria-label="Android version" onChange={(event) => setAndroid(event.target.value)} value={android}>
+        {['13', '12', '11'].map((version) => <option key={version} value={version}>Android {version}</option>)}
+      </select>
+      <button className="primary" disabled={busy === 'new' || full} onClick={() => void create()} type="button">
+        <Plus size={14} /> {busy === 'new' ? 'Adding…' : 'Add hardware'}
+      </button>
+    </span>
   );
 
   if (selected !== 'machine' && !phone) {

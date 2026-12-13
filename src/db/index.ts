@@ -15,11 +15,13 @@
 // before the recipient has chosen which of their workspaces to put it in, so
 // there is no org to filter on until they accept.
 export * as account from './account';
+export * as actorPrompts from './actorPrompts';
 export * as automationStars from './automationStars';
 export * as automations from './automations';
 export * as bookmarks from './bookmarks';
 export * as connectors from './connectors';
 export * as cookieSets from './cookieSets';
+export * as credits from './credits';
 export * as desktopDevices from './desktopDevices';
 export * as extensions from './extensions';
 export * as folders from './folders';

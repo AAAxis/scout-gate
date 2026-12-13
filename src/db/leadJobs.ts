@@ -208,3 +208,18 @@ export async function addStep(
   });
   raise(error, 'leadJobs.addStep');
 }
+
+// Leads found and not archived: the website's count next to New chat.
+export async function countNewLeads(orgId: string): Promise<number> {
+  const client = optionalClient();
+  if (!client) {
+    return 0;
+  }
+  const {count, error} = await client
+      .from('leads' as never)
+      .select('id', {count: 'exact', head: true})
+      .eq('org_id', orgId)
+      .eq('status', 'new');
+  raise(error, 'leadJobs.countNewLeads');
+  return count ?? 0;
+}

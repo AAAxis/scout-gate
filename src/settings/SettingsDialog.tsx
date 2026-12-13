@@ -199,7 +199,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {active === 'account' && (
               <AccountSection
                 onMessage={toast.setMessage}
-                onOpenSite={props.onOpenSite}
                 onRenameOrg={renameOrg}
                 onSignOut={props.onSignOut}
               />

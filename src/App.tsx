@@ -20,6 +20,7 @@ import {CreateWithAiModal} from './components/modals/CreateWithAiModal';
 import {RecordAutomationModal} from './components/modals/RecordAutomationModal';
 import {RunAutomationModal} from './components/modals/RunAutomationModal';
 import {RunLogModal} from './components/modals/RunLogModal';
+import type {RunView} from './components/modals/RunLogModal';
 import {CookieSetModal} from './components/modals/CookieSetModal';
 import {
   AutomationDeleteModal, ProfileDeleteModal, ProxyDeleteModal, ErrorModal,
@@ -69,6 +70,7 @@ import {
 import {useEditors} from './hooks/useEditors';
 import {useNewArrivals} from './hooks/useNewArrivals';
 import {useRecentChats} from './hooks/useRecentChats';
+import {useSidebarFigures} from './hooks/useSidebarFigures';
 import {useReleaseNotes, useResourceStatus, useUpdater} from './hooks/useNativeState';
 import {useSignIn} from './hooks/useSignIn';
 import {native} from './native';
@@ -106,6 +108,8 @@ export function App() {
   const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
   const [openChat, setOpenChat] = useState<string | null>(null);
   const chats = useRecentChats(org.orgId, openChat);
+  // Leaving New chat is when searches and leads have just moved these.
+  const figures = useSidebarFigures(org.orgId, `${activeTab}:${openChat}`);
   const showChat = (id: string | null) => {
     setChatRequest((last) => ({id, at: last.at + 1}));
     setOpenChat(id);
@@ -158,6 +162,11 @@ export function App() {
   const [connectorDraft, setConnectorDraft] =
     useState<{connector: ScoutConnector; exists: boolean} | null>(null);
   const [historyFor, setHistoryFor] = useState<ScoutAutomation | null>(null);
+  const [historyView, setHistoryView] = useState<RunView>('log');
+  const showHistory = (automation: ScoutAutomation, view: RunView = 'log') => {
+    setHistoryView(view);
+    setHistoryFor(automation);
+  };
   // The automation whose delete confirmation is open. Beside automationDraft
   // rather than in useEditors because only the editor raises it -- the card in
   // the grid has no Delete any more.
@@ -410,6 +419,11 @@ export function App() {
         collapsed={railCollapsed}
         newCounts={arrivals.counts}
         chats={chats}
+        figures={figures}
+        onCredits={() => {
+          setSettingsSection('plan');
+          setSettingsOpen(true);
+        }}
         openChat={openChat}
         onChat={showChat}
         onCreateWorkspace={() => setCreatingWorkspace(true)}
@@ -445,7 +459,7 @@ export function App() {
             const automation = data.state.automations.find(
                 (item) => item.id === automationId);
             if (automation) {
-              setHistoryFor(automation);
+              showHistory(automation);
             } else {
               setActiveTab('automations');
             }
@@ -801,7 +815,7 @@ export function App() {
         />
       )}
       {historyFor && (
-        <RunLogModal automation={historyFor} onClose={() => setHistoryFor(null)} />
+        <RunLogModal automation={historyFor} initialView={historyView} onClose={() => setHistoryFor(null)} />
       )}
       {runningAutomation && (
         <RunAutomationModal
@@ -951,7 +965,8 @@ export function App() {
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}
             onRun={setRunningAutomation}
-            onHistory={setHistoryFor}
+            onHistory={(automation) => showHistory(automation)}
+            onResults={(automation) => showHistory(automation, 'results')}
             onShare={setSharing}
             onOpenSite={openAccountPage}
             onNewConnector={() => setConnectorDraft({

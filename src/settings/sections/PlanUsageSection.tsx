@@ -17,6 +17,7 @@ import {useOrg} from '../../org';
 import {hasUpgrade, isPlanKey, PLANS, planLabel, planPrice, showsPlanPicker} from '../../plans';
 import type {ScoutOrg} from '../../types';
 import {SettingsGroup, SettingsRow} from '../rows';
+import {CreditsGroup} from './CreditsGroup';
 
 type Props = {
   onOpenSite: (pathname: string) => void;
@@ -59,12 +60,14 @@ export function PlanUsageSection({onOpenSite, onOpenPlans}: Props) {
                 {onFreePlan ? 'See plans' : 'Upgrade plan'}
               </button>
             )}
-            <button className="ghost" onClick={() => onOpenSite('/dashboard')} type="button">
+            <button className="ghost" onClick={() => onOpenSite('/dashboard#subscription')} type="button">
               <ExternalLink size={15} /> Manage billing
             </button>
           </div>
         </div>
       </SettingsGroup>
+
+      <CreditsGroup orgId={org.orgId} onBuy={() => onOpenSite('/dashboard#subscription')} />
 
       <IncludedGroup org={org.org} plan={plan} />
 
@@ -74,7 +77,7 @@ export function PlanUsageSection({onOpenSite, onOpenPlans}: Props) {
           icon={<Receipt size={16} strokeWidth={1.75} />}
           description="Invoices and your payment method live in the web dashboard."
         >
-          <button className="ghost" onClick={() => onOpenSite('/dashboard')} type="button">
+          <button className="ghost" onClick={() => onOpenSite('/dashboard#subscription')} type="button">
             <ExternalLink size={15} /> Open dashboard
           </button>
         </SettingsRow>

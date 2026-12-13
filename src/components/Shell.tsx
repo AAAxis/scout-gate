@@ -1,5 +1,6 @@
 // The persistent chrome: the sidebar rail, the topbar, and the corner toasts.
-import {PanelLeftClose, PanelLeftOpen, X} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
+import {PanelLeftClose, PanelLeftOpen, Search, X} from 'lucide-react';
 import {InboxBell} from './InboxBell';
 import {WorkspaceSwitcher} from './WorkspaceSwitcher';
 import {tabs} from '../data/tabs';
@@ -7,10 +8,11 @@ import {native} from '../native';
 import type {ReactNode} from 'react';
 import type {TabId} from '../data/tabs';
 import type {ChatTitle} from '../db/leadChats';
+import type {SidebarFigures} from '../hooks/useSidebarFigures';
 import type {ResourceState, UpdateState} from '../native';
 
 export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorkspace, onLeaveWorkspace,
-  collapsed, onToggleCollapsed, newCounts, chats = [], openChat = null, onChat}: {
+  collapsed, onToggleCollapsed, newCounts, chats = [], openChat = null, onChat, figures, onCredits}: {
   activeTab: TabId;
   onTab: (tab: TabId) => void;
   onSettings: () => void;
@@ -33,8 +35,41 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
   /** The one New chat is showing. */
   openChat?: string | null;
   onChat?: (id: string) => void;
+  /** Credits left and new leads, as in the website's menu. */
+  figures?: SidebarFigures;
+  onCredits?: () => void;
 }) {
-  const rail = tabs;
+  const [find, setFind] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const focusSearch = useRef(false);
+  // The box is only there when the rail is open.
+  const term = collapsed ? '' : find.trim().toLowerCase();
+  const rail = tabs.filter((tab) => tab.label.toLowerCase().includes(term));
+  const foundChats = chats.filter((chat) => (chat.title || 'New chat').toLowerCase().includes(term));
+
+  // Cmd+K / Ctrl+K, as on the website. Not from under an open dialog.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('.modal-backdrop')) return;
+      event.preventDefault();
+      if (collapsed) {
+        focusSearch.current = true;
+        onToggleCollapsed();
+      } else {
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [collapsed, onToggleCollapsed]);
+  useEffect(() => {
+    if (!collapsed && focusSearch.current) searchRef.current?.focus();
+    focusSearch.current = false;
+  }, [collapsed]);
+
+  const wallet = figures?.wallet;
+  const left = wallet ? wallet.monthly + wallet.extra : 0;
+  const whole = wallet ? wallet.monthlyGrant + wallet.extra : 0;
   return (
     <aside className="sidebar">
       {/* The mark alone -- the window title already says "Scout Web Launcher", so
@@ -77,9 +112,27 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
           </>
         )}
       </div>
+      {!collapsed && (
+        <label className="sidebar-search">
+          <Search aria-hidden="true" size={14} />
+          <input
+            aria-label="Search the menu and your chats"
+            onChange={(event) => setFind(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setFind('');
+            }}
+            placeholder="Search…"
+            ref={searchRef}
+            value={find}
+          />
+          <kbd>{/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
+        </label>
+      )}
       <nav>
         {rail.map((tab) => {
-          const added = newCounts?.[tab.id] || 0;
+          const leads = tab.id === 'chat' ? figures?.newLeads || 0 : 0;
+          const added = leads || newCounts?.[tab.id] || 0;
+          const most = leads ? 999 : 9;
           return (
             <button
               aria-current={activeTab === tab.id ? 'page' : undefined}
@@ -91,7 +144,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
               // The count joins the label rather than the title, for both of the
               // same reasons: a title would not be read out, and collapsed the
               // title is the only thing naming the tab at all.
-              aria-label={added ? `${tab.label}, ${added} added since you last looked` : tab.label}
+              aria-label={leads ? `${tab.label}, ${leads} new leads` : added ? `${tab.label}, ${added} added since you last looked` : tab.label}
               className={activeTab === tab.id ? 'active' : ''}
               key={tab.id}
               onClick={() => onTab(tab.id)}
@@ -105,17 +158,18 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
                 * aria-hidden because the button's own aria-label already says
                 * the number in a sentence. */}
               {added > 0 && (
-                <span aria-hidden="true" className="nav-count">{added > 9 ? '9+' : added}</span>
+                <span aria-hidden="true" className="nav-count">{added > most ? `${most}+` : added}</span>
               )}
             </button>
           );
         })}
       </nav>
       {/* Titles only, so there is nothing to show in the collapsed rail. */}
-      {!collapsed && chats.length > 0 && (
+      {term && !rail.length && !foundChats.length && <p className="sidebar-none">Nothing matches.</p>}
+      {!collapsed && foundChats.length > 0 && (
         <nav aria-labelledby="recent-chats" className="recent-chats">
           <h2 id="recent-chats">Recent chats</h2>
-          {chats.map((chat) => {
+          {foundChats.map((chat) => {
             const open = activeTab === 'chat' && openChat === chat.id;
             return (
               <button
@@ -131,6 +185,14 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
             );
           })}
         </nav>
+      )}
+      {!collapsed && wallet && (
+        <button className="sidebar-credits" onClick={onCredits} title="Open Plan & usage" type="button">
+          <span>Credits <strong>{left.toLocaleString('en-US')}</strong> / {whole.toLocaleString('en-US')}</span>
+          <span aria-hidden="true" className="sidebar-credits-bar">
+            <span style={{width: `${Math.min(100, Math.round(left / Math.max(1, whole) * 100))}%`}} />
+          </span>
+        </button>
       )}
       {/* Was a row that opened Settings and showed who you were signed in as.
           It is now the workspace switcher, and Settings is one entry inside it

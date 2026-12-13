@@ -61,7 +61,9 @@ export function useProfileActions(
       return false;
     }
     patch.profiles((list) => isExisting ?
-      list.map((item) => item.id === profile.id ? profile : item) :
+      // The draft carries neither, and the save leaves both alone in the database.
+      list.map((item) => item.id === profile.id ?
+        {...profile, assigned_to: item.assigned_to, created_by: item.created_by} : item) :
       [...list, profile]);
     setSelectedProfileId(profile.id);
     return true;

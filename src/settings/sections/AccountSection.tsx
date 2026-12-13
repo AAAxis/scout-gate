@@ -7,24 +7,27 @@
 import {useRef, useState} from 'react';
 import {Camera, LogOut, Trash2} from 'lucide-react';
 import * as account from '../../db/account';
+import {SUPPORT_EMAIL, SUPPORT_MAILTO} from '../../data/links';
 import {reportDesktopSignedOut} from '../../hooks/useDesktopHeartbeat';
 import {formatDate, initials} from '../../lib/text';
+import {native} from '../../native';
 import {useOrg} from '../../org';
 import {SettingsGroup, SettingsRow, SettingsValue} from '../rows';
 
 type Props = {
   onSignOut: () => void | Promise<void>;
-  onOpenSite: (pathname: string) => void;
   onMessage: (text: string) => void;
   onRenameOrg: (name: string) => Promise<boolean>;
 };
 
-export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: Props) {
+export function AccountSection({onSignOut, onMessage, onRenameOrg}: Props) {
   const org = useOrg();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameBusy, setNameBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const [orgDraft, setOrgDraft] = useState<string | null>(null);
   const [orgBusy, setOrgBusy] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
@@ -88,6 +91,19 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
       onMessage(error instanceof Error ? error.message : String(error));
     } finally {
       setNameBusy(false);
+    }
+  }
+
+  async function savePassword() {
+    setPasswordBusy(true);
+    try {
+      await account.updatePassword(password);
+      setPassword('');
+      onMessage('Password changed');
+    } catch (error) {
+      onMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setPasswordBusy(false);
     }
   }
 
@@ -163,7 +179,7 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
 
         <SettingsRow
           label="Display name"
-          description="Shown on this device. Leave it empty to go by your email address."
+          description="Shown here and on the website. Leave it empty to go by your email address."
         >
           {nameDraft === null ? (
             <>
@@ -203,6 +219,27 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
         <SettingsRow label="Email" description="The address your sign-in codes go to.">
           <SettingsValue title={org.email}>{org.email || '—'}</SettingsValue>
         </SettingsRow>
+
+        {org.providers.includes('email') && (
+          <SettingsRow label="Password" description="For signing in on the website. At least 8 characters.">
+            <form className="settings-inline" onSubmit={(event) => {
+              event.preventDefault();
+              if (password.length >= account.PASSWORD_MIN && !passwordBusy) void savePassword();
+            }}>
+              <input
+                aria-label="New password"
+                autoComplete="new-password"
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="New password"
+                type="password"
+                value={password}
+              />
+              <button className="ghost" disabled={passwordBusy || password.length < account.PASSWORD_MIN} type="submit">
+                {passwordBusy ? 'Saving…' : 'Change'}
+              </button>
+            </form>
+          </SettingsRow>
+        )}
 
         <SettingsRow label="Signed in with">
           <SettingsValue>{providers || '—'}</SettingsValue>
@@ -286,9 +323,9 @@ export function AccountSection({onSignOut, onOpenSite, onMessage, onRenameOrg}: 
 
         <SettingsRow
           label="Delete account"
-          description="Removes your account and its cloud data. Handled by support so a workspace is never left without an owner."
+          description="Removes your account and its cloud data. Handled by support so a workspace is never left without an owner. Write to info@chatkit.cc from the email above."
         >
-          <button className="ghost danger" onClick={() => onOpenSite('/support')} type="button">
+          <button className="ghost danger" onClick={() => void native?.openExternal?.(SUPPORT_MAILTO)} title={SUPPORT_EMAIL} type="button">
             <Trash2 size={15} /> Contact support
           </button>
         </SettingsRow>

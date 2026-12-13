@@ -1,6 +1,6 @@
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {
-  Activity, AtSign, Cookie, Fingerprint, Folder, Globe, KeyRound, Link2, LogIn, Network,
+  Activity, AtSign, Cookie, Fingerprint, Folder, Globe, KeyRound, Link2, LogIn, MessageSquareText, Network,
   Rocket, SlidersHorizontal, StickyNote, Tag, Terminal, Trash2, UserCheck, UserRound, Workflow,
 } from 'lucide-react';
 import {Assignee} from '../ui/Assignee';
@@ -28,6 +28,7 @@ import {FingerprintDatalists, FingerprintFields} from './FingerprintFields';
 import {TimezoneOverrideModal} from './ConfirmModals';
 import {ProfileSummary} from './ProfileSummary';
 import {assigneeName} from '../../lib/assignees';
+import * as db from '../../db';
 import {randomFingerprintPatch} from '../../lib/fingerprintPresets';
 import {normalizeBookmarkUrl} from '../../lib/bookmarks';
 import {proxyOptionLabel, parseProxyLink} from '../../lib/proxies';
@@ -98,6 +99,23 @@ export function ProfileModal({
   // it does not, it shows the assigned proxy's label.
   const [proxyPickerFocused, setProxyPickerFocused] = useState(false);
 
+  // How this agent writes. Not part of the profile row: the website keeps it in
+  // a table of its own (src/db/actorPrompts.ts). `stored` is null until it has
+  // been read, and nothing is saved over a prompt that could not be read.
+  const [prompt, setPrompt] = useState<{stored: string | null; text: string; failed?: boolean}>(
+      {stored: draft.saved ? null : '', text: ''});
+  useEffect(() => {
+    if (!draft.saved || !orgId) return undefined;
+    let gone = false;
+    db.actorPrompts.get(orgId, draft.id).then(
+        (text) => !gone && setPrompt({stored: text, text}),
+        () => !gone && setPrompt({stored: null, text: '', failed: true}));
+    return () => {
+      gone = true;
+    };
+  }, [draft.id, draft.saved, orgId]);
+  const promptChanged = prompt.stored !== null && prompt.text.trim() !== prompt.stored.trim();
+
   const set = (patch: Partial<ProfileDraft>) => onChange({...draft, ...patch});
   const rotate = () => set(randomFingerprintPatch(draft.fingerprint_os));
 
@@ -115,7 +133,7 @@ export function ProfileModal({
   // buffer for creating a proxy, and neither is saved.
   function dirty() {
     const stored = state.profiles.find((item) => item.id === draft.id);
-    if (!draft.saved || !stored) {
+    if (!draft.saved || !stored || promptChanged) {
       return true;
     }
     const strip = ({proxy_search, proxy_link, ...rest}: ProfileDraft) => rest;
@@ -359,6 +377,15 @@ export function ProfileModal({
     if (draft.assigned_to !== assignedNow && orgId) {
       await shared.setAssignee(
           orgId, 'profile', profile.id, draft.assigned_to || null, reload);
+    }
+    if (promptChanged && orgId) {
+      try {
+        await db.actorPrompts.save(orgId, profile.id, prompt.text);
+      } catch {
+        // The dialog stays open, so what they wrote is not lost.
+        toast.setMessage('The agent is saved, but its prompt is not. Press Save again.');
+        return;
+      }
     }
     onClose();
     toast.setMessage(dropped > 0 ?
@@ -694,6 +721,28 @@ export function ProfileModal({
                   placeholder="--disable-features=ExampleFeature&#10;--lang=en-US"
                   value={draft.command_line_switches}
                   onChange={(event) => set({command_line_switches: event.target.value})}
+                />
+              </Field>
+            </FormGroup>
+
+            <FormGroup
+              hint="Who this agent is, their tone, what to offer. Used when Scout Web drafts a first message to a lead this agent found."
+              icon={<MessageSquareText size={14} />}
+              title="Prompt"
+            >
+              <Field
+                label="How this agent writes"
+                hint={prompt.failed ? 'Could not load the prompt. Close this and open it again.' : `${prompt.text.length} / ${db.actorPrompts.PROMPT_MAX}`}
+                wide
+              >
+                <textarea
+                  dir="auto"
+                  disabled={prompt.stored === null}
+                  maxLength={db.actorPrompts.PROMPT_MAX}
+                  onChange={(event) => setPrompt({...prompt, text: event.target.value})}
+                  placeholder="e.g. You are Dana, a founder at a small design studio. Write warmly and briefly, mention our 2-week website package, never use emojis."
+                  rows={4}
+                  value={prompt.text}
                 />
               </Field>
             </FormGroup>

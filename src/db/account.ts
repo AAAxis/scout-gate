@@ -112,7 +112,9 @@ export async function updateDisplayName(name: string): Promise<User | null> {
   const client = requireClient();
   const trimmed = name.trim();
   const {data, error} = await client.auth.updateUser({
-    data: {[NAME_KEY]: trimmed || null},
+    // full_name too: it is what the website shows. Never cleared there, as it
+    // may be the name Google gave.
+    data: {[NAME_KEY]: trimmed || null, ...(trimmed ? {full_name: trimmed} : {})},
   });
   if (error) {
     throw new Error(error.message || 'Could not save your name.');
@@ -137,6 +139,17 @@ export async function updateTableColumns(next: TableLayouts): Promise<User | nul
     throw new Error(error.message || 'Could not save your column layout.');
   }
   return data.user;
+}
+
+export const PASSWORD_MIN = 8;
+
+// For signing in on the website: this app itself only asks for an email code.
+export async function updatePassword(password: string): Promise<void> {
+  const client = requireClient();
+  const {error} = await client.auth.updateUser({password});
+  if (error) {
+    throw new Error(error.message || 'Could not change your password.');
+  }
 }
 
 const EXTENSION_BY_TYPE: Record<string, string> = {

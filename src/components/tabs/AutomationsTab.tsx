@@ -19,7 +19,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {
   Bot, BookOpen, Circle, CircleCheck, CircleSlash, CircleX, Clock, FolderInput, FolderPlus,
-  History, LoaderCircle, MonitorSmartphone, Pencil, Play, Plus, Rocket, Share2,
+  History, LoaderCircle, Table2, MonitorSmartphone, Pencil, Play, Plus, Rocket, Share2,
   Sparkles, Star, Trash2, TriangleAlert, Undo2, Workflow,
 } from 'lucide-react';
 import {Assignee} from '../ui/Assignee';
@@ -81,7 +81,7 @@ const RUN_GLYPH: Record<RunStatus, typeof CircleCheck> = {
 
 export function AutomationsTab({
   folderId, onFolderId, onNewFolder, onEditFolder,
-  onEdit, onNew, onRecord, onCreateWithAi, onLoadExample, onCreateDemoProfile, onRun, onHistory, onShare, onOpenSite,
+  onEdit, onNew, onRecord, onCreateWithAi, onLoadExample, onCreateDemoProfile, onRun, onHistory, onResults, onShare, onOpenSite,
   onNewConnector, onEditConnector, newIds,
 }: {
   // '' is All automations and TRASH_FOLDER_ID is Trash; anything else is a
@@ -110,6 +110,8 @@ export function AutomationsTab({
   // ended up on a profile nobody chose, failing on that profile's dead proxy.
   onRun: (automation: ScoutAutomation) => void;
   onHistory: (automation: ScoutAutomation) => void;
+  /** What its runs collected, as a table. */
+  onResults: (automation: ScoutAutomation) => void;
   // Raises the share sheet. One automation at a time, unlike the table tabs --
   // this grid has no selection model to batch with.
   onShare: (request: ShareRequest) => void;
@@ -604,6 +606,13 @@ export function AutomationsTab({
                     title="Run history"
                     type="button"
                   ><History size={15} /></button>
+                  <button
+                    className="automation-card-tool"
+                    onClick={() => onResults(automation)}
+                    aria-label={`Results of ${automation.name}`}
+                    title="Results"
+                    type="button"
+                  ><Table2 size={15} /></button>
                 </div>
                 {/* Plain text, not a <Badge>: it is the one fact every
                     automation has, so a chip around it on every card in the
