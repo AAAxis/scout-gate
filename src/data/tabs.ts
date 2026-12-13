@@ -10,7 +10,7 @@ export type TabId = 'profiles' | 'proxies' | 'automations' | 'phones' |
 export const tabs: Array<{id: TabId; label: string; icon: LucideIcon}> = [
   {id: 'automations', label: 'Automations', icon: Workflow},
   {id: 'inbox', label: 'Inbox', icon: Inbox},
-  {id: 'phones', label: 'My Hardware', icon: Server},
+  {id: 'phones', label: 'Hardware', icon: Server},
   {id: 'profiles', label: 'Agents', icon: Monitor},
   {id: 'proxies', label: 'Proxies', icon: Waypoints},
   {id: 'chat', label: 'New chat', icon: Sparkles},

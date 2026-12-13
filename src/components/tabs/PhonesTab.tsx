@@ -1,4 +1,4 @@
-// My Hardware: the workspace's cloud machine and its cloud Android phones
+// Hardware: the workspace's cloud machine and its cloud Android phones
 // (Redroid on Scout Web's phone hosts) as one grid of cards.
 //
 // Opening a card shows that one: where jobs run (CloudMachine.tsx), or the
