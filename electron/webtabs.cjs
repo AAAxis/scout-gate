@@ -80,7 +80,9 @@ function prepare(win) {
       if (what === 'stay') return;
       event.preventDefault();
       if (what === 'outside') openOutside(url);
-      if (what === 'again') {
+      // Only for a page that had opened: signing in again while still opening
+      // would go round for ever. open() reports that one as an error.
+      if (what === 'again' && shownFor) {
         shownFor = '';
         tell({signedOut: true});
       }
@@ -109,6 +111,7 @@ async function open({token, tab, user, org} = {}) {
         `if (!location.hash.startsWith('#${tab}')) location.hash = '${tab}'; undefined`);
     return {ok: true};
   }
+  shownFor = '';
   try {
     await guest.loadURL(`${SITE}/auth/app`, {
       extraHeaders: 'Content-Type: application/x-www-form-urlencoded\nx-scout-app: 1',
