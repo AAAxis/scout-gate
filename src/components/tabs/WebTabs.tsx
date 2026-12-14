@@ -1,4 +1,4 @@
-// New chat, Inbox and Extensions: the website's own pages, so the app and
+// New chat, Extensions and My Apps: the website's own pages, so the app and
 // scoutweb.one never drift apart. One <webview>, mounted on the first visit and
 // then kept, so a search or a page being made carries on while you are on
 // another tab. What it may show and reach is decided in electron/webtabs.cjs.

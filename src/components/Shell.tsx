@@ -49,7 +49,8 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
   const focusSearch = useRef(false);
   // The box is only there when the rail is open.
   const term = collapsed ? '' : find.trim().toLowerCase();
-  const rail = tabs.filter((tab) => tab.label.toLowerCase().includes(term));
+  const rail = tabs.filter((tab) => tab.label.toLowerCase().includes(term) &&
+    (tab.id !== 'apps' || figures?.made || activeTab === 'apps'));
   const foundChats = chats.filter((chat) => (chat.title || 'New chat').toLowerCase().includes(term));
 
   // Cmd+K / Ctrl+K, as on the website. Not from under an open dialog.

@@ -1,4 +1,4 @@
-// New chat and Extensions: the website's own pages, shown in the app.
+// New chat, Extensions and My Apps: the website's own pages, shown in the app.
 //
 // The renderer mounts one <webview>; this module decides everything about it.
 // The page is ordinary web content and is treated as such: its own storage
@@ -13,7 +13,7 @@ const {app, session, shell, systemPreferences} = require('electron');
 
 const PARTITION = 'persist:scout-web';
 // 'inbox' is opened from the website's Extensions page; older links still name it.
-const TABS = new Set(['scrapers', 'inbox', 'integrations']);
+const TABS = new Set(['scrapers', 'inbox', 'integrations', 'apps']);
 const PROD = 'https://www.scoutweb.one';
 // Only an unpackaged copy can be pointed at a local site.
 const SITE = (!app.isPackaged && process.env.SCOUT_WEB_TABS_URL || PROD).replace(/\/+$/, '');

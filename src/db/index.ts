@@ -27,6 +27,7 @@ export * as extensions from './extensions';
 export * as folders from './folders';
 export * as leadChats from './leadChats';
 export * as leadJobs from './leadJobs';
+export * as made from './made';
 export * as runners from './runners';
 export * as notifications from './notifications';
 export * as orgs from './orgs';
