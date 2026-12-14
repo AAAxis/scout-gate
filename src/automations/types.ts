@@ -23,6 +23,7 @@ export type StepType =
   | 'wait'
   | 'setVar'
   | 'httpRequest'
+  | 'saveToApp'
   | 'aiPrompt'
   | 'aiCheck'
   | 'notify'
@@ -143,6 +144,21 @@ export type AutomationStep =
       url: string;
       headers?: Record<string, string>;
       body?: string;
+      into?: string;
+    })
+  | (StepBase & {
+      // Adds rows to a table of an app built in New chat, through scoutweb.one
+      // as the signed-in member. Like httpRequest it never touches the page.
+      type: 'saveToApp';
+      // The app's id, or empty for the workspace's only one.
+      app?: string;
+      table: string;
+      // A template resolving to a list of {column: value}, e.g. "{{vars.leads}}".
+      rows?: string;
+      // One row by itself, or added to every row of the list.
+      values?: Record<string, string>;
+      // A column: rows whose value is already in the table are skipped.
+      unique?: string;
       into?: string;
     })
   | (StepBase & {

@@ -43,7 +43,24 @@ export type SaveCookiesContext = {
   saveCookies(cookies: MappedCookie[]): Promise<{saved?: number; set?: string} | undefined>;
 };
 
+export type AppRow = Record<string, unknown>;
+
+export type SaveToAppStep = {
+  app?: string; table: string; rows?: unknown; values?: Record<string, unknown>;
+  unique?: string; into?: string;
+};
+
+export type SaveToAppContext = {
+  step: SaveToAppStep;
+  log(level: 'info' | 'warn' | 'error', message: string): void;
+  saveToApp(request: {app: string; table: string; unique: string; rows: AppRow[]}):
+    Promise<{added: number; skipped: number; failed: {row: number; why: string}[]}>;
+};
+
+export function rowsToSave(step: Partial<SaveToAppStep>): AppRow[];
+
 export const EXECUTORS: Record<string, unknown> & {
+  saveToApp(context: SaveToAppContext): Promise<{vars: Record<string, unknown>} | undefined>;
   saveCookies(context: SaveCookiesContext): Promise<undefined>;
 };
 

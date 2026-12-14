@@ -52,11 +52,33 @@ async function deleteChat({id, token}) {
   return siteApi(`/api/chats/${id}`, {method: 'DELETE', token, timeout: 30000});
 }
 
-async function siteApi(route, {method, token, body, timeout = 90000}) {
+// The apps the workspace built in New chat: which there are, an app's tables
+// (`app`), and rows a "Save to app" step found (`body`).
+async function appsApi({token, orgId, app, body}) {
+  if (!token || !/^[0-9a-f-]{36}$/i.test(String(orgId))) {
+    return {ok: false, status: 401, body: {message: 'Sign in first.'}};
+  }
+  const query = !body && app !== undefined ? `?app=${encodeURIComponent(String(app))}` : '';
+  return siteApi(`/api/apps${query}`, {method: body ? 'POST' : 'GET', token, body, orgId});
+}
+
+// Saves for a run, as the member `who` names. Throws the reason in words.
+async function saveToApp(who, request) {
+  const out = await appsApi({...who, body: request});
+  if (!out.ok || !Array.isArray(out.body?.failed)) {
+    throw new Error(out.body?.message || `Scout Web answered ${out.status}`);
+  }
+  return out.body;
+}
+
+async function siteApi(route, {method, token, body, orgId, timeout = 90000}) {
   try {
     const res = await fetch(`${SITE}${route}`, {
       method,
-      headers: {'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json'},
+      headers: {
+        'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json',
+        ...(orgId ? {'x-scout-org': orgId} : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeout),
     });
@@ -150,4 +172,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};

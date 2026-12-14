@@ -127,6 +127,17 @@ value (`scout_update_profile` `automationVars`), then `vars` passed to
 - `body`, textarea, templated, only when method = POST
 - `into`, text, pattern `^[A-Za-z_][A-Za-z0-9_]*$`
 
+### `saveToApp` — Save to app
+
+> Names in the list must match the table's columns. Rows that don't fit are named in the run log, the others are saved.
+
+- `app`, app — An app built in New chat. It can stay empty when the workspace has only one.
+- `table`, appTable, **required**, default `"leads"`
+- `rows`, text, templated — A list where every item has named values, such as name and phone. Each item becomes a row. Leave empty to save one row from the values below.
+- `values`, keyvalue, templated
+- `unique`, text — For example link or phone. Empty saves every row.
+- `into`, text, pattern `^[A-Za-z_][A-Za-z0-9_]*$`
+
 ### `aiPrompt` — Ask AI
 
 > Sent from the launcher, not from the page -- it does not use the profile's proxy or cookies. Page text is truncated before it is sent.

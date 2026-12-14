@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
   },
   phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
   runnerApi: (payload) => ipcRenderer.invoke('scout:runner-api', payload),
+  appsApi: (payload) => ipcRenderer.invoke('scout:apps-api', payload),
   createAutomationWithAi: (payload) => ipcRenderer.invoke('scout:automation-create-ai', payload),
   deleteChat: (payload) => ipcRenderer.invoke('scout:chat-delete', payload),
   openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),
@@ -228,6 +229,13 @@ contextBridge.exposeInMainWorld('scoutNative', {
   sendCookieSetsResult: (requestId, result, error, status) =>
     ipcRenderer.send('scout:cookie-sets-result', {requestId, result, error, status}),
   // Who is signed in, for the Gmail, WhatsApp and Google Calendar extensions.
+  onAppSaveRequest: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:app-save-request', listener);
+    return () => ipcRenderer.removeListener('scout:app-save-request', listener);
+  },
+  sendAppSaveResult: (requestId, result, error, status) =>
+    ipcRenderer.send('scout:app-save-result', {requestId, result, error, status}),
   onAccountPanelRequest: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('scout:account-panel-request', listener);

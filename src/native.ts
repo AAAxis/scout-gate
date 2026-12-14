@@ -14,6 +14,10 @@ import type {
 import type {RuntimeConnector} from './data/connectors';
 import type {ThemePreference} from './theme';
 
+// An app the workspace built in New chat, and one of its tables.
+export type BuiltApp = {id: string; title: string};
+export type AppTable = {name: string; columns: {name: string; type: string; needed: boolean}[]};
+
 export type ProxyConfig = {
   id?: string;
   host?: string;
@@ -502,6 +506,9 @@ type ScoutNative = {
   /** The website's /api/runners/mode: where the workspace's jobs run. */
   runnerApi?(payload: {method?: 'GET' | 'POST'; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;
+  /** The website's /api/apps: the apps this workspace built, or with `app` the tables of one. */
+  appsApi?(payload: {token: string; orgId: string; app?: string}):
+    Promise<{ok: boolean; status: number; body: {apps?: BuiltApp[]; tables?: AppTable[]; message?: string} | null}>;
   /** The website's /api/automations/create. Charged only when an automation comes back. */
   createAutomationWithAi?(payload: {token: string; text: string}):
     Promise<{ok: boolean; status: number; body: {automation?: AiAutomation; message?: string} | null}>;
@@ -718,6 +725,16 @@ type ScoutNative = {
   ): void;
   // Who is signed in, for the Gmail, WhatsApp and Google Calendar extensions
   // (electron/account-panels.cjs). Goes to the main process, never to a browser.
+  // A saveToApp step is about to save: who is signed in, and the agent's workspace.
+  onAppSaveRequest?(
+    callback: (payload: {requestId: string; profileId: string}) => void,
+  ): () => void;
+  sendAppSaveResult?(
+    requestId: string,
+    result?: {token: string; orgId: string},
+    error?: string,
+    status?: number,
+  ): void;
   onAccountPanelRequest?(
     callback: (payload: {requestId: string; orgId: string; app: AccountPanelKey}) => void,
   ): () => void;

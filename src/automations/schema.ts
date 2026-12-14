@@ -40,7 +40,11 @@ export type FieldKind =
   // like 'connector', threaded the same way; the automation being edited is
   // excluded so the picker cannot express the one cycle it would otherwise
   // invite.
-  | 'automation';
+  | 'automation'
+  // An app built in New chat, and a table in the app the step's `app` names.
+  // Both are asked from the website when the step is opened (AppFields.tsx).
+  | 'app'
+  | 'appTable';
 
 export type FieldSpec = {
   key: string;
