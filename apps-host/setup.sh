@@ -53,7 +53,7 @@ table inet scout {
     iifname "app*" drop
     iifname { "lo", "docker0" } accept
     ct state established,related accept
-    tcp dport { 22, 80, 443 } accept
+    tcp dport { 22, 80, 443, 6432 } accept
     meta l4proto { tcp, udp } ct state new drop
   }
   chain forward {
@@ -88,7 +88,8 @@ MemoryMax=3G
 CPUQuota=150%
 L
 cat > /etc/postgresql/16/main/conf.d/scout-apps.conf <<'L'
-listen_addresses = '*'          # the firewall lets in only apps
+listen_addresses = '*'          # the firewall lets in only apps; everyone else goes through door.mjs
+authentication_timeout = 15s
 shared_buffers = 384MB
 max_connections = 100
 max_worker_processes = 2        # no parallel queries: one app can't take both cores
@@ -103,7 +104,7 @@ L
 cat > /etc/postgresql/16/main/pg_hba.conf <<'L'
 local all       postgres                    peer
 local postgres  scoutd                      peer
-local all       /^app_[0-9a-f]{12}$         scram-sha-256
+local all       /^app_[0-9a-f]{12}(_ext|_sql)?$ scram-sha-256
 host  all       /^app_[0-9a-f]{12}_run$     10.90.0.0/16  scram-sha-256
 L
 systemctl daemon-reload; systemctl restart postgresql@16-main
@@ -115,7 +116,7 @@ asdb -d template1 -c "do \$\$ declare f regprocedure; begin for f in select oid:
 
 # ---- The manager and the image every app runs in
 install -d -m 755 /opt/scout-apps
-cp manager.mjs console.mjs rows.mjs package.json /opt/scout-apps/
+cp manager.mjs console.mjs rows.mjs sql.mjs door.mjs package.json /opt/scout-apps/
 cp scoutctl /usr/local/bin/scoutctl; chmod 755 /usr/local/bin/scoutctl
 rm -rf /opt/scout-apps/runtime; cp -r runtime /opt/scout-apps/runtime
 (cd /opt/scout-apps && npm install --omit=dev --no-audit --no-fund --silent)
@@ -172,6 +173,52 @@ https:// {
 	}
 }
 L
+# ---- Remote access to one app's database at db.BASE_DOMAIN:6432 (door.mjs), for apps whose owner switched it on.
+# Caddy keeps the certificate fresh; every day it is asked for and copied to where only the door can read it.
+id scoutdoor >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin scoutdoor
+cp door-cert.sh /opt/scout-apps/door-cert.sh; chmod 755 /opt/scout-apps/door-cert.sh
+cat > /etc/systemd/system/scout-door.service <<'L'
+[Unit]
+After=postgresql@16-main.service scout-firewall.service
+Requires=scout-firewall.service
+[Service]
+User=scoutdoor
+Environment=DOOR_CERT=/etc/scout-apps/door/cert.pem DOOR_KEY=/etc/scout-apps/door/key.pem
+ExecStart=/usr/bin/node /opt/scout-apps/door.mjs
+Restart=always
+RestartSec=5
+MemoryMax=300M
+CPUQuota=40%
+TasksMax=32
+LimitNOFILE=1024
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+InaccessiblePaths=/var/lib/scout-apps /etc/scout-apps/env -/etc/scout-apps/backup.env
+[Install]
+WantedBy=multi-user.target
+L
+cat > /etc/systemd/system/scout-door-cert.service <<'L'
+[Unit]
+After=caddy.service scout-apps.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/scout-apps/env
+ExecStart=/opt/scout-apps/door-cert.sh
+L
+cat > /etc/systemd/system/scout-door-cert.timer <<'L'
+[Timer]
+OnCalendar=*-*-* 03:10
+Persistent=true
+[Install]
+WantedBy=timers.target
+L
 # ---- Backups every night, to storage this server can add to but not read, change or delete
 cp backup.sh /opt/scout-apps/backup.sh; chmod 755 /opt/scout-apps/backup.sh
 cat > /etc/systemd/system/scout-backup.service <<'L'
@@ -192,4 +239,7 @@ L
 systemctl daemon-reload
 systemctl enable -q scout-apps caddy; systemctl restart scout-apps caddy
 [ -f /etc/scout-apps/backup.env ] && systemctl enable -q --now scout-backup.timer || echo "No backup storage yet: add /etc/scout-apps/backup.env"
-sleep 2; systemctl is-active docker postgresql@16-main scout-firewall scout-apps caddy
+systemctl enable -q --now scout-door-cert.timer
+for i in 1 2 3 4 5 6; do systemctl start scout-door-cert && break; sleep 10; done
+systemctl enable -q scout-door; systemctl restart scout-door
+sleep 2; systemctl is-active docker postgresql@16-main scout-firewall scout-apps caddy scout-door

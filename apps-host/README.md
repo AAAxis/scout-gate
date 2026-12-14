@@ -18,6 +18,11 @@ Runs full-stack apps for customers on one server: each gets a sandboxed containe
   touch which. At most 5 apps per workspace.
 - **Rows from automations** (`rows.mjs`): the "Save to app" step sends what it found to Scout Web, which checks the workspace and passes it on
   (`tables`, `add`). Only the app's own tables, never people or sessions. A row that doesn't fit is reported; the others are saved.
+- **Remote access**: `db.<domain>:6432`, off for each app until its owner turns it on (`remote` in `manager.mjs`). PostgreSQL itself stays closed to the
+  internet; `door.mjs` takes only encrypted connections and only the logins made for this, 30 at once and 8 from one address. That login reads and changes
+  rows; it can't change tables or see passwords, sessions or other apps. Turning it on always makes a new password. `door-cert.sh` renews the certificate daily.
+- **SQL from Scout Web's chat** (`sql.mjs`): one command at a time with a third login, only on this machine. It reads unless told to change, and stops
+  above 50 changed rows until the person has agreed.
 - **A new version** first runs on a copy of the data (`deploy` in `manager.mjs`, `runtime/trial.mjs`): every page is opened as a visitor, a member
   and the owner, and every form is sent. Only then does the real app change; if that fails, or the server stops halfway, the old code and data come back.
 

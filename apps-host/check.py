@@ -85,6 +85,28 @@ try:
         ok("Google takes over an unproven password account", "/login" in pw.go("/my")[1] and Person().go("/login", {"email": "late@example.com", "password": PW})[0] == 401 and h.go("/my")[0] == 200)
         h = Person(); d = start(h); ok("but never the owner's", "password" in back(h, d | {"id": "g3", "email": "owner@example.com"})[1])
         x = Person(); ok("the inner address is closed", x.go("/_scout/google", {"id": "z", "email": "z@example.com", "name": "z"})[0] == 404)
+    # Remote access and the chat's SQL, over the internet address, as a SQL program would.
+    import os
+    def api(**b):
+        r = http.client.HTTPConnection("127.0.0.1", 8080, timeout=120); r.request("POST", "/", json.dumps({"ref": REF, **b}), {"Host": f"api.{BASE}", "x-scout-key": ENV["SCOUT_KEY"]}); x = r.getresponse(); return x.status, json.loads(x.read())
+    def psql(url, q, **env): x = subprocess.run(["psql", "-XqAt", url, "-c", q], capture_output=True, text=True, env={"PATH": os.environ["PATH"], **env}); return (x.stdout + x.stderr).strip()
+    REF = "00000000-0000-0000-0000-0000000000cc/00000000-0000-0000-0000-0000000000cc"
+    s, app = api(do="save", title="Remote check", name="remote-check", code='export const name = "Remote check";\nexport default ({ get, html }) => { get("/", async () => ({ title: "x", body: html`<p>x</p>` })); };', sql="create table notes (id int generated always as identity primary key, t text not null); insert into notes (t) values ('one');")
+    try:
+        ok("remote access is off at first", s == 200 and app["remote"] is False, app)
+        url = api(do="remote", on=True)[1]["remoteUrl"]; strict = url.replace("sslmode=require", "sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt")
+        ok("a SQL program connects, with the real certificate", psql(strict, "select t from notes") == "one", psql(strict, "select 1"))
+        ok("it adds rows", psql(url, "insert into notes (t) values ('two') returning id") == "2")
+        for q in ("drop table notes", "create table x (i int)", "select password_hash from auth.users", "select * from auth.sessions", "copy notes to program 'id'"): ok("refused: " + q, "permission denied" in (o := psql(url, q)) or "must be owner" in o, o)
+        ok("refused: without encryption", "encrypted connections only" in psql(url.replace("require", "disable"), "select 1"))
+        ok("refused: another database", "Check the user name" in psql(url.split("?")[0].rsplit("/", 1)[0] + "/postgres?sslmode=require", "select 1"))
+        s, r = api(do="sql", sql="select count(*) from notes"); ok("the chat reads", r.get("rows") == [["2"]], r)
+        s, r = api(do="sql", sql="delete from notes"); ok("the chat changes nothing unasked", s == 422, r)
+        s, r = api(do="save", title="Remote check", code='export const name = "Remote check 2";\nexport default ({ get, html }) => { get("/", async () => ({ title: "x", body: html`<p>y</p>` })); };', sql="create table more (id int)")
+        ok("a new version goes through while remote access is on", s == 200 and r["version"] == 2, r)
+        ok("the same connection string still works, also for the new table", psql(url, "select count(*) from more") == "0", psql(url, "select count(*) from more"))
+        api(do="remote", on=False); ok("switched off, it is refused", "not permitted to log in" in psql(url, "select 1"))
+    finally: ok("the check's app is removed", api(do="remove")[1]["removed"])
     ctl("off", APP); ok("switched off", a.go("/")[0] == 503)
     ctl("on", APP); t = time.time(); ok("switched on, still signed in", "My bookings" in a.go("/")[2], f"woke in {time.time() - t:.1f} s")
     for _ in range(11): s = Person().go("/login", {"email": "dan@example.com", "password": "nope"})[0]

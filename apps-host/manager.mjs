@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { consolePage } from "./console.mjs";
 import { addRows, readRows, RowProblem, tables } from "./rows.mjs";
+import { AS_TEXT, runSql, SqlProblem } from "./sql.mjs";
 
 const run = promisify(execFile);
 const docker = async (...args) => (await run("docker", args, { timeout: 60_000, maxBuffer: 4 << 20 })).stdout.trim();
@@ -46,12 +47,60 @@ const migrate = (app, sql, db) => asOwner(app, async (c) => { await c.query("beg
 /** Only the app's own logins may open its database. */
 async function lock(app, db = app.db) {
   await admin.query(`revoke all on database ${db} from public`);
-  await admin.query(`grant connect on database ${db} to ${app.db}_run`);
+  await admin.query(`grant connect on database ${db} to ${[`${app.db}_run`, ...(db === app.db ? guests(app) : [])].join(", ")}`);
 }
 const permit = (app) => `
   grant usage on schema public, auth to ${app.db}_run;
   grant select, insert, update, delete on all tables in schema public, auth to ${app.db}_run;
-  grant usage, select on all sequences in schema public, auth to ${app.db}_run;`;
+  grant usage, select on all sequences in schema public, auth to ${app.db}_run;${guests(app).map((g) => `
+  grant usage on schema public, auth to ${g};
+  grant select, insert, update, delete on all tables in schema public to ${g};
+  grant usage, select on all sequences in schema public to ${g};
+  grant select (id, email, name, role, created_at) on auth.users to ${g};`).join("")}`;
+
+// ---- Two more logins, made when they are first needed. Both read and change rows in the app's own tables and see its people
+// without their passwords; neither can change tables. "ext" is for the owner's SQL program and comes in through door.mjs,
+// only while remote access is on. "sql" is for Scout Web's chat and only works on this machine.
+const guests = (app) => Object.keys(app.guests ?? {}).map((kind) => `${app.db}_${kind}`);
+async function guest(app, kind) {
+  if (app.guests?.[kind]) return;
+  const role = `${app.db}_${kind}`, password = secret();
+  if (!(await admin.query(`select 1 from pg_roles where rolname = $1`, [role])).rows.length) await admin.query(`create role ${role} nologin connection limit ${kind === "ext" ? 5 : 2}`);
+  app.guests = { ...app.guests, [kind]: { password } };
+  try {
+    await lock(app); await asOwner(app, (c) => c.query(permit(app)));
+    if (app.full) await asOwner(app, (c) => c.query(noNewData(app)));
+    if (kind === "sql") await admin.query(`alter role ${role} login password '${password}'`);
+  } catch (e) { delete app.guests[kind]; throw e; }
+  await save();
+}
+const noNewData = (app) => `revoke insert, update on all tables in schema public, auth from ${[`${app.db}_run`, ...guests(app)].join(", ")}`;
+const DOOR = `db.${BASE}:6432`;
+const remoteUrl = (app) => (app.remote ? `postgresql://${app.db}_ext:${app.guests.ext.password}@${DOOR}/${app.db}?sslmode=require` : null);
+const hangUp = (app) => admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename = $1`, [`${app.db}_ext`]);
+/** Switched on, it has a new password every time, so an old connection string never works again. */
+async function remote(app, on) {
+  await guest(app, "ext");
+  app.remote = false; await save();
+  await admin.query(`alter role ${app.db}_ext nologin`); await hangUp(app);
+  if (!on) return;
+  app.guests.ext.password = secret();
+  await admin.query(`alter role ${app.db}_ext login password '${app.guests.ext.password}'`);
+  app.remote = true; await save();
+}
+/** SQL programs connect again by themselves, which would get in the way of copying the database. */
+async function holdRemote(app, hold) {
+  if (!app.remote) return;
+  await admin.query(`alter role ${app.db}_ext ${hold ? "nologin" : "login"}`);
+  if (hold) await hangUp(app);
+}
+/** As the chat's login. Nothing it sends is trusted: the model wrote it, maybe after reading what strangers typed into the app. */
+async function asChat(app, fn) {
+  await guest(app, "sql");
+  const c = new pg.Client({ host: SOCKET, user: `${app.db}_sql`, password: app.guests.sql.password, database: app.db, statement_timeout: 10_000, connectionTimeoutMillis: 5_000, types: AS_TEXT });
+  await c.connect();
+  try { return await fn(c); } finally { await c.end().catch(() => {}); }
+}
 
 // ---- Pictures from the chat that an app shows, at /photo/<8 letters>. Kept by workspace and chat, as they come before the app's first version.
 const PHOTOS = 60;
@@ -69,7 +118,7 @@ const started = Promise.withResolvers(); // nothing is changed before the last r
 let queue = started.promise;
 const inTurn = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
 
-const RESERVED = ["console", "api", "www"];
+const RESERVED = ["console", "api", "www", "db"];
 async function create(name, folder, more = {}) {
   if (!/^[a-z][a-z0-9-]{1,30}$/.test(name) || RESERVED.includes(name)) throw new Error("Use a short name in small letters, like salon.");
   if (apps[name]) throw new Error("There is already an app with this name.");
@@ -133,6 +182,7 @@ async function deploy(name, code, change) {
   let open; hold.updating = new Promise((r) => { open = r; });
   try {
     await writeApp(`${src}.new`, code, schema);
+    await holdRemote(app, true);
     await dropDb(copy);
     await nap(name); await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname = $1`, [app.db]);
     await admin.query(`create database ${copy} template ${app.db} owner ${app.db}`);
@@ -161,6 +211,7 @@ async function deploy(name, code, change) {
     await docker("rm", "-f", `trial-${name}`).catch(() => {});
     await dropDb(copy).catch((e) => console.error(`${name}: ${e.message}`));
     await rm(`${src}.new`, { recursive: true, force: true });
+    await holdRemote(app, false).catch((e) => console.error(`${name}: ${e.message}`));
   }
 }
 async function putBack(name) {
@@ -210,7 +261,7 @@ async function remove(name) {
   await docker("rm", "-f", `app-${name}`, `trial-${name}`).catch(() => {});
   await docker("network", "rm", `app-${name}`).catch(() => {});
   for (const db of [app.db, `${app.db}_new`, `${app.db}_old`]) await dropDb(db);
-  await admin.query(`drop role if exists ${app.db}_run`);
+  for (const role of ["run", "ext", "sql"]) await admin.query(`drop role if exists ${app.db}_${role}`);
   await admin.query(`drop role if exists ${app.db}`);
   for (const end of ["", ".new", ".old"]) await rm(`${HOME}/src/${name}${end}`, { recursive: true, force: true });
   if (app.ref) await rm(photoDir(app.ref), { recursive: true, force: true });
@@ -253,15 +304,15 @@ async function turn(name, off) { apps[name].off = off; await save(); if (off) aw
 // ---- Every few seconds: storage limits, runaway queries, sleep
 async function watch() {
   // An app can lift its own query time limit, so it is enforced from here.
-  await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename like 'app\\_%' and state <> 'idle' and now() - coalesce(query_start, xact_start) > case when usename like '%\\_run' then interval '30 seconds' else interval '6 minutes' end`);
+  await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename like 'app\\_%' and state <> 'idle' and now() - coalesce(query_start, xact_start) > case when usename ~ '_(run|sql)$' then interval '30 seconds' when usename ~ '_ext$' then interval '1 minute' else interval '6 minutes' end`);
   const { rows } = await admin.query(`select datname, pg_database_size(datname)::float8 / 1048576 as mb from pg_database where datname like 'app\\_%'`);
   const mb = Object.fromEntries(rows.map((r) => [r.datname, r.mb]));
   for (const [name, app] of Object.entries(apps)) {
     const s = now(name); s.mb = mb[app.db] ?? 0;
     if (s.mb > app.limitMb && !app.full) {
       console.log(`${name}: over ${app.limitMb} MB, no new data`);
-      await asOwner(app, (c) => c.query(`revoke insert, update on all tables in schema public, auth from ${app.db}_run`));
-      await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename = $1`, [`${app.db}_run`]);
+      await asOwner(app, (c) => c.query(noNewData(app)));
+      await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename = any($1)`, [[`${app.db}_run`, ...guests(app)]]);
       app.full = true; await save();
     } else if (app.full) {
       // Deleted rows give their space back only after a full vacuum; try when something was deleted, or the limit was raised.
@@ -373,7 +424,7 @@ server.listen(8080, "127.0.0.1");
 http.createServer((req, res) => {
   const d = new URL(req.url, "http://x").searchParams.get("domain") ?? "", base = [BASE, OLD].find((b) => b && d.endsWith(`.${b}`));
   const name = base && d.slice(0, -base.length - 1);
-  res.writeHead(base && (name === "console" || (KEY && name === "api") || Object.hasOwn(apps, name)) ? 200 : 404).end();
+  res.writeHead(base && (name === "console" || name === "db" || (KEY && name === "api") || Object.hasOwn(apps, name)) ? 200 : 404).end();
 }).listen(8081, "127.0.0.1");
 
 /** A link, good once and for an hour, that makes the person who opens it the app's owner. */
@@ -388,7 +439,7 @@ const KEY = process.env.SCOUT_KEY ?? "";
 const PER_WORKSPACE = 5;
 const digest = (v) => createHash("sha256").update(String(v)).digest();
 const REF = /^[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
-const about = (name) => { const a = apps[name]; return { name, title: a.title, version: a.version, url: `https://${name}.${BASE}`, data: dataLink(name, 3600), off: a.off, full: a.full, mb: Math.round(now(name).mb ?? 0), limitMb: a.limitMb }; };
+const about = (name) => { const a = apps[name]; return { name, title: a.title, version: a.version, url: `https://${name}.${BASE}`, data: dataLink(name, 3600), off: a.off, full: a.full, mb: Math.round(now(name).mb ?? 0), limitMb: a.limitMb, remote: Boolean(a.remote) }; };
 async function api(req, res) {
   const send = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   if (!KEY || !timingSafeEqual(digest(req.headers["x-scout-key"] ?? ""), digest(KEY))) return send(401, { error: "KEY" });
@@ -442,9 +493,20 @@ async function api(req, res) {
       if (apps[name].full) return send(422, { error: "ROWS", problem: `The app's storage is full (${apps[name].limitMb} MB). Delete something in it first.` });
       return send(200, await asOwner(apps[name], (c) => addRows(c, given)));
     }
+    if (b.do === "remote") return await inTurn(async () => { await remote(apps[name], b.on === true); send(200, { ...about(name), remoteUrl: remoteUrl(apps[name]) }); });
+    if (b.do === "remote-url") return send(200, { remoteUrl: remoteUrl(apps[name]) });
+    if (b.do === "sql") {
+      const sql = str(b.sql, 20_000);
+      if (!sql) return send(400, { error: "BAD" });
+      if (now(name).updating) await now(name).updating;
+      if (apps[name].full && b.change === true && /^\s*(insert|update|merge)\b/i.test(sql)) return send(422, { error: "SQL", problem: `The app's storage is full (${apps[name].limitMb} MB), so only deleting works.` });
+      if (!apps[name].guests?.sql) await inTurn(() => guest(apps[name], "sql"));
+      return send(200, await asChat(apps[name], (c) => runSql(c, { sql, change: b.change === true, many: b.many === true })));
+    }
     send(400, { error: "DO" });
   } catch (e) {
     if (e instanceof AppProblem) return send(422, { error: "APP", problem: e.message.slice(0, 4000) });
+    if (e instanceof SqlProblem) return send(422, { error: "SQL", problem: e.message.slice(0, 2000) });
     if (e instanceof RowProblem) return send(422, { error: "ROWS", problem: e.message.slice(0, 2000) });
     console.error("api:", e); send(500, { error: "FAILED" });
   }
@@ -482,5 +544,6 @@ for (const d of await readdir(`${HOME}/photos`).catch(() => [])) {
   const dir = `${HOME}/photos/${d}`;
   if (!kept.has(dir) && Date.now() - (await stat(dir)).mtimeMs > 86_400_000) await rm(dir, { recursive: true, force: true });
 }
+for (const [name, app] of Object.entries(apps)) await holdRemote(app, false).catch((e) => console.error(`${name}: ${e.message}`)); // cut off during a new version
 started.resolve();
 console.log(`ready, ${Object.keys(apps).length} apps`);
