@@ -22,6 +22,8 @@ const SCHEMA = require('./step-schema.json');
 const DEFAULT_STEP_TIMEOUT_MS = 15000;
 // goto and waitFor wait on the network, not on the DOM.
 const NAV_STEP_TIMEOUT_MS = 30000;
+// A long list goes up in several requests.
+const SAVE_STEP_TIMEOUT_MS = 2 * 60 * 1000;
 const DEFAULT_RUN_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_LOOP_ITERATIONS = 1000;
 const MAX_RETRIES = 5;
@@ -59,6 +61,9 @@ function stepTimeout(step) {
   if (step.timeoutMs && step.timeoutMs > 0) {
     return step.timeoutMs;
   }
+  if (step.type === 'saveToApp') {
+    return SAVE_STEP_TIMEOUT_MS;
+  }
   return NAV_STEPS.has(step.type) ? NAV_STEP_TIMEOUT_MS : DEFAULT_STEP_TIMEOUT_MS;
 }
 
@@ -78,7 +83,7 @@ function summarize(step) {
 }
 
 class Run {
-  constructor({app, automation, profile, trigger, cdpUrl, vars, onEvent, pushCookies,
+  constructor({app, automation, profile, trigger, cdpUrl, vars, onEvent, pushCookies, saveToApp,
     resolvedAutomations, secretVarNames}) {
     this.app = app;
     this.automation = automation;
@@ -90,6 +95,8 @@ class Run {
     // or a caller that never asked for the capability) -- saveCookies throws
     // rather than silently no-op-ing when this is undefined; see steps.cjs.
     this.pushCookies = pushCookies;
+    // The same kind of capability, for saveToApp.
+    this.appSaver = saveToApp;
     // calleeId -> steps, for every callAutomation reachable from the root.
     // Pre-resolved by the renderer (src/automations/callGraph.ts), which also
     // refused unknown ids and cycles -- this process has no catalogue to
@@ -201,6 +208,13 @@ class Run {
       throw new Error('This launch cannot save cookies to the Launcher');
     }
     return this.pushCookies(this.profile.id, cookies);
+  }
+
+  saveToApp(request) {
+    if (!this.appSaver) {
+      throw new Error('This launch cannot save to an app');
+    }
+    return this.appSaver(this.profile.id, request);
   }
 
   // Runs one step under its own timeout and error policy. Returns nothing;
@@ -353,6 +367,7 @@ class Run {
         deadline: Date.now() + timeout,
         saveScreenshot: (base64) => this.saveScreenshot(base64, step.id),
         saveCookies: (cookies) => this.saveCookies(cookies),
+        saveToApp: async (request) => this.saveToApp(request),
       }),
       timeoutIn(timeout, summarize(step)),
     ]);
@@ -393,7 +408,7 @@ class Run {
 // run is minutes, so a route that awaited completion would 504 and look like a
 // hang in the runner rather than a timeout in the bridge.
 async function start({app, automation, profile, trigger, cdpUrl, vars, onEvent, onFinish,
-  onNotify, pushCookies, resolvedAutomations, secretVarNames}) {
+  onNotify, pushCookies, saveToApp, resolvedAutomations, secretVarNames}) {
   const problems = validateSteps(automation.steps || [], SCHEMA);
   // Callees run through the same runStep, so they are held to the same
   // validity -- checked here, once, not per call at runtime.
@@ -418,7 +433,7 @@ async function start({app, automation, profile, trigger, cdpUrl, vars, onEvent, 
     throw error;
   }
 
-  const run = new Run({app, automation, profile, trigger, cdpUrl, vars, onEvent, pushCookies,
+  const run = new Run({app, automation, profile, trigger, cdpUrl, vars, onEvent, pushCookies, saveToApp,
     resolvedAutomations, secretVarNames});
   active.set(run.id, {run, profileId: profile.id});
   run.persist();

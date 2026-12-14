@@ -416,6 +416,57 @@
     ],
     "note": "Sent from the launcher, not from the page -- it does not use the profile's proxy or cookies."
   },
+  "saveToApp": {
+    "label": "Save to app",
+    "icon": "database",
+    "summary": "Save to app: {table}",
+    "cdp": [],
+    "fields": [
+      {
+        "key": "app",
+        "kind": "app",
+        "label": "App",
+        "hint": "An app built in New chat. It can stay empty when the workspace has only one."
+      },
+      {
+        "key": "table",
+        "kind": "appTable",
+        "label": "Table",
+        "required": true,
+        "default": "leads",
+        "placeholder": "leads"
+      },
+      {
+        "key": "rows",
+        "kind": "text",
+        "label": "List to save",
+        "interpolate": true,
+        "placeholder": "{{vars.leads}}",
+        "hint": "A list where every item has named values, such as name and phone. Each item becomes a row. Leave empty to save one row from the values below."
+      },
+      {
+        "key": "values",
+        "kind": "keyvalue",
+        "label": "Values (column and what to write)",
+        "interpolate": true
+      },
+      {
+        "key": "unique",
+        "kind": "text",
+        "label": "Skip when already saved, by column",
+        "placeholder": "link",
+        "hint": "For example link or phone. Empty saves every row."
+      },
+      {
+        "key": "into",
+        "kind": "text",
+        "label": "Store the result in variable",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+        "writesVar": true
+      }
+    ],
+    "note": "Names in the list must match the table's columns. Rows that don't fit are named in the run log, the others are saved."
+  },
   "aiPrompt": {
     "label": "Ask AI",
     "icon": "sparkles",

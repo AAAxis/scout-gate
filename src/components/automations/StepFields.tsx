@@ -8,6 +8,7 @@ import {useState} from 'react';
 import {Check} from 'lucide-react';
 import {BusyButton} from '../ui/BusyButton';
 import {Field} from '../ui/Field';
+import {AppPicker, AppTableField} from './AppFields';
 import {native} from '../../native';
 import {fieldVisible, specFor} from '../../automations/schema';
 import type {FieldSpec} from '../../automations/schema';
@@ -398,6 +399,20 @@ export function StepFields({
               {control(field, values[field.key], set, connectors, automations)}
               {field.hint && <p className="field-hint">{field.hint}</p>}
             </div>
+          );
+        }
+        if (field.kind === 'app') {
+          return <AppPicker key={field.key} field={field} value={String(values[field.key] ?? '')} onChange={set} />;
+        }
+        if (field.kind === 'appTable') {
+          return (
+            <AppTableField
+              key={field.key}
+              field={field}
+              app={String(values.app ?? '')}
+              value={String(values[field.key] ?? '')}
+              onChange={set}
+            />
           );
         }
         return (

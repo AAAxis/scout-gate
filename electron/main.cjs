@@ -4471,6 +4471,14 @@ ipcMain.handle('scout:wait-for-cdp', async (_event, {port, timeoutMs}) => {
   }
 });
 
+// A saveToApp step's way out. The renderer says who is signed in and which
+// workspace the agent belongs to, asked at each save: a session is renewed every
+// hour and a run can be longer. The rows go straight from here.
+async function saveRowsToApp(profileId, request) {
+  const who = await askRendererOnPageChannel('scout:app-save-request', {profileId});
+  return phones.saveToApp(who, request);
+}
+
 ipcMain.handle('scout:start-automation-run', async (_event, payload) => {
   try {
     const runId = await automationRunner.start({
@@ -4495,6 +4503,7 @@ ipcMain.handle('scout:start-automation-run', async (_event, payload) => {
       // API's cookie-sync push route below).
       pushCookies: (profileId, cookies) =>
         askRendererOnPageChannel('scout:cookie-sync-push-request', {profileId, cookies}),
+      saveToApp: saveRowsToApp,
       // close_on_finish, which until now was a checkbox that saved and did
       // nothing. Two conditions, not one: the automation has to ask for it AND
       // this run has to have opened the browser itself. ownsSession comes from
@@ -4849,6 +4858,7 @@ ipcMain.handle('scout:web-tab-clear', async () => {
   await webtabs.clear();
 });
 ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
+ipcMain.handle('scout:apps-api', async (_event, payload) => phones.appsApi(payload || {}));
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
 ipcMain.handle('scout:automation-create-ai', async (_event, payload) => phones.createAutomation(payload || {}));
 ipcMain.handle('scout:chat-delete', async (_event, payload) => phones.deleteChat(payload || {}));
@@ -5274,6 +5284,7 @@ async function startTileForEntry(entry, tile, trigger) {
     onEvent: sendRunEvent,
     pushCookies: (profileId, cookies) =>
       askRendererOnPageChannel('scout:cookie-sync-push-request', {profileId, cookies}),
+    saveToApp: saveRowsToApp,
   });
 }
 
@@ -5537,6 +5548,8 @@ ipcMain.on('scout:cookie-list-result', (_event, {requestId, result, error, statu
 ipcMain.on('scout:cookie-sync-pull-result', (_event, {requestId, result, error, status}) =>
   settlePageRequest(requestId, result, error, status));
 ipcMain.on('scout:cookie-sets-result', (_event, {requestId, result, error, status}) =>
+  settlePageRequest(requestId, result, error, status));
+ipcMain.on('scout:app-save-result', (_event, {requestId, result, error, status}) =>
   settlePageRequest(requestId, result, error, status));
 ipcMain.on('scout:account-panel-result', (_event, {requestId, result, error, status}) =>
   settlePageRequest(requestId, result, error, status));

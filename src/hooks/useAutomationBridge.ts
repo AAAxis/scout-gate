@@ -508,6 +508,21 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
       },
       cloud);
 
+  // A run's "Save to app" step. The workspace is the agent's own, read from the
+  // database, because the person may have switched to another since the run began.
+  useStatusChannel(
+      native?.onAppSaveRequest,
+      native?.sendAppSaveResult,
+      async ({profileId}) => {
+        const session = (await supabase?.auth.getSession())?.data.session;
+        if (!supabase || !session) throw Object.assign(new Error('Sign in to the Scout Web app first.'), {status: 503});
+        const {data: rows, error} = await supabase.from('browser_profiles').select('org_id').eq('id', profileId).limit(2);
+        if (error) throw Object.assign(new Error('Couldn’t check this agent’s workspace. Try again.'), {status: 502});
+        if (rows?.length !== 1) throw Object.assign(new Error('This agent no longer exists.'), {status: 404});
+        return {token: session.access_token, orgId: String(rows[0].org_id)};
+      },
+      []);
+
   // The Gmail, WhatsApp and Google Calendar extensions: who is asking, if the
   // window's workspace still has that extension enabled. Read from the database
   // each time, so disabling one stops the windows already open.

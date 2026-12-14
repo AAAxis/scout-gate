@@ -396,6 +396,50 @@ const EXECUTORS = {
     return step.into ? {vars: {[step.into]: value}} : undefined;
   },
 
+  // Adds rows to a table of an app the workspace built in New chat. The run has
+  // no way there of its own: `saveToApp` is the launch's capability (main.cjs),
+  // which goes through scoutweb.one as the signed-in member. So a step holds an
+  // app's id and nothing secret.
+  async saveToApp({step, log, saveToApp}) {
+    const rows = rowsToSave(step);
+    const total = {added: 0, skipped: 0, failed: 0};
+    let why = '';
+    for (let at = 0; at < rows.length; at += SAVE_BATCH) {
+      let out;
+      try {
+        out = await saveToApp({
+          app: step.app || '', table: step.table, unique: step.unique || '',
+          rows: rows.slice(at, at + SAVE_BATCH),
+        });
+      } catch (error) {
+        throw new Error(total.added > 0 ?
+          `${error.message} (${total.added} were saved before this.)` : error.message);
+      }
+      total.added += out.added;
+      total.skipped += out.skipped;
+      total.failed += out.failed.length;
+      if (!why && out.failed.length > 0) {
+        why = `Row ${at + out.failed[0].row}: ${out.failed[0].why}`;
+      }
+    }
+    // Nothing at all went in and something was wrong: that is a failed step.
+    // Otherwise the rest is safely saved, and failing would make a retry add it
+    // all a second time.
+    if (total.failed > 0 && total.added + total.skipped === 0) {
+      throw new Error(`Nothing was saved. ${why}`);
+    }
+    if (rows.length === 0) {
+      log('warn', 'The list is empty, so there was nothing to save');
+    } else {
+      log('info', `Saved ${total.added} new` +
+        (total.skipped > 0 ? `, ${total.skipped} already there` : ''));
+    }
+    if (total.failed > 0) {
+      log('warn', `Not saved because they did not fit: ${total.failed}. ${why}`);
+    }
+    return step.into ? {vars: {[step.into]: total}} : undefined;
+  },
+
   async aiPrompt({cdp, step, log}) {
     const provider = connectors.resolve(step.provider, 'ai');
     const context = await pageContext(cdp, step);
@@ -526,6 +570,31 @@ async function evaluateCondition(cdp, condition) {
 
 // ── validation ───────────────────────────────────────────────────────────────
 
+// Rows per request: the website takes 500, and 400,000 characters.
+const SAVE_BATCH = 200;
+
+// What a saveToApp step saves, [{column: value}]. `rows` is a list of objects;
+// `values` is one row by itself, or is added to every row of the list (a source
+// name, the search it came from).
+function rowsToSave(step) {
+  const same = step.values && typeof step.values === 'object' ?
+    Object.fromEntries(Object.entries(step.values).filter(([name]) => name.trim())) : {};
+  if (step.rows === undefined || step.rows === null || step.rows === '') {
+    if (Object.keys(same).length === 0) {
+      throw new Error('Give this step a list to save, or at least one value');
+    }
+    return [same];
+  }
+  const list = Array.isArray(step.rows) ? step.rows : [step.rows];
+  return list.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(`Item ${index + 1} of the list has no named values. ` +
+        'Each one must look like {"name": "Dana", "phone": "050-1234567"}');
+    }
+    return {...item, ...same};
+  });
+}
+
 const MAX_DEPTH = 3;
 const MAX_RETRIES = 5;
 
@@ -620,6 +689,10 @@ function validateSteps(steps, schema, path = 'steps', depth = 0) {
       }
       problems.push(...validateSteps(step.body || [], schema, `${at}.body`, depth + 1));
     }
+    if (step.type === 'saveToApp' && !step.rows &&
+        Object.keys(step.values || {}).length === 0) {
+      problems.push(`${at} needs rows or values`);
+    }
     if (step.type === 'wait' &&
         step.ms === undefined && (step.minMs === undefined || step.maxMs === undefined)) {
       problems.push(`${at} needs either ms, or both minMs and maxMs`);
@@ -629,6 +702,6 @@ function validateSteps(steps, schema, path = 'steps', depth = 0) {
 }
 
 module.exports = {
-  EXECUTORS, evaluateCondition, sleep, validateSteps,
+  EXECUTORS, evaluateCondition, rowsToSave, sleep, validateSteps,
   cdpCookieToEntry, filterCookiesByDomain,
 };
