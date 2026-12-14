@@ -1,5 +1,5 @@
 // What the website's pages change in the menu: credits left, leads not archived
-// yet, and whether New chat has built anything for My Apps. Read again when `changed` does, when the
+// yet, and whether New chat has built anything for My Library. Read again when `changed` does, when the
 // window comes to the front, and every minute, like the recent chats.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import * as db from '../db';
@@ -7,7 +7,7 @@ import type {Wallet} from '../db/credits';
 
 const REFRESH_MS = 60_000;
 
-export type SidebarFigures = {wallet: Wallet | null; newLeads: number; /** There is something in My Apps. */ made: boolean};
+export type SidebarFigures = {wallet: Wallet | null; newLeads: number; /** There is something in My Library. */ made: boolean};
 const NONE: SidebarFigures = {wallet: null, newLeads: 0, made: false};
 
 export function useSidebarFigures(orgId: string | null, changed: unknown): SidebarFigures {
