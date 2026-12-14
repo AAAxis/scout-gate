@@ -1,6 +1,6 @@
 // What New chat built: apps and landing pages. The website lists them
 // (components/app/MyApps.tsx there); this app only asks whether there are any,
-// to show My Apps in the menu. Schema: supabase/migrations/20261213120000_chat_assistants.sql.
+// to show My Library in the menu. Schema: supabase/migrations/20261213120000_chat_assistants.sql.
 import {optionalClient, raise} from './client';
 
 export async function hasAny(orgId: string): Promise<boolean> {

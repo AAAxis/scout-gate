@@ -14,7 +14,7 @@ export const tabs: Array<{id: TabId; label: string; icon: LucideIcon}> = [
   {id: 'integrations', label: 'Extensions', icon: Puzzle},
   {id: 'profiles', label: 'Agents', icon: Monitor},
   // Shown once New chat has built an app or a landing page (Shell.tsx).
-  {id: 'apps', label: 'My Apps', icon: PanelsTopLeft},
+  {id: 'apps', label: 'My Library', icon: PanelsTopLeft},
   // Last, as on the website: the recent chats are listed right under it.
   {id: 'chat', label: 'New chat', icon: Sparkles},
   // No Plans, Team, Hardware or Proxies tab: all are in Settings. Plan & usage links out to the

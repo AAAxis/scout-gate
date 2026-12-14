@@ -1,4 +1,4 @@
-// New chat, Extensions and My Apps: the website's own pages, shown in the app.
+// New chat, Extensions and My Library: the website's own pages, shown in the app.
 //
 // The renderer mounts one <webview>; this module decides everything about it.
 // The page is ordinary web content and is treated as such: its own storage
