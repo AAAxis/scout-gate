@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {isOnline} from '../components/tabs/ConnectedComputers';
+import {isOnline} from '../settings/sections/ConnectedComputers';
 import {toCsv, toXlsx} from './dataset';
 import {columnsFor, dataset} from './runData';
 

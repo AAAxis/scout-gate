@@ -1,4 +1,4 @@
-// Hardware: the workspace's cloud machine and its cloud Android phones
+// Settings > Hardware: the workspace's cloud machine and its cloud Android phones
 // (Redroid on Scout Web's phone hosts) as one grid of cards.
 //
 // Opening a card shows that one: where jobs run (CloudMachine.tsx), or the
@@ -13,7 +13,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Circle, Copy, Plug, Plus, Server, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
 import {CloudMachine, useCloudMachine} from './CloudMachine';
 import {native} from '../../native';
-import {supabase} from '../../supabase';
+import {phonesApi as api} from '../../lib/phonesApi';
 
 type Phone = {id: string; name: string; android: string; state: 'ready' | 'booting' | 'offline' | 'error'; error: string | null};
 
@@ -22,14 +22,6 @@ const STATE_LABEL: Record<Phone['state'], string> = {
 };
 // Tickets last 5 minutes; refresh well before, so adb can reconnect any time.
 const TICKET_REFRESH_MS = 3 * 60 * 1000;
-
-async function api(method: 'GET' | 'POST' | 'DELETE', path = '', body?: unknown) {
-  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
-  if (!native?.phonesApi || !token) {
-    return {ok: false, status: 401, body: {message: 'Sign in first.'}};
-  }
-  return native.phonesApi({method, path, token, body});
-}
 
 // The live screen, about a frame a second (sooner right after input).
 function useLiveScreen(phoneId: string | null, enabled: boolean) {
@@ -89,7 +81,7 @@ function useLiveScreen(phoneId: string | null, enabled: boolean) {
   return {src, error, input};
 }
 
-export function PhonesTab() {
+export function HardwareSection() {
   const machine = useCloudMachine();
   const [phones, setPhones] = useState<Phone[] | null>(null);
   const [limit, setLimit] = useState(0);
@@ -101,8 +93,6 @@ export function PhonesTab() {
   const [copied, setCopied] = useState(false);
   const [text, setText] = useState('');
   const [android, setAndroid] = useState('13');
-  const tunnelsRef = useRef(tunnels);
-  tunnelsRef.current = tunnels;
 
   const load = useCallback(async () => {
     const res = await api('GET');
@@ -122,18 +112,6 @@ export function PhonesTab() {
     const poll = setInterval(() => void load(), 8000);
     return () => clearInterval(poll);
   }, [load]);
-
-  // Keep every open tunnel's ticket fresh.
-  useEffect(() => {
-    const refresh = setInterval(() => {
-      for (const id of Object.keys(tunnelsRef.current)) {
-        void api('POST', `/${id}/ticket`).then((res) => {
-          if (res.ok) void native?.openPhoneTunnel?.(id, res.body.url);
-        });
-      }
-    }, TICKET_REFRESH_MS);
-    return () => clearInterval(refresh);
-  }, []);
 
   const phone = phones?.find((p) => p.id === selected) ?? null;
   const screen = useLiveScreen(phone?.id ?? null, phone?.state === 'ready');

@@ -1,5 +1,5 @@
 // Every computer running this app for the workspace, and when it last checked
-// in. The same list as on the website's Hardware page.
+// in. The same list as on the website's Settings > Hardware.
 import {useEffect, useState} from 'react';
 import * as db from '../../db';
 import type {DesktopDevice} from '../../db/desktopDevices';
