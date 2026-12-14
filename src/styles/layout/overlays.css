@@ -1,5 +1,5 @@
 /* What renders above the page: the toast stack, the modal backdrop,
- * .profile-modal, the changelog, and the cookie-set picker.
+ * .profile-modal, and the cookie-set picker.
  *
  * Opens with .message and .status, two muted text tones used app-wide. They sat
  * here in styles.css and did not move.
@@ -166,104 +166,6 @@
 .profile-modal.small-modal {
   max-width: 520px;
   width: min(520px, calc(100vw - 56px));
-}
-
-.changelog-notes {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  font-family: inherit;
-  font-size: 13px;
-  margin: 0;
-  max-height: 50vh;
-  overflow-y: auto;
-  padding: 14px 16px;
-  white-space: pre-wrap;
-}
-
-.changelog-empty {
-  align-items: flex-start;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Two programs publish to one release list, so the changelog needs to say
-   which one you are reading. */
-.changelog-tabs {
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-
-.changelog-tabs button {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--ink-faint);
-  font-size: 13px;
-  font-weight: 700;
-  padding: 7px 10px;
-}
-
-.changelog-tabs button.active {
-  border-bottom-color: var(--accent);
-  color: var(--ink);
-}
-
-.changelog-list {
-  display: grid;
-  gap: 16px;
-  list-style: none;
-  margin: 0;
-  max-height: 52vh;
-  overflow-y: auto;
-  padding: 0;
-}
-
-.changelog-entry-head {
-  align-items: baseline;
-  display: flex;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.changelog-entry-head strong {
-  color: var(--ink);
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.changelog-entry-head time {
-  color: var(--ink-faint);
-  font-size: 12px;
-  margin-left: auto;
-}
-
-.changelog-installed {
-  background: var(--accent);
-  border-radius: 999px;
-  color: var(--paper);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 2px 7px;
-  text-transform: uppercase;
-}
-
-.changelog-no-notes,
-.changelog-stale {
-  color: var(--ink-faint);
-  font-size: 12px;
-  margin: 0;
-}
-
-.changelog-stale {
-  border-top: 1px solid var(--border-soft);
-  margin-top: 12px;
-  padding-top: 10px;
 }
 
 .cookie-picker-list {

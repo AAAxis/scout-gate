@@ -22,6 +22,12 @@ const ORIGINS = new Set(SITE === PROD ? [PROD, 'https://scoutweb.one'] : [new UR
 const EXTENSION_WRITES = ['rpc/set_built_in_extensions', 'shared_extensions']
     .map((path) => `*://*/rest/v1/${path}*`);
 
+// Extensions opens this address to ask for Scout Helper's browser. Nothing is
+// loaded from it: the app downloads its own, checksummed build.
+const INSTALL_HELPER_PATH = '/app/install-helper';
+
+let helper = null;
+let installHelper = () => undefined;
 let guest = null;
 let shownFor = '';
 let userId = '';
@@ -39,6 +45,50 @@ function decide(raw, origins = ORIGINS) {
   // Google refuses to sign anyone in inside an embedded page.
   if (url.pathname === '/api/google/connect') return 'outside';
   return /^\/(dashboard|auth\/app|checkout|api)(\/|$)/.test(url.pathname) ? 'stay' : 'outside';
+}
+
+const asksForHelper = (raw, origins = ORIGINS) => {
+  try {
+    const url = new URL(raw);
+    return origins.has(url.origin) && url.pathname === INSTALL_HELPER_PATH;
+  } catch {
+    return false;
+  }
+};
+
+/** What Extensions shows on the Scout Helper card: whether its browser is on this computer. */
+function helperState(resource) {
+  const status = resource.browserStatus;
+  const busy = status === 'downloading' || status === 'installing';
+  return {
+    status: busy || status === 'error' || status === 'missing' ? status : status === 'ready' ? 'ready' : 'checking',
+    percent: status === 'downloading' ? Math.floor(resource.progress?.percent || 0) : 0,
+    megabytes: Math.round((resource.availableSize || 0) / 1e6),
+    update: Boolean(status === 'ready' && resource.updateAvailable),
+    error: status === 'error' || status === 'ready' ? resource.error || '' : '',
+  };
+}
+
+function sendHelper() {
+  if (!helper || !guest || guest.isDestroyed() || !ORIGINS.has(safeOrigin(guest.getURL()))) return;
+  guest.executeJavaScript(`window.scoutHelper = ${helper}; dispatchEvent(new Event('scout:helper')); undefined`)
+      .catch(() => undefined);
+}
+
+function safeOrigin(raw) {
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return '';
+  }
+}
+
+/** Called for every chunk of a download; the page only hears about a change it would show. */
+function showHelper(resource) {
+  const next = JSON.stringify(helperState(resource));
+  if (next === helper) return;
+  helper = next;
+  sendHelper();
 }
 
 /** The page's address for a tab: New chat can also name the chat to show. */
@@ -102,6 +152,7 @@ function prepare(win) {
     guest = contents;
     shownFor = '';
     contents.setUserAgent(`${contents.getUserAgent()} ScoutDesktop/${app.getVersion()} ScoutMic/1`);
+    contents.on('dom-ready', sendHelper);
     contents.on('destroyed', () => {
       if (guest === contents) guest = null;
     });
@@ -129,7 +180,8 @@ function prepare(win) {
       tell({tab, chat: chat || null});
     });
     contents.setWindowOpenHandler(({url}) => {
-      if (decide(url) !== 'block') openOutside(url);
+      if (asksForHelper(url)) installHelper();
+      else if (decide(url) !== 'block') openOutside(url);
       return {action: 'deny'};
     });
   });
@@ -181,4 +233,9 @@ async function clear() {
   await session.fromPartition(PARTITION).clearStorageData();
 }
 
-module.exports = {SITE, prepare, open, clear, reloadExtensions, decide, hashFor};
+module.exports = {
+  SITE, prepare, open, clear, reloadExtensions, decide, hashFor, showHelper, helperState, asksForHelper,
+  onInstallHelper: (run) => {
+    installHelper = run;
+  },
+};

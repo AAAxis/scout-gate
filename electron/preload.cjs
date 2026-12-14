@@ -140,7 +140,6 @@ contextBridge.exposeInMainWorld('scoutNative', {
   },
   deepLinkReady: () => ipcRenderer.invoke('scout:deep-link-ready'),
   getUpdateStatus: () => ipcRenderer.invoke('scout:update-status'),
-  getReleaseNotes: (options) => ipcRenderer.invoke('scout:release-notes', options || {}),
   runningSessionCount: () => ipcRenderer.invoke('scout:running-session-count'),
   checkForUpdates: () => ipcRenderer.invoke('scout:check-for-updates'),
   downloadUpdate: () => ipcRenderer.invoke('scout:download-update'),
@@ -151,7 +150,12 @@ contextBridge.exposeInMainWorld('scoutNative', {
     return () => ipcRenderer.removeListener('scout:update-state', listener);
   },
   getResourceStatus: () => ipcRenderer.invoke('scout:resource-status'),
-  checkBrowserResource: () => ipcRenderer.invoke('scout:check-browser-resource'),
+  requireBrowser: () => ipcRenderer.invoke('scout:require-browser'),
+  onBrowserNeeded: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:browser-needed', listener);
+    return () => ipcRenderer.removeListener('scout:browser-needed', listener);
+  },
   downloadBrowserResource: () => ipcRenderer.invoke('scout:download-browser-resource'),
   onResourceState: (callback) => {
     const listener = (_event, payload) => callback(payload);

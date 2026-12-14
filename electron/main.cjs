@@ -68,7 +68,6 @@ const builtInExtensions = require('./built-in-extensions.cjs');
 const {resolveFavicon} = require('./favicons.cjs');
 const integrations = require('./integrations.cjs');
 const {launcherIconPng, profileIconIcns, profileIconPng} = require('./profile-icons.cjs');
-const {createReleaseNotes} = require('./releases.cjs');
 const screenGeometry = require('./screen-geometry.cjs');
 const cdpCore = require('./cdp-core.cjs');
 const automationRunner = require('./automation/runner.cjs');
@@ -483,7 +482,8 @@ function browserAppCandidates(preferredAppPath) {
     '/Applications/Monti Browser.app',
     '/Applications/Monti.app',
   ];
-  return [...new Set(candidates.filter(Boolean))];
+  return [...new Set(candidates.filter(Boolean))]
+      .filter((candidate) => !browserRelease.isLauncherBundle(candidate, fs.existsSync));
 }
 
 let mainWindow = null;
@@ -612,6 +612,7 @@ function broadcastResourceState() {
   for (const win of BrowserWindow.getAllWindows()) {
     win.webContents.send('scout:resource-state', snapshot);
   }
+  webtabs.showHelper(snapshot);
   return snapshot;
 }
 
@@ -777,7 +778,7 @@ function extractBrowserArchive(archivePath, destinationDir) {
 }
 
 // Reflects what the marker on disk says onto the state the UI reads. Called
-// on startup before any network is involved, so the Updates page can name the
+// on startup before any network is involved, so the app can name the
 // installed version offline rather than showing a blank until a check lands.
 // What the browser calls itself where Windows can be told. "Monti Browser" is
 // the name from before this was Scout Web, and it is still the name of the
@@ -892,9 +893,8 @@ function applyInstalledBrowserRecord() {
 // nothing.
 //
 // This used to be one function with the install below, which meant every check
-// that found a newer build immediately pulled ~200 MB without asking. Now the
-// only case that still installs unprompted is the one where there is nothing
-// managed to launch at all -- see decideBrowserAction.
+// that found a newer build immediately pulled ~200 MB without asking. Now only
+// a cloud machine installs unprompted -- see decideBrowserAction.
 async function checkBrowserResource({manual = false} = {}) {
   if (['checking', 'downloading', 'installing'].includes(resourceState.browserStatus)) {
     return publicResourceState();
@@ -916,7 +916,14 @@ async function checkBrowserResource({manual = false} = {}) {
     resourceState.availableSize = manifest.size;
     resourceState.notes = manifest.notes;
 
-    const action = browserRelease.decideBrowserAction({record, manifest, usingManaged});
+    const action = browserRelease.decideBrowserAction({
+      record, manifest, usingManaged, hasBrowser: Boolean(resolved), autoInstall: Boolean(RUNNER_CONFIG),
+    });
+    if (action === 'missing') {
+      resourceState.browserStatus = 'missing';
+      resourceState.updateAvailable = false;
+      return broadcastResourceState();
+    }
     if (action === 'up-to-date') {
       // A legacy marker that already names the published build carries no
       // version or install date, because the old format never stored them.
@@ -1017,11 +1024,12 @@ function applyBrowserResourceError(error, {manual, resolved}) {
     resourceState.progress = null;
     return broadcastResourceState();
   }
-  // Nothing installed and nothing published is a real dead end, so that stays
-  // an error — just one naming the platform with no build rather than the line
-  // of node:_http_client that noticed.
-  resourceState.browserStatus = manual || missing ? 'error' : 'idle';
-  resourceState.error = detail;
+  // Nothing installed. An error only when someone asked for the download, or on
+  // a cloud machine with no build to fetch; a background check that failed
+  // (offline, say) leaves it at "not installed".
+  const failed = manual || (RUNNER_CONFIG && missing);
+  resourceState.browserStatus = failed ? 'error' : RUNNER_CONFIG ? 'idle' : 'missing';
+  resourceState.error = failed || RUNNER_CONFIG ? detail : null;
   resourceState.progress = null;
   return broadcastResourceState();
 }
@@ -2608,6 +2616,23 @@ function resolveProfileUserDataDir(userDataDir) {
     path.join(app.getPath('userData'), userDataDir);
 }
 
+// No browser on this computer: offer to download it. Every way of opening an
+// agent ends up here -- Launch, automations, searches, the local API -- so a
+// stuck one always says so. `background` is work nobody just clicked for.
+// The queue is read every minute, so that one asks once per start of the app.
+let offeredInBackground = false;
+function offerBrowser(agent, {background = false} = {}) {
+  if (RUNNER_CONFIG || !mainWindow || mainWindow.isDestroyed() || (background && offeredInBackground)) {
+    return;
+  }
+  offeredInBackground = offeredInBackground || background;
+  mainWindow.webContents.send('scout:browser-needed', {agent: agent || '', background});
+  if (!mainWindow.isFocused()) {
+    mainWindow.flashFrame(true);
+    if (process.platform === 'darwin') app.dock?.bounce('informational');
+  }
+}
+
 async function spawnProfileUnchecked(payload, extraArgs = []) {
   payload = {...payload, userDataDir: resolveProfileUserDataDir(payload.userDataDir)};
   const resolved = resolveBrowserExecutable();
@@ -2615,17 +2640,12 @@ async function spawnProfileUnchecked(payload, extraArgs = []) {
       `Launching profile "${payload.name}" (${payload.id}): resolved browser ` +
       `path = ${resolved ? resolved.executable : '(none found)'}`);
   if (!resolved) {
-    if (['checking', 'downloading', 'installing'].includes(resourceState.browserStatus)) {
-      return {
-        ok: false,
-        error: 'Scout Web is still downloading. Try again when the additional resources finish installing.',
-      };
-    }
+    offerBrowser(payload.name);
     return {
       ok: false,
-      error:
-        resourceState.error ||
-        'Scout Web is not installed and no downloadable browser resource is available yet.',
+      error: ['downloading', 'installing'].includes(resourceState.browserStatus) ?
+        'Scout Helper is still downloading. Try again when it finishes.' :
+        'This computer doesn’t have Scout Helper, the browser agents open in. Download it in Extensions, then try again.',
     };
   }
   // Proxy reachability is checked here, before the browser is ever spawned,
@@ -3014,31 +3034,20 @@ ipcMain.handle('scout:update-status', async () => {
   return publicUpdateState();
 });
 
-// Built lazily: app.getPath('userData') is only meaningful once the app is
-// ready, and nothing asks for release notes before the changelog is opened.
-let releaseNotes = null;
-ipcMain.handle('scout:release-notes', async (_event, {force = false} = {}) => {
-  if (!releaseNotes) {
-    releaseNotes = createReleaseNotes({
-      userDataPath: app.getPath('userData'),
-      downloadJson,
-    });
-  }
-  return releaseNotes.load({force});
-});
-
 ipcMain.handle('scout:resource-status', async () => {
   return publicResourceState();
 });
 
-// Look, don't fetch. What the Updates page's "Check for updates" calls.
-ipcMain.handle('scout:check-browser-resource', async () => {
-  return checkBrowserResource({manual: true});
+// Whether agents can open here. Asked before taking a job from the queue, so a
+// computer without the browser leaves the job waiting instead of failing it.
+ipcMain.handle('scout:require-browser', async () => {
+  if (resolveBrowserExecutable()) return true;
+  offerBrowser('', {background: true});
+  return false;
 });
 
-// Fetch and install, whatever the check said. Backs both "Update to X" and
-// "Reinstall" -- the second is a repair for a corrupted install, so it has to
-// work even when the build ids already agree.
+// Fetch and install, whatever the check said: a download, an update, or a
+// second try.
 ipcMain.handle('scout:download-browser-resource', async () => {
   return installBrowserResource({manual: true});
 });
@@ -6297,9 +6306,8 @@ function startAutomationApiServer() {
 app.whenReady().then(() => {
   if (!RUNNER_CONFIG) configureAutoUpdater();
   createWindow();
-  // Name the installed build before any network call, so the Updates page has
-  // something true to show offline instead of a blank.
   applyInstalledBrowserRecord();
+  webtabs.onInstallHelper(() => void installBrowserResource({manual: true}));
   // Repairs a browser that shipped before the stamping existed -- bundled or
   // managed, whichever this install actually launches. It does nothing on
   // every start after the first, and nothing at all off Windows.

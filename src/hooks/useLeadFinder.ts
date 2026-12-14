@@ -139,6 +139,11 @@ export function useLeadFinder(workspace: WorkspaceValue) {
         seen.delete(jobId);
         return;
       }
+      // No browser here yet: leave it queued, and offer to download one.
+      if (native?.requireBrowser && !(await native.requireBrowser())) {
+        seen.delete(jobId);
+        return;
+      }
       const job = await db.leadJobs.claim(activeOrgId, jobId, runnerLabel);
       if (!job) {
         return; // another install took it, or it is no longer queued

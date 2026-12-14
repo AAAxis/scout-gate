@@ -245,14 +245,10 @@ export function Topbar({activeTab, actions, onViewShares, onOpenAutomationHistor
 // instead of overlapping when both are visible at once.
 //
 // Dismissal is tracked per version so closing it does not hide a later,
-// different update forever. Before this existed, an available update only ever
-// showed up as a one-line status buried in Settings, so it was easy to sit on
-// an old, unpatched build indefinitely without ever knowing.
+// different update forever. This is the only place an app update shows.
 export function UpdateToast({state, resourceState, dismissedVersion, onDismiss}: {
   state: UpdateState | null;
-  // The browser's own update, which this used to be silent about entirely --
-  // so a waiting browser build was invisible unless you opened Settings and
-  // went looking. Both programs get the same corner notice now.
+  // The browser's own update. It comes with Scout Helper, so that is its name here.
   resourceState: ResourceState | null;
   dismissedVersion: string;
   onDismiss: (version: string) => void;
@@ -310,7 +306,7 @@ export function UpdateToast({state, resourceState, dismissedVersion, onDismiss}:
   return (
     <div className="update-toast">
       <div className="update-toast-body">
-        <strong>Browser update {browserVersion} available</strong>
+        <strong>Scout Helper update available</strong>
       </div>
       <div className="update-toast-actions">
         <button onClick={() => native?.downloadBrowserResource?.()}>Update</button>
