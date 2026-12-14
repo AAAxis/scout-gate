@@ -1,5 +1,5 @@
 // An agent couldn't open because this computer doesn't have the browser yet.
-// It isn't downloaded by default: it comes with Scout Helper, from Extensions
+// It isn't downloaded by default: it comes from Extensions
 // or from here.
 import {Download} from 'lucide-react';
 import {Modal} from '../ui/Modal';
@@ -21,7 +21,7 @@ export function BrowserNeededModal({agent, state, onDownload, onClose}: {
     <Modal
       className="small-modal"
       onClose={onClose}
-      title={ready ? 'Scout Helper is ready' : 'Download Scout Helper?'}
+      title={ready ? 'Scout Browser is ready' : 'Download Scout Browser?'}
       footer={ready ? <button onClick={onClose}>Done</button> : (
         <>
           <button className="ghost" onClick={onClose}>{busy ? 'Hide' : 'Not now'}</button>
@@ -37,8 +37,8 @@ export function BrowserNeededModal({agent, state, onDownload, onClose}: {
       <p className="modal-detail" role="status">
         {ready ?
           (agent ? `You can open ${agent} now.` : 'Waiting searches start within a minute.') :
-          `${agent ? `${agent} can’t open` : 'A search is waiting'}: this computer doesn’t have the browser ` +
-          `agents use. It comes with Scout Helper${size} and downloads once.`}
+          `${agent ? `${agent} can’t open` : 'A search is waiting'}: this computer doesn’t have Scout Browser, ` +
+          `which agents open in. It downloads once${size}.`}
       </p>
       {status === 'error' && state?.error && <p className="error-detail" role="alert">{state.error}</p>}
     </Modal>

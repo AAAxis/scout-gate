@@ -62,7 +62,7 @@ export const PROFILE_INTRO_STEPS: IntroStep[] = [
   },
   {
     title: 'Launch, then keep it organised',
-    body: 'Launch opens a browser on that identity; the first time, it downloads with Scout Helper. As the list grows, folders group ' +
+    body: 'Launch opens a browser on that identity; the first time, Scout Browser downloads. As the list grows, folders group ' +
       'agents, statuses track where each one stands, and colours and tags make a row ' +
       'findable at a glance. Deleted agents wait in Trash for 30 days before they go.',
     caption: 'A folder being named, given an icon and a colour.',

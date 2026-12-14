@@ -62,7 +62,7 @@ export function GeneralSection({onMessage, onOpenIntro}: Props) {
     const [device, helper] = await Promise.all([native?.deviceInfo?.(), native?.getResourceStatus?.()]);
     const lines = [
       `Scout Web: ${device?.version || 'unknown'}`,
-      `Scout Helper: ${helper?.installedVersion || (helper?.browserStatus === 'ready' ? 'installed' : 'not installed')}`,
+      `Scout Browser: ${helper?.installedVersion || (helper?.browserStatus === 'ready' ? 'installed' : 'not installed')}`,
       `Platform: ${navigator.platform}`,
       `Agent data: ${dataPath?.path || root}${dataPath && !dataPath.exists ? ' (not created yet)' : ''}`,
       `Launch at login: ${loginItem?.openAtLogin ? 'on' : 'off'}`,

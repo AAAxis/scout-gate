@@ -34,9 +34,9 @@ describe('Reddit search', () => {
       {id: 'a', name: 'LinkedIn – Anna', tags: []},
       {id: 'b', name: 'Reddit scout', tags: []},
     ] as unknown as ScoutProfile[];
-    expect(pickLeadProfile(profiles, 'reddit', {})?.id).toBe('b');
-    expect(pickLeadProfile(profiles.slice(0, 1), 'reddit', {})?.id).toBe('a');
+    expect(pickLeadProfile(profiles, 'reddit')?.id).toBe('b');
+    expect(pickLeadProfile(profiles.slice(0, 1), 'reddit')?.id).toBe('a');
     // The other networks still never fall back to an unrelated profile.
-    expect(pickLeadProfile(profiles.slice(1), 'facebook', {})).toBeNull();
+    expect(pickLeadProfile(profiles.slice(1), 'facebook')).toBeNull();
   });
 });

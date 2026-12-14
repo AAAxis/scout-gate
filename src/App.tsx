@@ -91,7 +91,7 @@ export function App() {
 
   const signIn = useSignIn();
   const {resourceState, apiState, retryBrowserDownload} = useResourceStatus(toast);
-  const updater = useUpdater();
+  const updater = useUpdater(toast);
   const apiKeys = useApiKeys(org.userId, org.orgId);
   const integrations = useIntegrations(apiKeys, apiState);
   const editors = useEditors();
@@ -542,6 +542,9 @@ export function App() {
           onSectionChange={setSettingsSection}
           onSignOut={() => void signOut()}
           section={settingsSection}
+          updateState={updater.updateState}
+          updaterBusy={updater.busy}
+          onUpdaterAction={(action) => void updater.run(action)}
           teamView={teamView}
           onTeamView={setTeamView}
           onShare={setSharing}

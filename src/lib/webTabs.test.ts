@@ -25,7 +25,7 @@ describe('the website tabs', () => {
   });
 });
 
-describe('Scout Helper card', () => {
+describe('Scout Browser card', () => {
   it('says whether the browser is on this computer', () => {
     expect(helperState({browserStatus: 'missing', availableSize: 184499616}))
         .toEqual({status: 'missing', percent: 0, megabytes: 184, update: false, error: ''});

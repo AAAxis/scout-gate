@@ -109,7 +109,7 @@ function readInstallRecord({recordJson = '', legacyBuildId = ''} = {}) {
 //   'up-to-date'       the installed build is the published one
 //
 // Only a cloud machine (`autoInstall`) downloads by itself: nobody is there to
-// ask. On a person's computer the browser comes with Scout Helper, which they
+// ask. On a person's computer the browser is a download in Extensions, which they
 // install from Extensions or when an agent needs it.
 //
 // `usingManaged` means the browser the launcher would actually start is the

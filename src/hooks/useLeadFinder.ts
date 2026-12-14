@@ -7,8 +7,7 @@
 //
 //   claim_lead_job          compare-and-set; null means another install has it
 //   pick a profile          the actor the website chose for the job, else
-//                           Settings → General, else a profile whose name
-//                           or tags mention the network
+//                           one whose name or tags mention the network
 //   headless                a job marked headless launches its browser hidden
 //   launch it               the automation-run path: buildLaunchPayload with a
 //                           reserved --remote-debugging-port, or reuse a window
@@ -24,7 +23,7 @@ import * as db from '../db';
 import type {LeadInsert, LeadNetwork} from '../db/leadJobs';
 import type {LeadJobRow} from '../db/rows';
 import {openProfileSession} from '../lib/profileSession';
-import {NETWORK_LABEL, pickLeadProfile, readLeadProfileDefaults} from '../lib/leadProfiles';
+import {NETWORK_LABEL, pickLeadProfile} from '../lib/leadProfiles';
 import {native} from '../native';
 import type {LeadSearchPost} from '../native';
 import {useOrg} from '../org';
@@ -188,10 +187,10 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       }
       const profile = job.profile_id ?
         state.profiles.find((p) => p.id === job.profile_id) :
-        pickLeadProfile(state.profiles, network, readLeadProfileDefaults(activeOrgId));
+        pickLeadProfile(state.profiles, network);
       if (!profile) {
         await fail(`No agent is set up for ${NETWORK_LABEL[network]}. ` +
-          `Name or tag an agent "${NETWORK_LABEL[network]}", or pick one in Scout Web → Settings → General.`);
+          `Name or tag an agent "${NETWORK_LABEL[network]}", or pick an agent for this search on scoutweb.one.`);
         return;
       }
       await db.leadJobs.setProfile(activeOrgId, job.id, profile.id).catch(() => undefined);

@@ -14,7 +14,7 @@ export type Startup = {
 // The local API has to be up before any tab is worth showing. The browser only
 // on a cloud machine (`browserRequired`), which starts taking jobs as soon as
 // the shell shows. On a person's computer the browser is optional: it comes
-// with Scout Helper, and an agent that needs it offers the download.
+// from Extensions, and an agent that needs it offers the download.
 //
 // `browserWasReady` is what keeps this a startup gate rather than a
 // whenever-we-touch-the-network gate. Blocking means "this app cannot be used
@@ -38,14 +38,14 @@ export function describeStartup(
   const browserReady = !browserRequired || resourceState?.browserStatus === 'ready';
   const apiReady = apiState?.status === 'ready';
   const detail = !orgReady ? 'Checking cloud session and loading workspace.' :
-    browserFailed ? resourceState?.error || 'Scout Helper failed to install.' :
+    browserFailed ? resourceState?.error || 'Scout Browser failed to install.' :
       apiFailed ? apiState?.error || 'Local API failed to start.' :
         !browserReady ? (
           resourceState?.browserStatus === 'downloading' ?
-            `Downloading Scout Helper ${resourceState.progress?.percent || 0}%` :
+            `Downloading Scout Browser ${resourceState.progress?.percent || 0}%` :
             resourceState?.browserStatus === 'installing' ?
-              'Installing Scout Helper.' :
-              'Checking Scout Helper.'
+              'Installing Scout Browser.' :
+              'Checking Scout Browser.'
         ) :
           !apiReady ? 'Starting local API.' : 'Ready.';
   return {

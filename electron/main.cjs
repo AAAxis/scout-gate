@@ -2643,8 +2643,8 @@ async function spawnProfileUnchecked(payload, extraArgs = []) {
     return {
       ok: false,
       error: ['downloading', 'installing'].includes(resourceState.browserStatus) ?
-        'Scout Helper is still downloading. Try again when it finishes.' :
-        'This computer doesn’t have Scout Helper, the browser agents open in. Download it in Extensions, then try again.',
+        'Scout Browser is still downloading. Try again when it finishes.' :
+        'This computer doesn’t have Scout Browser, which agents open in. Download it in Extensions, then try again.',
     };
   }
   // Proxy reachability is checked here, before the browser is ever spawned,
