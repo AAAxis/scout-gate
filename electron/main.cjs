@@ -82,7 +82,6 @@ const recorder = require('./recorder/recorder.cjs');
 const recorderConvert = require('./recorder/convert.cjs');
 const phones = require('./phones.cjs');
 const webtabs = require('./webtabs.cjs');
-const {extensionName, packExtension, tooOld, TOO_OLD} = require('./add-extension.cjs');
 const accountPanels = require('./account-panels.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
@@ -3557,44 +3556,6 @@ ipcMain.handle('scout:catch-up-built-in-extensions', async (_event, {toggles}) =
   catchUpWebstoreBuiltIns(toggles);
   return {ok: true};
 });
-
-// "Add from file" on the Extensions page. Returns the zip for the renderer to
-// upload: it holds the signed-in client, this process has none.
-ipcMain.handle('scout:pick-extension', async () => {
-  const mac = process.platform === 'darwin';
-  const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Pick an extension: its .zip or .crx file, or manifest.json in its folder',
-    message: 'Pick an extension: its folder, .zip or .crx file',
-    // Only macOS can offer files and folders in one window.
-    properties: mac ? ['openFile', 'openDirectory'] : ['openFile'],
-    filters: [{name: 'Browser extension', extensions: ['zip', 'crx', 'json']}],
-  });
-  const picked = !result.canceled && result.filePaths[0];
-  if (!picked) return null;
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scout-ext-'));
-  try {
-    return {ok: true, ...packExtension(picked, {unpack: unzipBufferTo, crxZipOffset, tempDir})};
-  } catch (error) {
-    return {ok: false, error: error instanceof Error ? error.message : String(error)};
-  } finally {
-    fs.rmSync(tempDir, {recursive: true, force: true});
-  }
-});
-
-// "Add from store": fetches it once here, so a wrong link is refused before it
-// is shared, and its name is the real one.
-ipcMain.handle('scout:fetch-store-extension', async (_event, id) => {
-  if (!/^[a-p]{32}$/.test(String(id))) return {ok: false, error: 'That isn’t a Chrome Web Store link.'};
-  if (builtInExtensions.BUILT_IN_EXTENSIONS.some((entry) => entry.source.id === id)) {
-    return {ok: false, error: 'That one is already on the Extensions page. Enable it there.'};
-  }
-  const dir = await materializeSharedExtension({id, source: 'webstore', webstoreId: id});
-  if (!dir) return {ok: false, error: 'Couldn’t get that extension from the Chrome Web Store. Check the link and your connection.'};
-  if (tooOld(dir)) return {ok: false, error: TOO_OLD};
-  return {ok: true, name: extensionName(dir)};
-});
-
-ipcMain.handle('scout:web-tab-reload-extensions', () => webtabs.reloadExtensions());
 
 ipcMain.handle('scout:select-cookie-file', async () => {
   const result = await dialog.showOpenDialog({
