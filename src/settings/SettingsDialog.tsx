@@ -10,7 +10,7 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, X,
+  CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ShareRequest} from '../components/modals/ShareModal';
@@ -27,7 +27,7 @@ import type {TeamView} from './sections/TeamSection';
 import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'team' | 'hardware' | 'appearance' | 'general' | 'updates';
+  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -44,6 +44,7 @@ const SECTIONS: SectionDef[] = [
   // a team is what the next tier buys.
   {id: 'team', label: 'Team', group: 'Account', icon: Users},
   {id: 'hardware', label: 'Hardware', group: 'Account', icon: Server},
+  {id: 'proxies', label: 'Proxies', group: 'Account', icon: Waypoints},
   // AI providers used to live here as its own Workspace group. They became
   // connectors -- one kind among several, only ever used from automations --
   // and moved to Automations → Connectors, taking the group with them.
@@ -90,6 +91,9 @@ export type SettingsDialogProps = {
   teamView: TeamView;
   onTeamView: (view: TeamView) => void;
   onShare: (request: ShareRequest) => void;
+  // The proxy library, built by App because its folder and its dialogs are App's.
+  proxies: ReactNode;
+  proxyActions: ReactNode;
 };
 
 export function SettingsDialog(props: SettingsDialogProps) {
@@ -161,7 +165,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
       <section
         aria-labelledby="settings-title"
         aria-modal="true"
-        className="settings-dialog"
+        className={active === 'proxies' ? 'settings-dialog wide' : 'settings-dialog'}
         onMouseDown={(event) => event.stopPropagation()}
         role="dialog"
       >
@@ -192,9 +196,12 @@ export function SettingsDialog(props: SettingsDialogProps) {
         <div className="settings-panel" id="settings-panel" role="tabpanel" tabIndex={-1}>
           <header className="settings-panel-header">
             <h2 id="settings-title">{activeSection.label}</h2>
-            <button className="icon-button" aria-label="Close settings" onClick={props.onClose} type="button">
-              <X size={18} />
-            </button>
+            <div className="settings-panel-actions">
+              {active === 'proxies' && props.proxyActions}
+              <button className="icon-button" aria-label="Close settings" onClick={props.onClose} type="button">
+                <X size={18} />
+              </button>
+            </div>
           </header>
 
           <div className="settings-panel-body">
@@ -220,6 +227,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               />
             )}
             {active === 'hardware' && <HardwareSection />}
+            {active === 'proxies' && props.proxies}
             {active === 'appearance' && <AppearanceSection />}
             {active === 'general' && (
               <GeneralSection

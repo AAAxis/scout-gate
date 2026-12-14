@@ -119,6 +119,32 @@
   padding: 18px 22px 24px;
 }
 
+.settings-panel-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+/* Proxies is a table with filters, folders and a pager: it gets the room, and
+ * its rows scroll inside it rather than the whole section. */
+.settings-dialog.wide {
+  height: calc(100vh - 56px);
+  width: min(1320px, calc(100vw - 56px));
+}
+
+.settings-dialog.wide .settings-panel-body {
+  flex: 1 1 auto;
+}
+
+.settings-panel-body > .table-frame {
+  flex: 1 1 auto;
+  min-height: 320px;
+}
+
+.settings-panel-body > .table-frame > .table-toolbar {
+  flex-wrap: wrap;
+}
+
 .settings-panel:focus-visible {
   outline: none;
 }
