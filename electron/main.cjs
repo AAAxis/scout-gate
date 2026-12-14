@@ -6313,6 +6313,7 @@ app.whenReady().then(() => {
   createWindow();
   applyInstalledBrowserRecord();
   webtabs.onInstallHelper(() => void installBrowserResource({manual: true}));
+  webtabs.onCheckHelper(() => void checkBrowserResource({manual: true}));
   // Repairs a browser that shipped before the stamping existed -- bundled or
   // managed, whichever this install actually launches. It does nothing on
   // every start after the first, and nothing at all off Windows.
