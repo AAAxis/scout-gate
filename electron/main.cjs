@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, Notification, dialog, ipcMain, nativeImage, nativeTheme, session, shell,
+  app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeImage, nativeTheme, session, shell,
 } = require('electron');
 const {autoUpdater} = require('electron-updater');
 
@@ -63,6 +63,7 @@ try {
 }
 app.setName(resolvedAppName);
 
+const appMenu = require('./app-menu.cjs');
 const browserRelease = require('./browser-release.cjs');
 const builtInExtensions = require('./built-in-extensions.cjs');
 const {resolveFavicon} = require('./favicons.cjs');
@@ -1147,6 +1148,31 @@ function configureAutoUpdater() {
       void checkForUpdates({manual: false});
     }, UPDATE_CHECK_INTERVAL_MS);
   }
+}
+
+function setAppMenu() {
+  const onCheck = appMenu.updateCheck({
+    state: publicUpdateState,
+    check: () => checkForUpdates({manual: true}),
+    // The download the check started: asking again hands back the same one.
+    finishDownload: async () => {
+      await autoUpdater.downloadUpdate().catch((error) => {
+        applyUpdateError(error, {manual: true});
+        broadcastUpdateState();
+      });
+      return publicUpdateState();
+    },
+    install: installUpdate,
+    openPage: (url) => shell.openExternal(url),
+    ask: async ({message, detail, buttons, cancel = 0}) => {
+      const options = {type: 'info', message, detail, buttons, defaultId: 0, cancelId: cancel, noLink: true};
+      const {response} = await (mainWindow ?
+        dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options));
+      return response;
+    },
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(
+      appMenu.template({mac: process.platform === 'darwin', name: app.name, onCheck})));
 }
 
 function createWindow() {
@@ -3520,13 +3546,13 @@ ipcMain.handle('scout:running-session-count', async () => {
   return countRunningProfileSessions();
 });
 
-ipcMain.handle('scout:install-update', async () => {
+async function installUpdate() {
   if (!updateState.downloaded) {
     return {ok: false, error: 'No downloaded update is ready to install.'};
   }
   // Installing quits the app, which takes every open profile window with it.
   // Asking here rather than in the renderer means it holds for any caller --
-  // the Settings button, the corner toast, and anything added later.
+  // the corner toast, the menu, and anything added later.
   const running = await countRunningProfileSessions();
   if (running > 0) {
     const {response} = await dialog.showMessageBox({
@@ -3548,7 +3574,8 @@ ipcMain.handle('scout:install-update', async () => {
   quitHandshakeDone = true;
   autoUpdater.quitAndInstall(false, true);
   return {ok: true};
-});
+}
+ipcMain.handle('scout:install-update', installUpdate);
 
 // Fired when the workspace's cloud state loads or its switches change: picks up
 // anything enabled here or by a teammate. Fire-and-forget by design.
@@ -6278,7 +6305,11 @@ function startAutomationApiServer() {
 }
 
 app.whenReady().then(() => {
-  if (!RUNNER_CONFIG) configureAutoUpdater();
+  // A cloud machine's supervisor keeps its copy current, so nothing to check there.
+  if (!RUNNER_CONFIG) {
+    configureAutoUpdater();
+    setAppMenu();
+  }
   createWindow();
   applyInstalledBrowserRecord();
   webtabs.onInstallHelper(() => void installBrowserResource({manual: true}));
