@@ -17,18 +17,20 @@ import {useWorkspace} from '../workspace/WorkspaceProvider';
 import type {Arrival, NewKind} from '../lib/newSince';
 import type {TabId} from '../data/tabs';
 
+/** A tab, or Proxies, which is a section of Settings. */
+export type ArrivalsView = TabId | 'proxies';
+
 export type NewArrivals = {
-  // Keyed by TabId rather than NewKind so the sidebar can look a count up by the
-  // nav item it is drawing, without knowing that only four of ten tabs have one.
-  counts: Partial<Record<TabId, number>>;
+  // Keyed by what the sidebar draws, plus Proxies, which is in Settings.
+  counts: Partial<Record<ArrivalsView, number>>;
   newIds: Record<NewKind, ReadonlySet<string>>;
 };
 
 type Marks = Record<NewKind, string>;
 
-// The four tabs that show arrivals. Every other TabId simply has no entry in
+// The views that show arrivals. Every other one simply has no entry in
 // `counts`, which is what makes the badge in Shell.tsx a plain truthiness check.
-const KIND_FOR_TAB: Partial<Record<TabId, NewKind>> = {
+const KIND_FOR_TAB: Partial<Record<ArrivalsView, NewKind>> = {
   profiles: 'profiles',
   proxies: 'proxies',
   automations: 'automations',
@@ -43,7 +45,7 @@ function readAll(orgId: string | null, userId: string | null): Marks {
   };
 }
 
-export function useNewArrivals(activeTab: TabId): NewArrivals {
+export function useNewArrivals(activeTab: ArrivalsView): NewArrivals {
   const {orgId, userId} = useOrg();
   const {data} = useWorkspace();
   const {state} = data;
@@ -130,7 +132,7 @@ export function useNewArrivals(activeTab: TabId): NewArrivals {
   }), [arrivals, frozen, userId]);
 
   const counts = useMemo(() => {
-    const next: Partial<Record<TabId, number>> = {};
+    const next: Partial<Record<ArrivalsView, number>> = {};
     for (const kind of NEW_KINDS) {
       // Cookie sets have no tab of their own to badge.
       if (kind === 'cookies') {

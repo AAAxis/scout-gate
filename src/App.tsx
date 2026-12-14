@@ -100,13 +100,18 @@ export function App() {
   const oauth = useOAuthApproval(apiKeys.refresh);
 
   const [activeTab, setActiveTab] = useState<TabId>('profiles');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Which settings tab is showing. Up here rather than inside SettingsDialog so
+  // it outlives that dialog's mount -- the startup gate below can still swap
+  // the whole shell for the loader, and the tab should not be what pays for it.
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('account');
   // What a teammate -- or an agent over MCP -- has added since this machine last
   // looked at each tab. Called here rather than inside the four tabs that show
   // it because the sidebar has to count arrivals on the tabs nobody is standing
   // on, and because the badge clearing and the rows staying green are two reads
   // of the same watermark that have to disagree for exactly one visit. See
   // src/lib/newSince.ts.
-  const arrivals = useNewArrivals(activeTab);
+  const arrivals = useNewArrivals(settingsOpen && settingsSection === 'proxies' ? 'proxies' : activeTab);
   // New chat: which chat was asked for here, and which one the page is showing.
   const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
   const [openChat, setOpenChat] = useState<string | null>(null);
@@ -152,11 +157,6 @@ export function App() {
   // the tab opens its move dialog on it, then clears it.
   const [folderFillTag, setFolderFillTag] = useState('');
   const [folderFillCountry, setFolderFillCountry] = useState('');
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  // Which settings tab is showing. Up here rather than inside SettingsDialog so
-  // it outlives that dialog's mount -- the startup gate below can still swap
-  // the whole shell for the loader, and the tab should not be what pays for it.
-  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('account');
   // An agent couldn't open because this computer has no browser.
   const [browserNeeded, setBrowserNeeded] = useState<{agent: string} | null>(null);
   useEffect(() => native?.onBrowserNeeded?.(setBrowserNeeded), []);
@@ -486,8 +486,8 @@ export function App() {
             }
           }}
         />}
-        <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} onHardware={() => {
-          setSettingsSection('hardware');
+        <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} onSettings={(section) => {
+          setSettingsSection(section);
           setSettingsOpen(true);
         }} />
         {WEB_TABS[activeTab] ? null : data.loading ? (
@@ -549,6 +549,8 @@ export function App() {
           teamView={teamView}
           onTeamView={setTeamView}
           onShare={setSharing}
+          proxies={renderProxies()}
+          proxyActions={renderProxyActions()}
         />
       )}
       {browserNeeded && (
@@ -917,36 +919,53 @@ export function App() {
     </main>
   );
 
+  // Settings > Proxies.
+  function renderProxies() {
+    if (data.loading) {
+      return <LoadingState label="Loading cloud data" detail="Your proxies are syncing." />;
+    }
+    return (
+      <ProxiesTab
+        folderId={proxyFolderId}
+        onFolderId={setProxyFolderId}
+        onAddProxy={editors.newProxy}
+        onImportProxies={() => editors.setProxyImportOpen(true)}
+        onEditProxy={(proxy) => editors.editProxy(proxy)}
+        onNewFolder={() => editors.setFolderDraft({
+          kind: 'proxy',
+          name: '',
+          icon: DEFAULT_FOLDER_ICON,
+          color: DEFAULT_PROFILE_COLOR,
+        })}
+        onEditFolder={(folder) => editors.setFolderDraft({
+          id: folder.id,
+          kind: 'proxy',
+          name: folder.name,
+          icon: folder.icon || DEFAULT_FOLDER_ICON,
+          color: normalizeProfileColor(folder.color),
+        })}
+        fillCountry={folderFillCountry}
+        onFillCountryDone={() => setFolderFillCountry('')}
+        onRequestDelete={editors.requestDeleteProxies}
+        onShare={setSharing}
+        newIds={arrivals.newIds.proxies}
+      />
+    );
+  }
+
+  function renderProxyActions() {
+    return (
+      <>
+        <button className="filter-trigger" onClick={() => editors.setProxyImportOpen(true)}>
+          <span className="filter-trigger-label"><Upload size={16} strokeWidth={1.9} /> Import</span>
+        </button>
+        <button onClick={editors.newProxy}><Plus size={16} /> Add proxy</button>
+      </>
+    );
+  }
+
   function renderTab() {
     switch (activeTab) {
-      case 'proxies':
-        return (
-          <ProxiesTab
-            folderId={proxyFolderId}
-            onFolderId={setProxyFolderId}
-            onAddProxy={editors.newProxy}
-            onImportProxies={() => editors.setProxyImportOpen(true)}
-            onEditProxy={(proxy) => editors.editProxy(proxy)}
-            onNewFolder={() => editors.setFolderDraft({
-              kind: 'proxy',
-              name: '',
-              icon: DEFAULT_FOLDER_ICON,
-              color: DEFAULT_PROFILE_COLOR,
-            })}
-            onEditFolder={(folder) => editors.setFolderDraft({
-              id: folder.id,
-              kind: 'proxy',
-              name: folder.name,
-              icon: folder.icon || DEFAULT_FOLDER_ICON,
-              color: normalizeProfileColor(folder.color),
-            })}
-            fillCountry={folderFillCountry}
-            onFillCountryDone={() => setFolderFillCountry('')}
-            onRequestDelete={editors.requestDeleteProxies}
-            onShare={setSharing}
-            newIds={arrivals.newIds.proxies}
-          />
-        );
       case 'automations':
         return (
           <AutomationsTab
@@ -1076,19 +1095,6 @@ export function App() {
         );
       // 'automations' has no case: its create action is in the tab's own
       // .integration-bar, where it sits beside the count it changes.
-      case 'proxies':
-        return (
-          <>
-            {/* Matched to the Profiles pair above. This one sits in the same
-              * slot of the same header, so a bordered Import here and a flat one
-              * there would read as the button changing shape when you switch
-              * tabs. */}
-            <button className="filter-trigger" onClick={() => editors.setProxyImportOpen(true)}>
-              <span className="filter-trigger-label"><Upload size={16} strokeWidth={1.9} /> Import</span>
-            </button>
-            <button onClick={editors.newProxy}><Plus size={16} /> Add proxy</button>
-          </>
-        );
       default:
         return null;
     }
