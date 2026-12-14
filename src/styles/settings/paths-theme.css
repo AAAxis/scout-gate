@@ -161,7 +161,7 @@
   justify-content: flex-end;
 }
 
-.extension-add-error {
+.profile-modal.extension-add-modal .extension-add-section p.extension-add-error {
   color: var(--danger);
   font-size: 13px;
 }
