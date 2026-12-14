@@ -167,6 +167,12 @@ async function show(tab, chat) {
   await guest.executeJavaScript(`if (location.hash !== ${hash}) location.hash = ${hash}; undefined`);
 }
 
+/** The app added an extension: the page reads its list again, without losing what else is on it. */
+async function reloadExtensions() {
+  if (!guest || guest.isDestroyed() || !shownFor) return;
+  await guest.executeJavaScript("dispatchEvent(new Event('scout:extensions-changed')); undefined").catch(() => undefined);
+}
+
 /** Signing out of the app signs the page out too. */
 async function clear() {
   shownFor = '';
@@ -175,4 +181,4 @@ async function clear() {
   await session.fromPartition(PARTITION).clearStorageData();
 }
 
-module.exports = {SITE, prepare, open, clear, decide, hashFor};
+module.exports = {SITE, prepare, open, clear, reloadExtensions, decide, hashFor};

@@ -635,6 +635,10 @@ type ScoutNative = {
   onResourceState?(callback: (state: ResourceState) => void): () => void;
   getApiStatus?(): Promise<ApiState>;
   onApiState?(callback: (state: ApiState) => void): () => void;
+  // Adding an extension for the workspace (electron/add-extension.cjs). Null when the picker was closed.
+  pickExtension?(): Promise<{ok: true; name: string; base64: string} | {ok: false; error: string} | null>;
+  fetchStoreExtension?(id: string): Promise<{ok: true; name: string} | {ok: false; error: string}>;
+  reloadWebExtensions?(): Promise<void>;
   // Picks up anything a teammate enabled on their own machine.
   catchUpBuiltInExtensions?(toggles: BuiltInExtensionToggles | undefined): Promise<{ok: boolean}>;
   selectCookieFile?(): Promise<CookieFileSelection | null>;

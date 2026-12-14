@@ -164,6 +164,9 @@ contextBridge.exposeInMainWorld('scoutNative', {
     ipcRenderer.on('scout:api-state', listener);
     return () => ipcRenderer.removeListener('scout:api-state', listener);
   },
+  pickExtension: () => ipcRenderer.invoke('scout:pick-extension'),
+  fetchStoreExtension: (id) => ipcRenderer.invoke('scout:fetch-store-extension', id),
+  reloadWebExtensions: () => ipcRenderer.invoke('scout:web-tab-reload-extensions'),
   catchUpBuiltInExtensions: (toggles) =>
     ipcRenderer.invoke('scout:catch-up-built-in-extensions', {toggles}),
   selectCookieFile: () => ipcRenderer.invoke('scout:select-cookie-file'),
