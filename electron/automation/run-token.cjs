@@ -316,6 +316,8 @@ function createRunTokens({now = () => Date.now(), load = null, save = null} = {}
   // prune the authorizers already run), so writing the file on every request
   // would buy nothing and put a disk write on the hot path.
   return {
+    /** Which workspace a launch belongs to. */
+    orgOf: (token) => tokens.get(token)?.orgId || '',
     authorize,
     authorizeCancel,
     authorizeCookieSync,
@@ -691,6 +693,17 @@ function handleCookieSetsFromPage({req, res, tokens, sendJson, listSets}) {
   });
 }
 
+// One question from the Gmail, WhatsApp or Google Calendar panel. `tokens` is
+// account-panels.cjs's own store, not the one above: a run token opens no mail.
+function handleAccountFromPage({req, res, tokens, sendJson, ask}) {
+  handlePageRequest({
+    req, res, tokens, sendJson,
+    authorizeWith: 'authorizePanel',
+    work: ({entry, op}, payload) =>
+      ask(entry, op(payload.args && typeof payload.args === 'object' ? payload.args : {})),
+  });
+}
+
 module.exports = {
   COOKIE_MAX_BODY_BYTES,
   COOKIE_RATE,
@@ -699,6 +712,7 @@ module.exports = {
   STATUS_RATE,
   TTL_MS,
   createRunTokens,
+  handleAccountFromPage,
   handleAutomationListFromPage,
   handleCancelRunFromPage,
   handleCookieListFromPage,

@@ -163,6 +163,30 @@ const BUILT_IN_EXTENSIONS = [
   },
 ];
 
+// Gmail, WhatsApp and Google Calendar: the workspace's own accounts in a side
+// panel. Off until someone enables them, because enabling puts that mail in
+// every agent's window. Their background script only opens the panel, so a
+// stable directory is enough (see the note on service workers above).
+for (const [key, dir, name] of [
+  ['gmail', 'gmail', 'Gmail'],
+  ['whatsapp', 'whatsapp', 'WhatsApp'],
+  ['google_calendar', 'google-calendar', 'GoogleCalendar'],
+]) {
+  BUILT_IN_EXTENSIONS.push({
+    key,
+    defaultEnabled: false,
+    source: {kind: 'folder', dir},
+    placement: {kind: 'stable', name: path.join('ScoutBundled', name)},
+    pinOnEnable: true,
+    configure: async (payload, extensionDir, deps) => {
+      deps.copyDirectoryContents(path.join(EXTENSIONS_ROOT, 'account-panel'), extensionDir);
+      const access = deps.accountPanel?.(payload, key);
+      // Without it the panel says to open the agent from the app.
+      if (access) fs.writeFileSync(path.join(extensionDir, 'panel-launch.json'), JSON.stringify(access), {mode: 0o600});
+    },
+  });
+}
+
 const BUILT_IN_EXTENSION_KEYS = BUILT_IN_EXTENSIONS.map((entry) => entry.key);
 
 function builtInExtension(key) {
@@ -408,6 +432,37 @@ function seedPinnedExtensions(payload, deps) {
   return ids;
 }
 
+// Puts an extension someone just enabled on the toolbar, once. The profile
+// remembers it was done, so a button the person takes off stays off until the
+// extension is disabled and enabled again.
+function pinEnabledExtensions(payload, deps) {
+  const donePath = path.join(payload.userDataDir, 'ScoutBundled', 'pinned.json');
+  let done = [];
+  try {
+    const saved = JSON.parse(fs.readFileSync(donePath, 'utf8'));
+    if (Array.isArray(saved)) done = saved;
+  } catch {
+    // Nothing pinned here yet.
+  }
+  const now = BUILT_IN_EXTENSIONS.filter((entry) => entry.pinOnEnable)
+      .map((entry) => ({key: entry.key, id: pinnableExtensionId(payload, entry, deps)}))
+      .filter((entry) => entry.id);
+  const fresh = now.filter((entry) => !done.includes(entry.key)).map((entry) => entry.id);
+  if (fresh.length) {
+    const {prefsPath, prefs} = readProfilePrefs(payload.userDataDir);
+    const extensions = prefs.extensions || {};
+    const pinned = Array.isArray(extensions.pinned_extensions) ? extensions.pinned_extensions : [];
+    extensions.pinned_extensions = [...pinned, ...fresh.filter((id) => !pinned.includes(id))];
+    prefs.extensions = extensions;
+    writeProfilePrefs(prefsPath, prefs);
+  }
+  if (fresh.length || now.length !== done.length) {
+    fs.mkdirSync(path.dirname(donePath), {recursive: true});
+    fs.writeFileSync(donePath, JSON.stringify(now.map((entry) => entry.key)));
+  }
+  return fresh;
+}
+
 // Undoes a pin this table used to seed, for profiles that already have the list
 // and so are out of seedPinnedExtensions' reach forever.
 //
@@ -488,6 +543,11 @@ async function materializeBuiltIns(payload, deps) {
     console.error('Could not seed pinned extensions:', error);
   }
   try {
+    pinEnabledExtensions(payload, deps);
+  } catch (error) {
+    console.error('Could not pin enabled extensions:', error);
+  }
+  try {
     unpinRetiredExtensions(payload, deps);
   } catch (error) {
     console.error('Could not unpin retired extensions:', error);
@@ -503,6 +563,7 @@ module.exports = {
   builtInEnabled,
   builtInExtension,
   materializeBuiltIns,
+  pinEnabledExtensions,
   seedPinnedExtensions,
   unpackedExtensionId,
   unpinRetiredExtensions,

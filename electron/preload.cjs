@@ -223,6 +223,14 @@ contextBridge.exposeInMainWorld('scoutNative', {
   },
   sendCookieSetsResult: (requestId, result, error, status) =>
     ipcRenderer.send('scout:cookie-sets-result', {requestId, result, error, status}),
+  // Who is signed in, for the Gmail, WhatsApp and Google Calendar extensions.
+  onAccountPanelRequest: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:account-panel-request', listener);
+    return () => ipcRenderer.removeListener('scout:account-panel-request', listener);
+  },
+  sendAccountPanelResult: (requestId, result, error, status) =>
+    ipcRenderer.send('scout:account-panel-result', {requestId, result, error, status}),
   onPanelAutomationsRequest: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('scout:panel-automations-request', listener);

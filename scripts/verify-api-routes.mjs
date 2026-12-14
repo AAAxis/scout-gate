@@ -109,6 +109,8 @@ const PAGE_ROUTES = new Set([
   '/v1/cookies/pull-for-profile',
   '/v1/cookies/list-for-profile',
   '/v1/cookies/list-sets-for-profile',
+  // The Gmail, WhatsApp and Google Calendar panels, with a token of their own (electron/account-panels.cjs).
+  '/v1/accounts/from-page',
 ]);
 
 for (const pathname of served) {
