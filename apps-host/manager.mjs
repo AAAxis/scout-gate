@@ -7,6 +7,7 @@ import http from "node:http";
 import { promisify } from "node:util";
 import pg from "pg";
 import { consolePage } from "./console.mjs";
+import { addRows, readRows, RowProblem, tables } from "./rows.mjs";
 
 const run = promisify(execFile);
 const docker = async (...args) => (await run("docker", args, { timeout: 60_000, maxBuffer: 4 << 20 })).stdout.trim();
@@ -433,9 +434,18 @@ async function api(req, res) {
     if (b.do === "on" || b.do === "off") { await turn(name, b.do === "off"); return send(200, about(name)); }
     if (b.do === "data") return send(200, { link: dataLink(name) });
     if (b.do === "owner") return send(200, { link: await ownerLink(name) });
+    if (b.do === "tables") return send(200, { tables: await asOwner(apps[name], tables) });
+    if (b.do === "add") { // also while the app is asleep or switched off: the data is there all the same
+      const given = readRows(b);
+      if (!given) return send(400, { error: "BAD" });
+      if (now(name).updating) await now(name).updating;
+      if (apps[name].full) return send(422, { error: "ROWS", problem: `The app's storage is full (${apps[name].limitMb} MB). Delete something in it first.` });
+      return send(200, await asOwner(apps[name], (c) => addRows(c, given)));
+    }
     send(400, { error: "DO" });
   } catch (e) {
     if (e instanceof AppProblem) return send(422, { error: "APP", problem: e.message.slice(0, 4000) });
+    if (e instanceof RowProblem) return send(422, { error: "ROWS", problem: e.message.slice(0, 2000) });
     console.error("api:", e); send(500, { error: "FAILED" });
   }
 }

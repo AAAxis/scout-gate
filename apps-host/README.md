@@ -16,6 +16,8 @@ Runs full-stack apps for customers on one server: each gets a sandboxed containe
 
 - **Scout Web** calls `https://api.<domain>` with a key (`SCOUT_KEY`). It names an app by workspace and chat, and is trusted to know who may
   touch which. At most 5 apps per workspace.
+- **Rows from automations** (`rows.mjs`): the "Save to app" step sends what it found to Scout Web, which checks the workspace and passes it on
+  (`tables`, `add`). Only the app's own tables, never people or sessions. A row that doesn't fit is reported; the others are saved.
 - **A new version** first runs on a copy of the data (`deploy` in `manager.mjs`, `runtime/trial.mjs`): every page is opened as a visitor, a member
   and the owner, and every form is sent. Only then does the real app change; if that fails, or the server stops halfway, the old code and data come back.
 
@@ -35,6 +37,7 @@ Settings are in `/etc/scout-apps/env`; run `setup.sh` after changing them:
 ## Checks
 
 - `attack.sh`: a hostile app (`apps/attacker`) tries to get out, reach other apps and use up memory, processes and storage.
+- `rows.test.mjs`: saving rows, in a small database of its own. Runs anywhere.
 - `check.py`: the salon app and the console, as a customer and as the owner.
 
 ## Before customers use it
