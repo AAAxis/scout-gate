@@ -1,0 +1,1 @@
+{ "name": "scout-apps-host", "version": "0.1.0", "private": true, "type": "module", "description": "Runs customers' apps on one server: a sandboxed container and a database each.", "dependencies": { "pg": "^8.16.0" } }

@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Walks through the salon app and the console as a customer and as the owner, on a throwaway copy. Run as root on the host, from this folder."""
+import http.client, re, subprocess, time, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+BASE = next(l.split("=", 1)[1].strip() for l in open("/etc/scout-apps/env") if l.startswith("BASE_DOMAIN="))
+APP = "checkcopy"
+bad = 0
+def ok(what, good, note=""):
+    global bad
+    bad += not good
+    print("ok  " if good else "FAIL", what, note)
+def ctl(*a): return subprocess.run(["scoutctl", *a], capture_output=True, text=True).stdout.strip()
+class Person:
+    def __init__(self, app=APP): self.host, self.cookie = f"{app}.{BASE}", ""
+    def go(self, path, form=None, origin=None):
+        c = http.client.HTTPConnection("127.0.0.1", 8080, timeout=60)
+        h = {"Host": self.host, "X-Real-IP": "192.0.2.1"}
+        if self.cookie: h["Cookie"] = self.cookie
+        if form is not None: h |= {"Content-Type": "application/x-www-form-urlencoded", "Origin": origin or f"https://{self.host}"}
+        c.request("POST" if form is not None else "GET", path, urllib.parse.urlencode(form) if form is not None else None, h)
+        r = c.getresponse(); body = r.read().decode()
+        if r.getheader("set-cookie"): self.cookie = r.getheader("set-cookie").split(";")[0]
+        return r.status, r.getheader("location") or "", body
+ctl("remove", APP); ctl("create", APP, "/opt/scout-src/apps/salon")
+try:
+    PW = "check-" + str(time.time_ns())
+    a, b = Person(), Person()
+    t = time.time(); s, *_ = a.go("/"); ok("first visit wakes the app", s == 200, f"{time.time() - t:.1f} s")
+    for p, n in ((a, "Dana <b>"), (b, "Noa")): ok("sign up", p.go("/signup", {"name": n, "email": f"{n[:3].lower()}@example.com", "password": PW})[0] == 303)
+    ok("same email twice refused", "already an account" in Person().go("/signup", {"name": "x", "email": "DAN@example.com", "password": PW})[2])
+    ok("short password refused", Person().go("/signup", {"name": "x", "email": "x@example.com", "password": "short"})[0] == 400)
+    ok("wrong password refused", Person().go("/login", {"email": "dan@example.com", "password": "nope"})[0] == 401)
+    ok("booking needs sign-in", "/login" in Person().go("/book/1", {"at": "x"})[1])
+    day = re.findall(r'href="\?day=([\d-]+)"', a.go("/book/1")[2])[2]
+    at = re.findall(r'name="at" value="([^"]+)"', a.go(f"/book/1?day={day}")[2])
+    with ThreadPoolExecutor(8) as ex: got = [r[0] for r in ex.map(lambda i: (a, b)[i % 2].go("/book/1", {"at": at[0]}), range(8))]
+    ok("8 people press Book at once: one gets it", got.count(303) == 1 and got.count(409) == 7, got)
+    ok("a made-up time is refused", a.go("/book/1", {"at": "2030-01-01T03:00:00Z"})[0] == 409)
+    ok("form on another site refused", a.go("/book/1", {"at": at[4]}, "https://evil.example")[0] == 403)
+    ok("customer can't open Manage", a.go("/manage")[0] == 403)
+    winner, other = (a, b) if "Cancel" in a.go("/my")[2] else (b, a)
+    bid = re.search(r"/cancel/(\d+)", winner.go("/my")[2])[1]
+    other.go(f"/cancel/{bid}", {}); ok("can't cancel someone else's booking", "Cancel" in winner.go("/my")[2])
+    link = urllib.parse.urlparse(ctl("owner-link", APP)); token = urllib.parse.parse_qs(link.query)["token"][0]
+    o = Person(); f = {"name": "Owner", "email": "owner@example.com", "password": PW, "token": token}
+    ok("owner link works", o.go("/setup", f)[0] == 303 and o.go("/manage")[0] == 200)
+    ok("owner link works only once", Person().go("/setup", f | {"email": "two@example.com"})[0] == 400)
+    ok("owner adds a service", o.go("/services", {"name": "<script>x</script>", "minutes": 30, "price": 50})[0] == 303)
+    home = a.go("/")[2]; ok("it shows, as plain text", "<script" not in home and "script&#62;" in home)
+    c = Person("console"); page = c.go(f"/{APP}?t=public.services")[2]
+    ok("Data tab shows the tables", all(x in page for x in (">bookings<", ">hours<", ">services<", ">People<", "Haircut")))
+    ppl = c.go(f"/{APP}?t=auth.users")[2]; ok("People without passwords", "dan@example.com" in ppl and "password" not in ppl and "<b>" not in ppl)
+    T = f"/{APP}?t=public.services"
+    ok("Data tab adds a row", c.go(T, {"do": "add", "v.name": "Nails", "v.minutes": "60", "v.price": "80", "v.active": ""})[0] == 303 and "Nails" in a.go("/")[2])
+    ok("Data tab changes a row", c.go(T, {"do": "save", "k.id": "1", "v.name": "Cut", "v.minutes": "45", "v.price": "130.5", "v.active": "true"})[0] == 303 and "₪130.5" in a.go("/")[2])
+    s, _, body = c.go(T, {"do": "save", "k.id": "1", "v.name": "Cut", "v.minutes": "abc", "v.price": "1", "v.active": "true"}); ok("a wrong value is explained", s == 400 and "invalid input syntax" in body)
+    ok("SQL in a value stays a value", c.go(T, {"do": "save", "k.id": "2", "v.name": "x'; drop table hours; --", "v.minutes": "45", "v.price": "1", "v.active": "true"})[0] == 303 and c.go(f"/{APP}?t=public.hours")[0] == 200)
+    ok("Data tab deletes a row", c.go(T, {"do": "delete", "k.id": "3"})[0] == 303 and "Blow dry" not in a.go("/")[2])
+    ok("console refuses forms from an app", c.go(f"/{APP}/off", {}, f"https://{APP}.{BASE}")[0] == 403)
+    c.go(f"/{APP}/off", {}); ok("switched off", a.go("/")[0] == 503)
+    c.go(f"/{APP}/on", {}); t = time.time(); ok("switched on, still signed in", "My bookings" in a.go("/")[2], f"woke in {time.time() - t:.1f} s")
+    for _ in range(11): s = Person().go("/login", {"email": "dan@example.com", "password": "nope"})[0]
+    ok("password guessing is slowed down", s == 429)
+    ctl("sleep", APP)
+    with ThreadPoolExecutor(20) as ex: r = [x[0] for x in ex.map(lambda _: Person().go("/"), range(20))]
+    ok("20 visitors wake it together", r == [200] * 20)
+finally: ctl("remove", APP)
+print("all good" if not bad else f"{bad} FAILED")

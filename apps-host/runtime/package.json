@@ -1,0 +1,1 @@
+{ "name": "scout-app-runtime", "version": "0.1.0", "private": true, "type": "module", "dependencies": { "pg": "^8.16.0" } }

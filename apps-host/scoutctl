@@ -1,0 +1,4 @@
+#!/bin/bash
+# scoutctl list | create <name> <folder> | update <name> <folder> | on|off|sleep|wake|remove|owner-link <name> | limit <name> <MB>
+set -euo pipefail
+exec curl -sS --fail-with-body --unix-socket /run/scout-apps/ctl.sock http://ctl/ --data-urlencode "do=${1:?}" --data-urlencode "app=${2:-}" --data-urlencode "arg=${3:-}"
