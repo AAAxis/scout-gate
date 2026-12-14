@@ -9,8 +9,8 @@
 //   1. Chrome neither inverts nor re-tints an extension's action icon, and the
 //      toolbar is near-white in the light theme and near-charcoal in the dark
 //      one. One bitmap has to survive both.
-//   2. The mark is drawn once, from src/assets/scout-mark.svg, and never
-//      redrawn by hand. It is the product's logo; a simplified "version of it"
+//   2. The mark is drawn once, from scout-octopus.svg beside this file (the
+//      launcher's own octopus, traced to one colour), and never redrawn by hand. It is the product's logo; a simplified "version of it"
 //      authored to survive 16px is a different logo.
 //
 // This used to answer (1) with a dark plate and a hairline rim, on the
@@ -42,7 +42,7 @@
 // decision, not a reach for the nearest token. A toolbar glyph is not it.
 //
 // Superseded, deliberately: the fork carries chrome/app/vector_icons/
-// scout_logo.icon, a 16dp vector with no baked colour that the toolbar tints
+// monti_logo.icon, a 16dp vector of the same octopus with no baked colour that the toolbar tints
 // with kColorToolbarButtonIcon like every other side-panel icon. Once the
 // native Scout Assistant button ships, THAT is the icon users see and this one
 // only matters to installs still on an older browser build.
@@ -59,21 +59,20 @@ const VARIANTS = {
   'on-dark': '#f0f0f0',
 };
 
-// The canonical mark's inner drawing, lifted out of its <svg> wrapper so it can
-// be re-wrapped at another size. The embeddable cut in src/assets is the right
-// one to read: it paints with currentColor (so `color` below tints it) and its
-// clipPath id is namespaced, which matters the moment two of these end up in
-// one document. See src/assets/README.md before swapping the file.
+// The octopus' inner drawing, lifted out of its <svg> wrapper so it can be
+// re-wrapped at another size. It paints with currentColor, so `color` below
+// tints it. src/assets/scout-mark.svg won't do here: it is the app tile as a
+// picture, dark background included, and can't be tinted.
 function markInner() {
-  const source = fs.readFileSync(path.join(__dirname, '../src/assets/scout-mark.svg'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, 'scout-octopus.svg'), 'utf8');
   const open = source.indexOf('>', source.indexOf('<svg')) + 1;
   const close = source.lastIndexOf('</svg>');
   return source.slice(open, close);
 }
 
-// The mark's own viewBox, from that file. Taller than it is wide, so the canvas
-// centres it on width and lets height decide the scale.
-const MARK_BOX = {width: 874, height: 1124};
+// The mark's own viewBox, from that file. Wider than it is tall, so width
+// decides the scale and the canvas centres it on height.
+const MARK_BOX = {width: 722, height: 646};
 
 // One entry per size Chrome asks for: 16 and 32 are the toolbar at 1x and 2x,
 // 48 is chrome://extensions, 128 is the install dialog.
@@ -103,10 +102,9 @@ function iconSpecs() {
         size,
         svg: () => {
           const room = size * (1 - pad * 2);
-          const scale = room / MARK_BOX.height;
-          const markWidth = MARK_BOX.width * scale;
-          const left = (size - markWidth) / 2;
-          const top = size * pad;
+          const scale = room / MARK_BOX.width;
+          const left = size * pad;
+          const top = (size - MARK_BOX.height * scale) / 2;
           return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" ` +
             `viewBox="0 0 ${size} ${size}">` +
             `<g transform="translate(${left.toFixed(2)} ${top.toFixed(2)}) ` +
