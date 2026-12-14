@@ -246,7 +246,8 @@ export function Topbar({activeTab, actions, onViewShares, onOpenAutomationHistor
 // instead of overlapping when both are visible at once.
 //
 // Dismissal is tracked per version so closing it does not hide a later,
-// different update forever. This is the only place an app update shows.
+// different update forever. "Check for updates…" in the app's menu
+// (electron/app-menu.cjs) is the way back to one that was dismissed.
 export function UpdateToast({state, resourceState, dismissedVersion, onDismiss}: {
   state: UpdateState | null;
   // The browser's own update. Extensions calls it Scout Browser.
