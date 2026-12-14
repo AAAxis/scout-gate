@@ -47,7 +47,7 @@ import {isCustomHex, resolveProfileColor} from '../lib/profileColors';
 import type {AutomationParam} from '../automations/parameters';
 import type {AutomationSchedule} from '../automations/schedule';
 import type {AutomationStep, AutomationVars} from '../automations/types';
-import type {ScoutAutomation, ScoutConnector, ScoutProxy} from '../types';
+import type {BuiltInExtensionToggles, ScoutAutomation, ScoutConnector, ScoutProxy} from '../types';
 
 // One subscribe/respond pair, with the try/catch every handler needs. Fifteen
 // copies of that boilerplate is where the two handlers that forgot to answer on
@@ -507,6 +507,23 @@ export function useAutomationBridge(workspace: WorkspaceValue) {
         };
       },
       cloud);
+
+  // The Gmail, WhatsApp and Google Calendar extensions: who is asking, if the
+  // window's workspace still has that extension enabled. Read from the database
+  // each time, so disabling one stops the windows already open.
+  useStatusChannel(
+      native?.onAccountPanelRequest,
+      native?.sendAccountPanelResult,
+      async ({orgId, app}) => {
+        const session = (await supabase?.auth.getSession())?.data.session;
+        if (!supabase || !session) throw Object.assign(new Error('Sign in to the Scout Web app first.'), {status: 503});
+        const {data, error} = await supabase.from('organizations').select('built_in_extensions').eq('id', orgId).maybeSingle();
+        if (error) throw Object.assign(new Error('Couldn’t check this workspace. Try again.'), {status: 502});
+        const toggles = data?.built_in_extensions as BuiltInExtensionToggles | null | undefined;
+        if (!toggles?.[app]) throw Object.assign(new Error('This extension is disabled in your workspace. Enable it under Extensions in the Scout Web app.'), {status: 409});
+        return {token: session.access_token, user: session.user.id};
+      },
+      []);
 
   // Every cookie set in this launch's workspace, so the panel can offer a
   // picker instead of the single "Load from Launcher" button.

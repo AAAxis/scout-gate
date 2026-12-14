@@ -364,7 +364,10 @@ export type BuiltInExtensionToggles = {
   cookie_manager?: boolean;
   sms_activate?: boolean;
   captcha_plugin?: boolean;
-};
+} & Partial<Record<AccountPanelKey, boolean>>;
+
+/** Extensions that show the workspace's own accounts. A missing key means disabled. */
+export type AccountPanelKey = 'gmail' | 'whatsapp' | 'google_calendar';
 
 // A workflow: an ordered list of steps driven against one profile's browser
 // over CDP. The steps themselves are typed in src/automations/types.ts.

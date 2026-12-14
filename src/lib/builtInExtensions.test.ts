@@ -9,5 +9,5 @@ const runtime = createRequire(import.meta.url)('../../electron/built-in-extensio
 it('loads exactly the extensions the website can switch, with the same defaults', () => {
   const defaults = Object.fromEntries(runtime.BUILT_IN_EXTENSION_KEYS.map((key: string) =>
     [key, runtime.builtInEnabled({}, runtime.builtInExtension(key))]));
-  expect(defaults).toEqual({cookie_manager: true, sms_activate: true, captcha_plugin: false});
+  expect(defaults).toEqual({cookie_manager: true, sms_activate: true, captcha_plugin: false, gmail: false, whatsapp: false, google_calendar: false});
 });

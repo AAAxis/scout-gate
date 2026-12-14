@@ -1,4 +1,5 @@
 import type {
+  AccountPanelKey,
   ScoutAutomation,
   ScoutProfile,
   ScoutProxy,
@@ -729,6 +730,17 @@ type ScoutNative = {
     result?: {
       cookies: unknown[]; set: string | null; setId: string | null; assigned: boolean;
     },
+    error?: string,
+    status?: number,
+  ): void;
+  // Who is signed in, for the Gmail, WhatsApp and Google Calendar extensions
+  // (electron/account-panels.cjs). Goes to the main process, never to a browser.
+  onAccountPanelRequest?(
+    callback: (payload: {requestId: string; orgId: string; app: AccountPanelKey}) => void,
+  ): () => void;
+  sendAccountPanelResult?(
+    requestId: string,
+    result?: {token: string; user: string},
     error?: string,
     status?: number,
   ): void;

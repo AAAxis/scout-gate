@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, Notification, dialog, ipcMain, nativeImage, nativeTheme, shell,
+  app, BrowserWindow, Notification, dialog, ipcMain, nativeImage, nativeTheme, session, shell,
 } = require('electron');
 const {autoUpdater} = require('electron-updater');
 
@@ -83,11 +83,12 @@ const recorder = require('./recorder/recorder.cjs');
 const recorderConvert = require('./recorder/convert.cjs');
 const phones = require('./phones.cjs');
 const webtabs = require('./webtabs.cjs');
+const accountPanels = require('./account-panels.cjs');
 const stepSchema = require('./automation/step-schema.json');
 const {
   createRunTokens, handleAutomationListFromPage, handleCancelRunFromPage,
   handleCookieListFromPage, handleCookiePullFromPage, handleCookiePushFromPage,
-  handleCookieSetsFromPage, handleOpenInLauncherFromPage, handleRecheckFromPage,
+  handleAccountFromPage, handleCookieSetsFromPage, handleOpenInLauncherFromPage, handleRecheckFromPage,
   handleRunAnyFromPage, handleRunFromPage, handleRunStatusFromPage,
 } = require('./automation/run-token.cjs');
 const {createDrivingState} = require('./automation/driving-state.cjs');
@@ -1263,6 +1264,14 @@ function builtInExtensionDeps() {
     parseCookieFile,
     parseCookieUrl,
     webstoreCachePath,
+    // What the Gmail, WhatsApp and Calendar panels get to reach this app. The
+    // time zone is this computer's: the browser's own follows the agent's proxy.
+    accountPanel: (payload, app) => {
+      const token = payload.startPage && panelTokens.mint({
+        profileId: payload.id, orgId: runTokens.orgOf(payload.startPage.token), app,
+      });
+      return token ? {token, port: payload.startPage.port, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone} : null;
+    },
   };
 }
 
@@ -4183,6 +4192,7 @@ function killAutomationLaunch(profileId) {
   // The token is only good for a live session; outliving one would leave a
   // credential on disk that still works against whatever opens next.
   runTokens.dropForProfile(profileId);
+  panelTokens.dropForProfile(profileId);
   // Same reasoning, for the border: a state file left behind outlives the window
   // it described, and the next launch of this profile would open orange until
   // its TTL lapsed. Before the early return below, because a window this process
@@ -4358,6 +4368,15 @@ const runTokens = createRunTokens({
     // partial file is worse than no file.
     fs.writeFileSync(runTokenStorePath(), JSON.stringify(entries), {mode: 0o600});
   },
+});
+
+const panelTokens = accountPanels.createPanelTokens();
+// In memory only (no 'persist:'), so nothing of it is left on disk.
+const panelSession = () => session.fromPartition('scout-account-panels');
+const accountSite = accountPanels.createSite({
+  site: webtabs.SITE,
+  fetchSite: (url, options) => panelSession().fetch(url, options),
+  forget: () => panelSession().clearStorageData(),
 });
 
 ipcMain.handle('scout:mint-run-token',
@@ -4815,7 +4834,11 @@ ipcMain.handle('scout:recorder-build', async (_event, {actions, profile, useAi, 
 // Cloud Android phones: the website's API (main has no CORS problem) and the
 // local ADB tunnel. electron/phones.cjs.
 ipcMain.handle('scout:web-tab-open', async (_event, payload) => webtabs.open(payload || {}));
-ipcMain.handle('scout:web-tab-clear', async () => webtabs.clear());
+ipcMain.handle('scout:web-tab-clear', async () => {
+  panelTokens.clear();
+  await accountSite.clear();
+  await webtabs.clear();
+});
 ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
 ipcMain.handle('scout:automation-create-ai', async (_event, payload) => phones.createAutomation(payload || {}));
@@ -5506,6 +5529,8 @@ ipcMain.on('scout:cookie-sync-pull-result', (_event, {requestId, result, error, 
   settlePageRequest(requestId, result, error, status));
 ipcMain.on('scout:cookie-sets-result', (_event, {requestId, result, error, status}) =>
   settlePageRequest(requestId, result, error, status));
+ipcMain.on('scout:account-panel-result', (_event, {requestId, result, error, status}) =>
+  settlePageRequest(requestId, result, error, status));
 ipcMain.on('scout:panel-automations-result', (_event, {requestId, result, error, status}) =>
   settlePageRequest(requestId, result, error, status));
 ipcMain.on('scout:panel-resolve-automation-result', (_event, {requestId, result, error, status}) =>
@@ -5553,6 +5578,18 @@ function cookieSetsForProfile(req, res) {
     listSets: (entry) =>
       askRendererOnPageChannel('scout:cookie-sets-request',
           {profileId: entry.profileId, orgId: entry.orgId || ''}),
+  });
+}
+
+// The Gmail, WhatsApp and Google Calendar panels. The renderer answers who is
+// signed in, and refuses when the workspace has switched the extension off.
+function accountFromPage(req, res) {
+  handleAccountFromPage({
+    req, res, tokens: panelTokens, sendJson: sendPageJson,
+    ask: async (entry, request) => {
+      const who = await askRendererOnPageChannel('scout:account-panel-request', {orgId: entry.orgId, app: entry.app});
+      return accountSite.call(who, entry.orgId, request);
+    },
   });
 }
 
@@ -5695,6 +5732,11 @@ function startAutomationApiServer() {
     }
     if (req.method === 'POST' && parsedUrl.pathname === '/v1/cookies/list-sets-for-profile') {
       cookieSetsForProfile(req, res);
+      return;
+    }
+
+    if (req.method === 'POST' && parsedUrl.pathname === '/v1/accounts/from-page') {
+      accountFromPage(req, res);
       return;
     }
 
