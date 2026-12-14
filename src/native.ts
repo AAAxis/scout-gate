@@ -196,7 +196,8 @@ export type UpdateState = {
 };
 
 export type ResourceState = {
-  browserStatus: 'idle' | 'checking' | 'downloading' | 'installing' | 'ready' | 'error';
+  // 'missing': this computer has no browser, and nothing has gone wrong.
+  browserStatus: 'idle' | 'checking' | 'missing' | 'downloading' | 'installing' | 'ready' | 'error';
   // The installed version, not the feed's. These were the same field until the
   // feed started carrying a real version -- it reported whatever the last
   // manifest said, which for months was the literal "1.0.0".
@@ -217,26 +218,6 @@ export type ResourceState = {
     total: number;
   } | null;
   error: string | null;
-};
-
-export type ReleaseEntry = {
-  tag: string;
-  version: string;
-  name: string;
-  // Empty for releases published before the workflow started passing
-  // body_path. The changelog shows version and date for those rather than a
-  // blank panel.
-  notes: string;
-  publishedAt: string;
-};
-
-export type ReleaseNotes = {
-  launcher: ReleaseEntry[];
-  browser: ReleaseEntry[];
-  fetchedAt: string;
-  // Served from cache because GitHub could not be reached or rate-limited us.
-  stale?: boolean;
-  error?: string;
 };
 
 export type ApiState = {
@@ -623,22 +604,20 @@ type ScoutNative = {
   ): () => void;
   deepLinkReady?(): Promise<boolean>;
   getUpdateStatus?(): Promise<UpdateState>;
-  getReleaseNotes?(options?: {force?: boolean}): Promise<ReleaseNotes>;
   runningSessionCount?(): Promise<number>;
   checkForUpdates?(): Promise<UpdateState>;
   downloadUpdate?(): Promise<UpdateState>;
   installUpdate?(): Promise<{ok: boolean; error?: string}>;
   onUpdateState?(callback: (state: UpdateState) => void): () => void;
   getResourceStatus?(): Promise<ResourceState>;
-  checkBrowserResource?(): Promise<ResourceState>;
+  // False when this computer has no browser; the app then offers to download it.
+  requireBrowser?(): Promise<boolean>;
+  // An agent couldn't open for want of a browser. `background`: nobody just clicked for it.
+  onBrowserNeeded?(callback: (event: {agent: string; background: boolean}) => void): () => void;
   downloadBrowserResource?(): Promise<ResourceState>;
   onResourceState?(callback: (state: ResourceState) => void): () => void;
   getApiStatus?(): Promise<ApiState>;
   onApiState?(callback: (state: ApiState) => void): () => void;
-  // Adding an extension for the workspace (electron/add-extension.cjs). Null when the picker was closed.
-  pickExtension?(): Promise<{ok: true; name: string; base64: string} | {ok: false; error: string} | null>;
-  fetchStoreExtension?(id: string): Promise<{ok: true; name: string} | {ok: false; error: string}>;
-  reloadWebExtensions?(): Promise<void>;
   // Picks up anything a teammate enabled on their own machine.
   catchUpBuiltInExtensions?(toggles: BuiltInExtensionToggles | undefined): Promise<{ok: boolean}>;
   selectCookieFile?(): Promise<CookieFileSelection | null>;

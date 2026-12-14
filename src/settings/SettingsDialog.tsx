@@ -10,11 +10,10 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
+  CreditCard, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ShareRequest} from '../components/modals/ShareModal';
-import type {ReleaseNotes, ResourceState, UpdateState} from '../native';
 import {useOrg} from '../org';
 import {useWorkspace} from '../workspace/WorkspaceProvider';
 import {AccountSection} from './sections/AccountSection';
@@ -24,10 +23,9 @@ import {HardwareSection} from './sections/HardwareSection';
 import {PlanUsageSection} from './sections/PlanUsageSection';
 import {TeamSection} from './sections/TeamSection';
 import type {TeamView} from './sections/TeamSection';
-import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general' | 'updates';
+  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -50,9 +48,6 @@ const SECTIONS: SectionDef[] = [
   // and moved to Automations → Connectors, taking the group with them.
   {id: 'appearance', label: 'Appearance', group: 'App', icon: Palette},
   {id: 'general', label: 'General', group: 'App', icon: SlidersHorizontal},
-  // Both programs live here now -- the launcher and the browser it starts --
-  // so the label names the job rather than one of the two things it covers.
-  {id: 'updates', label: 'Updates', group: 'App', icon: PackageOpen},
 ];
 
 export type SettingsDialogProps = {
@@ -60,22 +55,11 @@ export type SettingsDialogProps = {
   onSignOut: () => void | Promise<void>;
   // Opens a path on the website in the user's real browser.
   onOpenSite: (pathname: string) => void;
-  onOpenChangelog: () => void;
   // Replays the profiles walkthrough. Closes this dialog on the way, so the two
   // are never stacked.
   onOpenIntro: () => void;
   // Closes this dialog and lands on the Plans tab, for the same reason.
   onOpenPlans: () => void;
-  // Both halves of the Updates page. The launcher's state machine stays in
-  // App's updater hook -- this passes it through rather than owning it, the
-  // way the old updateControl node did.
-  updateState: UpdateState | null;
-  updaterBusy: boolean;
-  onUpdaterAction: (action: 'check' | 'download' | 'install') => void;
-  resourceState: ResourceState | null;
-  onCheckBrowser: () => void;
-  onInstallBrowser: () => void;
-  releaseNotes: ReleaseNotes | null;
   // Which tab is showing, owned by App rather than held here.
   //
   // This dialog is mounted under App's startup gate, so anything that re-blocks
@@ -233,19 +217,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
               <GeneralSection
                 onMessage={toast.setMessage}
                 onOpenIntro={props.onOpenIntro}
-                browserPath={props.resourceState?.browserPath || ''}
-              />
-            )}
-            {active === 'updates' && (
-              <UpdatesSection
-                onCheckBrowser={props.onCheckBrowser}
-                onInstallBrowser={props.onInstallBrowser}
-                onOpenChangelog={props.onOpenChangelog}
-                onUpdaterAction={props.onUpdaterAction}
-                releaseNotes={props.releaseNotes}
-                resourceState={props.resourceState}
-                updateState={props.updateState}
-                updaterBusy={props.updaterBusy}
               />
             )}
           </div>

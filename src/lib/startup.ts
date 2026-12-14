@@ -11,9 +11,10 @@ export type Startup = {
   detail: string;
 };
 
-// Both the browser resource and the local API have to be up before any tab is
-// worth showing: a launch with either missing fails in a way the user cannot
-// act on from inside the app.
+// The local API has to be up before any tab is worth showing. The browser only
+// on a cloud machine (`browserRequired`), which starts taking jobs as soon as
+// the shell shows. On a person's computer the browser is optional: it comes
+// with Scout Helper, and an agent that needs it offers the download.
 //
 // `browserWasReady` is what keeps this a startup gate rather than a
 // whenever-we-touch-the-network gate. Blocking means "this app cannot be used
@@ -24,28 +25,27 @@ export type Startup = {
 //
 // Without the latch, every browser check swapped the whole shell for the
 // startup loader, which unmounted everything below it. checkBrowserResource
-// broadcasts 'checking' from the Check for updates button *and* on a four-hour
-// timer, so an open Settings dialog vanished and came back on its first tab.
-// It read as the button reopening Settings on Account -- a settings-routing bug
-// that was never in settings at all.
+// broadcasts 'checking' on a four-hour timer, so an open Settings dialog
+// vanished and came back on its first tab.
 export function describeStartup(
     orgReady: boolean,
     resourceState: ResourceState | null,
     apiState: ApiState | null,
-    browserWasReady: boolean): Startup {
-  const browserFailed = resourceState?.browserStatus === 'error';
+    browserWasReady: boolean,
+    browserRequired: boolean): Startup {
+  const browserFailed = browserRequired && resourceState?.browserStatus === 'error';
   const apiFailed = apiState?.status === 'error';
-  const browserReady = resourceState?.browserStatus === 'ready';
+  const browserReady = !browserRequired || resourceState?.browserStatus === 'ready';
   const apiReady = apiState?.status === 'ready';
   const detail = !orgReady ? 'Checking cloud session and loading workspace.' :
-    browserFailed ? resourceState?.error || 'Scout Web Browser resource failed to install.' :
+    browserFailed ? resourceState?.error || 'Scout Helper failed to install.' :
       apiFailed ? apiState?.error || 'Local API failed to start.' :
         !browserReady ? (
           resourceState?.browserStatus === 'downloading' ?
-            `Downloading Scout Web Browser ${resourceState.progress?.percent || 0}%` :
+            `Downloading Scout Helper ${resourceState.progress?.percent || 0}%` :
             resourceState?.browserStatus === 'installing' ?
-              'Installing Scout Web Browser.' :
-              'Checking Scout Web Browser resource.'
+              'Installing Scout Helper.' :
+              'Checking Scout Helper.'
         ) :
           !apiReady ? 'Starting local API.' : 'Ready.';
   return {

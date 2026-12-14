@@ -1,5 +1,5 @@
-// SCRATCH — not part of the app. Serves preview-sidebar.html and
-// preview-updates.html with src/org.tsx swapped for a fixture, so the real
+// SCRATCH — not part of the app. Serves preview-sidebar.html
+// with src/org.tsx swapped for a fixture, so the real
 // components mount with no Supabase session. Delete with the other preview-*
 // files.
 import {defineConfig} from 'vite';

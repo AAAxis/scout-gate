@@ -73,7 +73,7 @@ export function curlFor(endpoint: ApiEndpoint) {
 
 export function apiExampleScript() {
   return `#!/usr/bin/env node
-// Scout Web Browser API example.
+// Scout Web API example.
 // Keep Scout Web open and signed in while running this script.
 
 const BASE_URL = ${JSON.stringify(API_BASE_URL)};

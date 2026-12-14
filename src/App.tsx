@@ -3,8 +3,7 @@
 // workspace/ (data and mutations), hooks/ (effects) or components/.
 import {useEffect, useRef, useState} from 'react';
 import type {ScoutAutomation, ScoutConnector} from './types';
-import {CircleAlert, CircleCheck, FolderUp, Link2, Plus, Upload, UserPlus} from 'lucide-react';
-import {BusyButton} from './components/ui/BusyButton';
+import {CircleAlert, CircleCheck, Plus, Upload, UserPlus} from 'lucide-react';
 import {CopyButton} from './components/ui/CopyButton';
 import {SignIn} from './components/SignIn';
 import {Sidebar, Topbar, UpdateToast} from './components/Shell';
@@ -30,7 +29,7 @@ import type {AutomationDeleteRequest} from './components/modals/ConfirmModals';
 import {BookmarkModal, FolderModal, ProxyModal, StatusModal} from './components/modals/EditorModals';
 import { CookiePickerModal, 
 } from './components/modals/LibraryModals';
-import {AddStoreExtensionModal} from './components/modals/AddStoreExtensionModal';
+import {BrowserNeededModal} from './components/modals/BrowserNeededModal';
 import {ImportProfilesModal} from './components/modals/ImportProfilesModal';
 import {ImportProxiesModal} from './components/modals/ImportProxiesModal';
 import {IntroModal} from './components/modals/IntroModal';
@@ -42,7 +41,7 @@ import {ProfileModal} from './components/modals/ProfileModal';
 import {ShareModal} from './components/modals/ShareModal';
 import type {ShareRequest} from './components/modals/ShareModal';
 import {
-  ChangelogModal, OAuthApprovalModal,
+  OAuthApprovalModal,
 } from './components/modals/SettingsModal';
 import {SettingsDialog} from './settings/SettingsDialog';
 import type {TeamView} from './settings/sections/TeamSection';
@@ -74,7 +73,7 @@ import {useEditors} from './hooks/useEditors';
 import {useNewArrivals} from './hooks/useNewArrivals';
 import {useRecentChats} from './hooks/useRecentChats';
 import {useSidebarFigures} from './hooks/useSidebarFigures';
-import {useReleaseNotes, useResourceStatus, useUpdater} from './hooks/useNativeState';
+import {useResourceStatus, useUpdater} from './hooks/useNativeState';
 import {useSignIn} from './hooks/useSignIn';
 import {native} from './native';
 import * as db from './db';
@@ -91,9 +90,8 @@ export function App() {
   const {data, toast} = workspace;
 
   const signIn = useSignIn();
-  const {resourceState, apiState, checkBrowser, retryBrowserDownload} = useResourceStatus(toast);
-  const updater = useUpdater(toast);
-  const releaseNotes = useReleaseNotes();
+  const {resourceState, apiState, retryBrowserDownload} = useResourceStatus(toast);
+  const updater = useUpdater();
   const apiKeys = useApiKeys(org.userId, org.orgId);
   const integrations = useIntegrations(apiKeys, apiState);
   const editors = useEditors();
@@ -157,9 +155,9 @@ export function App() {
   // the tab opens its move dialog on it, then clears it.
   const [folderFillTag, setFolderFillTag] = useState('');
   const [folderFillCountry, setFolderFillCountry] = useState('');
-  const [changelogOpen, setChangelogOpen] = useState(false);
-  const [storeExtensionOpen, setStoreExtensionOpen] = useState(false);
-  const [addingExtension, setAddingExtension] = useState(false);
+  // An agent couldn't open because this computer has no browser.
+  const [browserNeeded, setBrowserNeeded] = useState<{agent: string} | null>(null);
+  useEffect(() => native?.onBrowserNeeded?.(setBrowserNeeded), []);
   const [introOpen, setIntroOpen] = useState(false);
   // Unlike the profiles one this is never shown unprompted -- there is no
   // "seen" flag for it, only the About button on the Cookies tab.
@@ -234,8 +232,7 @@ export function App() {
 
   // Latched, because "the browser is installed" is not a thing that stops being
   // true while we ask the feed whether a newer one exists. checkBrowserResource
-  // broadcasts browserStatus 'checking' on every check -- including the manual
-  // one behind Settings → Updates and the automatic one every four hours -- and
+  // broadcasts browserStatus 'checking' on every check, every four hours, and
   // without this latch that alone re-blocks the shell, unmounting whatever
   // dialog was open. See describeStartup.
   const browserWasReady = useRef(false);
@@ -243,7 +240,8 @@ export function App() {
     browserWasReady.current = true;
   }
 
-  const startup = describeStartup(org.ready, resourceState, apiState, browserWasReady.current);
+  const startup = describeStartup(org.ready, resourceState, apiState, browserWasReady.current,
+      Boolean(native?.isRunner));
 
   const orgId = org.orgId;
   const currentPlan = org.org?.plan;
@@ -533,9 +531,6 @@ export function App() {
       {settingsOpen && (
         <SettingsDialog
           onClose={() => setSettingsOpen(false)}
-          onCheckBrowser={checkBrowser}
-          onInstallBrowser={retryBrowserDownload}
-          onOpenChangelog={() => setChangelogOpen(true)}
           onOpenIntro={() => {
             setSettingsOpen(false);
             setIntroOpen(true);
@@ -546,25 +541,20 @@ export function App() {
           onOpenSite={openAccountPage}
           onSectionChange={setSettingsSection}
           onSignOut={() => void signOut()}
-          resourceState={resourceState}
           section={settingsSection}
           teamView={teamView}
           onTeamView={setTeamView}
           onShare={setSharing}
           proxies={renderProxies()}
           proxyActions={renderProxyActions()}
-          onUpdaterAction={(action) => void updater.run(action)}
-          releaseNotes={releaseNotes}
-          updateState={updater.updateState}
-          updaterBusy={updater.busy}
         />
       )}
-      {changelogOpen && (
-        <ChangelogModal
-          installedBrowserVersion={resourceState?.installedVersion || ''}
-          onClose={() => setChangelogOpen(false)}
-          releaseNotes={releaseNotes}
-          updater={updater}
+      {browserNeeded && (
+        <BrowserNeededModal
+          agent={browserNeeded.agent}
+          onClose={() => setBrowserNeeded(null)}
+          onDownload={retryBrowserDownload}
+          state={resourceState}
         />
       )}
       {personalDue && (
@@ -651,7 +641,6 @@ export function App() {
           }}
         />
       )}
-      {storeExtensionOpen && <AddStoreExtensionModal onClose={() => setStoreExtensionOpen(false)} />}
       {editors.importOpen && <ImportProfilesModal onClose={() => editors.setImportOpen(false)} />}
       {editors.proxyImportOpen && (
         <ImportProxiesModal
@@ -1077,26 +1066,6 @@ export function App() {
               <span className="filter-trigger-label"><Upload size={16} strokeWidth={1.9} /> Import</span>
             </button>
             <button onClick={editors.newProfile}><UserPlus size={16} /> Add agent</button>
-          </>
-        );
-      // Only here, not on the website's page below: adding needs this computer.
-      case 'integrations':
-        return (
-          <>
-            <button className="filter-trigger" onClick={() => setStoreExtensionOpen(true)}>
-              <span className="filter-trigger-label"><Link2 size={16} strokeWidth={1.9} /> Add from store</span>
-            </button>
-            <BusyButton
-              busy={addingExtension} busyLabel="Adding…" icon={<FolderUp size={16} />}
-              onClick={() => {
-                setAddingExtension(true);
-                void workspace.library.addExtensionFromFile()
-                    .then((error) => error && toast.setMessage(error))
-                    .finally(() => setAddingExtension(false));
-              }}
-            >
-              Add from file
-            </BusyButton>
           </>
         );
       // 'automations' has no case: its create action is in the tab's own

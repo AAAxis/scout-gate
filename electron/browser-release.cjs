@@ -103,27 +103,39 @@ function readInstallRecord({recordJson = '', legacyBuildId = ''} = {}) {
 
 // The one decision. Returns what to do, never does it.
 //
-//   'install'          nothing managed is installed -- fetch it, no asking
-//   'update-available' a managed install exists and a different build is out
+//   'missing'          no browser on this computer -- say so, download nothing
+//   'install'          a cloud machine without one -- fetch it, no asking
+//   'update-available' there is a browser, and a different build is out
 //   'up-to-date'       the installed build is the published one
+//
+// Only a cloud machine (`autoInstall`) downloads by itself: nobody is there to
+// ask. On a person's computer the browser comes with Scout Helper, which they
+// install from Extensions or when an agent needs it.
 //
 // `usingManaged` means the browser the launcher would actually start is the
 // copy under our control. It can be false while a browser still exists -- a
-// bundled one, or a hand-installed /Applications/Monti.app -- and in that case
-// the managed copy has to be installed before anything can be kept current, so
-// that is an 'install' rather than a prompt. It only happens once: the managed
-// copy outranks the others as soon as it lands.
-function decideBrowserAction({record, manifest, usingManaged}) {
+// bundled one, or a hand-installed /Applications/Monti.app (`hasBrowser`) --
+// and in that case updating installs the managed copy, which outranks the
+// others as soon as it lands.
+function decideBrowserAction({record, manifest, usingManaged, hasBrowser = usingManaged, autoInstall = false}) {
   if (!manifest) {
     throw new Error('decideBrowserAction needs a manifest.');
   }
   if (!usingManaged) {
-    return 'install';
+    if (autoInstall) return 'install';
+    return hasBrowser ? 'update-available' : 'missing';
   }
   if (!record || record.buildId !== manifest.buildId) {
     return 'update-available';
   }
   return 'up-to-date';
+}
+
+// This app and the browser are both called "Scout Web.app" on a Mac, and the
+// browser may sit in /Applications too. Only this app is built on Electron.
+function isLauncherBundle(appPath, exists) {
+  return appPath.endsWith('.app') &&
+    exists(`${appPath}/Contents/Frameworks/Electron Framework.framework`);
 }
 
 // What to write after an install, or after recognising that a legacy marker
@@ -145,5 +157,6 @@ module.exports = {
   normalizeManifest,
   readInstallRecord,
   decideBrowserAction,
+  isLauncherBundle,
   buildInstallRecord,
 };

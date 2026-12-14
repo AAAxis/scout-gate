@@ -49,3 +49,7 @@ button:disabled .btn-spin {
   animation: spin 0.8s var(--ease);
 }
 
+/* A refresh button's own icon, while it works. */
+.spinning {
+  animation: spin 1s linear infinite;
+}

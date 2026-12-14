@@ -6,7 +6,7 @@
 // is the one that ships once and cannot be re-run -- every install in the
 // field today has a bare-string marker and no JSON record.
 import {describe, expect, it} from 'vitest';
-import {buildInstallRecord, decideBrowserAction, normalizeManifest, readInstallRecord}
+import {buildInstallRecord, decideBrowserAction, isLauncherBundle, normalizeManifest, readInstallRecord}
 // @ts-expect-error CJS module without types
   from '../../electron/browser-release.cjs';
 
@@ -42,7 +42,7 @@ describe('normalizeManifest', () => {
     expect(manifest({sha512: undefined}).buildId).toBe('151.0.7906.0');
   });
 
-  it('carries the fields the Updates page shows', () => {
+  it('carries the fields the app shows', () => {
     expect(manifest()).toMatchObject({
       version: '151.0.7906.0',
       chromiumVersion: '151.0.7906.0',
@@ -125,16 +125,18 @@ describe('decideBrowserAction', () => {
         .toBe('update-available');
   });
 
-  it('installs without asking when nothing managed exists', () => {
-    expect(decideBrowserAction({record: null, manifest: manifest(), usingManaged: false}))
-        .toBe('install');
+  it('downloads nothing by itself on a computer without a browser', () => {
+    expect(decideBrowserAction({record: null, manifest: manifest(), usingManaged: false, hasBrowser: false}))
+        .toBe('missing');
   });
 
-  it('installs the managed copy even when another browser resolves', () => {
-    // A bundled or hand-installed /Applications copy launches but can never be
-    // kept current, so the managed copy has to land before anything else can
-    // work. Only happens once -- it outranks the others from then on.
-    expect(decideBrowserAction({record: null, manifest: manifest(), usingManaged: false}))
+  it('asks before replacing a browser it does not manage', () => {
+    expect(decideBrowserAction({record: null, manifest: manifest(), usingManaged: false, hasBrowser: true}))
+        .toBe('update-available');
+  });
+
+  it('still installs by itself on a cloud machine', () => {
+    expect(decideBrowserAction({record: null, manifest: manifest(), usingManaged: false, autoInstall: true}))
         .toBe('install');
   });
 
@@ -147,5 +149,14 @@ describe('decideBrowserAction', () => {
 
   it('refuses to decide without a manifest', () => {
     expect(() => decideBrowserAction({record: null, manifest: null, usingManaged: true})).toThrow();
+  });
+});
+
+describe('isLauncherBundle', () => {
+  // Both are "Scout Web.app": an agent must never open this app as its browser.
+  const electron = '/Applications/Scout Web.app/Contents/Frameworks/Electron Framework.framework';
+  it('tells this app from the browser of the same name', () => {
+    expect(isLauncherBundle('/Applications/Scout Web.app', (p: string) => p === electron)).toBe(true);
+    expect(isLauncherBundle('/Applications/Scout Web.app', () => false)).toBe(false);
   });
 });
