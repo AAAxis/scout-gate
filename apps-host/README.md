@@ -1,7 +1,7 @@
 # Apps host
 
 Runs full-stack apps for customers on one server: each gets a sandboxed container, its own database and sign-in. A test for now:
-one password is in front of everything, and Scout Web doesn't use it yet.
+one password is in front of every app and the console. Scout Web's chat builds apps here (Apps, `lib/assistants/app.ts` in scout-web).
 
 - **App** = a folder with `app.mjs` and `schema.sql` (see `apps/salon`). It gets pages, forms, a database and signed-in people from
   `runtime/server.mjs`. Passwords, sessions and cross-site checks are the runtime's job, so app code never has them. No npm install per app.
@@ -11,9 +11,14 @@ one password is in front of everything, and Scout Web doesn't use it yet.
 - **Console** at `console.<domain>`: each app's size, its tables (look, add, change, delete), the owner link and the off switch.
 - **Backups** nightly at 00:30 UTC, kept 30 days, in another region. The server's key can only add files; restoring needs the storage account's own key.
 
+- **Scout Web** calls `https://api.<domain>` with a key (`SCOUT_KEY`). It names an app by workspace and chat, and is trusted to know who may
+  touch which. At most 5 apps per workspace.
+- **A new version** first runs on a copy of the data (`deploy` in `manager.mjs`, `runtime/trial.mjs`): every page is opened as a visitor, a member
+  and the owner, and every form is sent. Only then does the real app change; if that fails, or the server stops halfway, the old code and data come back.
+
 ## Managing it
 
-No SSH is open. Run commands with `az vm run-command`. `scoutctl` on the server: `list`, `create <name> <folder>`, `update`, `on`, `off`,
+No SSH is open. Run commands with `az vm run-command`. `scoutctl` on the server: `list`, `create <name> <folder>`, `update` (a folder with `app.mjs` and, for new tables, `change.sql`), `on`, `off`,
 `sleep`, `wake`, `limit <name> <MB>`, `owner-link`, `remove` (deletes its data). The folder must be readable by `scoutd`, outside `/home` and `/tmp`.
 
 `setup.sh` installs or updates everything and can be run again. `BACKUP_SAS` in `/etc/scout-apps/backup.env` expires on 14 December 2027.
@@ -27,5 +32,5 @@ No SSH is open. Run commands with `az vm run-command`. `scoutctl` on the server:
 
 - A proper domain (now `sslip.io`), away from `scoutweb.one`: an app must never share a site with Scout's own sign-in.
 - Apps share one PostgreSQL. Limits held in the checks, but a heavy app can still slow the others; a database per container would end that.
-- `schema.sql` runs once, when an app is created. Changing tables later needs migrations.
+- The trial finds what crashes, not what is wrong: an app can still show one member's data to another if the AI wrote it that way.
 - Email confirmation and password reset for the apps' users. Alerts when a backup or the server fails.

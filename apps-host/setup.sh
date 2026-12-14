@@ -1,13 +1,14 @@
 #!/bin/bash
 # Sets up a host for customer apps (Ubuntu 24.04). Safe to run again. Run as root from this folder.
 # Needs: BASE_DOMAIN (apps answer at <app>.BASE_DOMAIN, the console at console.BASE_DOMAIN) and
-# GATE_HASH (bcrypt hash of the password in front of everything while this is a test), or an existing /etc/scout-apps/env.
+# GATE_HASH (bcrypt hash of the password in front of everything while this is a test) and SCOUT_KEY (what Scout Web's server
+# shows to api.BASE_DOMAIN; empty turns that off), or an existing /etc/scout-apps/env.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 cd "$(dirname "$0")"
 install -d -m 755 /etc/scout-apps
 if [ -n "${BASE_DOMAIN:-}" ]; then
-  (umask 077; printf 'BASE_DOMAIN=%s\nGATE_HASH=%s\n' "$BASE_DOMAIN" "${GATE_HASH:?}" > /etc/scout-apps/env)
+  (umask 077; printf 'BASE_DOMAIN=%s\nGATE_HASH=%s\nSCOUT_KEY=%s\n' "$BASE_DOMAIN" "${GATE_HASH:?}" "${SCOUT_KEY:-}" > /etc/scout-apps/env)
 fi
 [ -f /etc/scout-apps/env ] || { echo "Set BASE_DOMAIN and GATE_HASH"; exit 1; }
 
@@ -152,7 +153,8 @@ https:// {
 	tls {
 		on_demand
 	}
-	basic_auth {
+	@people not host api.{$BASE_DOMAIN}
+	basic_auth @people {
 		scout {$GATE_HASH}
 	}
 	request_body {

@@ -87,8 +87,13 @@ const loginPage = ({ query }, f = {}, error) => form("Sign in", "/login", html`<
 const signupPage = ({ query }, f = {}, error) => form("Create an account", "/signup", html`<input type="hidden" name="next" value="${nextPath(f.next ?? query.next)}">
   ${field("Name", "name", "text", "name", f.name)}${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "new-password")}`, "Create account",
   html`Already have one? <a href="/login">Sign in</a>`, error);
-const setupPage = ({ query }, f = {}, error) => form("Set up your owner account", "/setup", html`<input type="hidden" name="token" value="${f.token ?? query.token}">
-  ${field("Name", "name", "text", "name", f.name)}${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "new-password")}`, "Create owner account", null, error);
+const setupPage = ({ query, user }, f = {}, error) => {
+  const token = f.token ?? query.token;
+  if (user) return form("Become the owner", "/setup", html`<input type="hidden" name="token" value="${token}"><p>Your account ${user.email} will run this app.</p>`, "Make me the owner", null, error);
+  return form("Set up your owner account", "/setup", html`<input type="hidden" name="token" value="${token}">
+  ${field("Name", "name", "text", "name", f.name)}${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "new-password")}`, "Create owner account",
+  html`Already have an account here? <a href="/login?next=${encodeURIComponent(`/setup?token=${encodeURIComponent(token ?? "")}`)}">Sign in first</a>`, error);
+};
 
 const taken = (e) => { if (e.code === "23505") throw new Problem("There is already an account with this email."); throw e; };
 const builtIn = {
@@ -116,12 +121,13 @@ const builtIn = {
   },
   "POST /setup": async (c) => {
     try {
-      const { email, name, password } = clean(c.form);
+      const { email, name, password } = c.user ? {} : clean(c.form);
       await slowDown(`setup:${c.ip}`);
-      const pw = await hashPassword(password);
+      const pw = c.user ? null : await hashPassword(password);
       await db.tx(async (q) => {
         const used = await q(`delete from auth.invites where token_hash = $1 and expires_at > now() returning 1`, [hash(String(c.form.token ?? ""))]);
         if (!used.length) throw new Problem("This link was already used or has expired. Make a new one.");
+        if (c.user) return q(`update auth.users set role = 'owner' where id = $1`, [c.user.id]);
         const [u] = await q(`insert into auth.users (email, name, password_hash, role) values ($1, $2, $3, 'owner') returning id`, [email, name, pw]).catch(taken);
         await signIn(c.res, u.id, q);
       });
@@ -136,12 +142,13 @@ const builtIn = {
 };
 
 // ---- The app
+const broke = []; // what went wrong during a trial, with the reason visitors never see
 const routes = [];
 const add = (method) => (path, opts, fn) => {
   if (typeof opts === "function") [fn, opts] = [opts, {}];
   const names = [];
   const re = new RegExp(`^${path.replace(/:(\w+)/g, (_, n) => (names.push(n), "([^/]+)"))}$`);
-  routes.push({ method, re, names, fn, role: opts.role });
+  routes.push({ method, path, re, names, fn, role: opts.role });
 };
 const { default: define, name = "App", nav = () => "", css = "" } = await import("/app/app.mjs");
 define({ get: add("GET"), post: add("POST"), html, db, redirect, Problem });
@@ -167,6 +174,7 @@ async function readForm(req) {
 createServer(async (req, res) => {
   const send = (status, body, type = "text/html; charset=utf-8") => { res.statusCode = status; res.setHeader("content-type", type); res.end(String(body)); };
   if (req.url === "/healthz") return send(200, "ok", "text/plain");
+  if (process.env.TRIAL && req.url === "/trial") return send(200, JSON.stringify(await (await import("./trial.mjs")).tryEverything({ db, hash, routes, broke })), "application/json");
   res.setHeader("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("referrer-policy", "same-origin");
@@ -198,8 +206,9 @@ createServer(async (req, res) => {
   } catch (e) {
     if (res.headersSent) return res.destroy();
     if (e instanceof Problem) return message(e.status, "That didn't work", e.message);
-    if (e.code === "42501") return message(507, "Storage is full", "This app can't save anything new right now.");
+    if (e.code === "42501" && !process.env.TRIAL) return message(507, "Storage is full", "This app can't save anything new right now.");
     console.error(e);
+    if (process.env.TRIAL) broke.push(`${req.method} ${req.url}: ${e.message} ${String(e.stack).match(/app\.mjs:\d+/)?.[0] ?? ""}`.trim());
     message(500, "Something went wrong", "Try again in a minute.");
   }
 }).listen(3000, "0.0.0.0", () => console.log("ready"));

@@ -1,7 +1,7 @@
 // Keeps customers' apps: makes their database and container, wakes them on a visit, puts them to sleep,
 // switches them off, and stops one that is over its storage. Listens on this machine only; Caddy is in front.
 import { execFile } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmod, cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { promisify } from "node:util";
@@ -33,24 +33,37 @@ const SOCKET = "/var/run/postgresql";
 const admin = new pg.Pool({ host: SOCKET, user: "scoutd", database: "postgres", max: 3 });
 admin.on("error", (e) => console.error("admin database:", e.message));
 /** As the app's database owner, never as an administrator: the app's own triggers run as whoever touches its tables. */
-export async function asOwner(app, fn) {
-  const c = new pg.Client({ host: SOCKET, user: app.db, password: app.ownerPassword, database: app.db, statement_timeout: 10_000, connectionTimeoutMillis: 5_000 });
+export async function asOwner(app, fn, db = app.db) {
+  const c = new pg.Client({ host: SOCKET, user: app.db, password: app.ownerPassword, database: db, statement_timeout: 10_000, connectionTimeoutMillis: 5_000 });
   await c.connect();
   try { return await fn(c); } finally { await c.end().catch(() => {}); }
+}
+/** A change to the app's tables: all of it, or nothing. */
+const migrate = (app, sql, db) => asOwner(app, async (c) => { await c.query("begin"); await c.query(sql); await c.query("commit"); await c.query(permit(app)); }, db);
+/** Only the app's own logins may open its database. */
+async function lock(app, db = app.db) {
+  await admin.query(`revoke all on database ${db} from public`);
+  await admin.query(`grant connect on database ${db} to ${app.db}_run`);
 }
 const permit = (app) => `
   grant usage on schema public, auth to ${app.db}_run;
   grant select, insert, update, delete on all tables in schema public, auth to ${app.db}_run;
   grant usage, select on all sequences in schema public, auth to ${app.db}_run;`;
 
-async function create(name, folder) {
-  if (!/^[a-z][a-z0-9-]{1,30}$/.test(name) || name === "console") throw new Error("Use a short name in small letters, like salon.");
+/** One change at a time: each needs memory and database copies. */
+const started = Promise.withResolvers(); // nothing is changed before the last run's leftovers are dealt with
+let queue = started.promise;
+const inTurn = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+
+const RESERVED = ["console", "api", "www"];
+async function create(name, folder, more = {}) {
+  if (!/^[a-z][a-z0-9-]{1,30}$/.test(name) || RESERVED.includes(name)) throw new Error("Use a short name in small letters, like salon.");
   if (apps[name]) throw new Error("There is already an app with this name.");
   const used = new Set(Object.values(apps).map((a) => a.n));
   let n = 1; while (used.has(n)) n++;
   if (n > 250) throw new Error("This server is full.");
   // The database name is random because every login can see the names of all databases.
-  const app = { n, db: `app_${randomBytes(6).toString("hex")}`, ownerPassword: secret(), runPassword: secret(), limitMb: 1024, off: false, full: false, created: new Date().toISOString() };
+  const app = { n, db: `app_${randomBytes(6).toString("hex")}`, ownerPassword: secret(), runPassword: secret(), limitMb: 1024, off: false, full: false, created: new Date().toISOString(), version: 1, ...more };
   const src = `${HOME}/src/${name}`;
   try {
     await mkdir(`${HOME}/src`, { recursive: true });
@@ -59,10 +72,9 @@ async function create(name, folder) {
     await admin.query(`create role ${app.db} login password '${app.ownerPassword}' connection limit 4`);
     await admin.query(`create role ${app.db}_run login password '${app.runPassword}' connection limit 8`);
     await admin.query(`create database ${app.db} owner ${app.db}`);
-    await admin.query(`revoke all on database ${app.db} from public`);
-    await admin.query(`grant connect on database ${app.db} to ${app.db}_run`);
+    await lock(app);
     const sql = [await readFile("/opt/scout-apps/runtime/auth.sql", "utf8"), await readFile(`${src}/schema.sql`, "utf8")];
-    await asOwner(app, async (c) => { for (const s of sql) await c.query(`begin; ${s}; commit;`); await c.query(permit(app)); });
+    for (const s of sql) await migrate(app, s);
     apps[name] = app;
     await container(name);
     await save();
@@ -70,49 +82,136 @@ async function create(name, folder) {
   return `https://${name}.${BASE}`;
 }
 
-async function container(name) {
-  const app = apps[name], id = `app-${name}`, ip = `10.90.${app.n}`;
+/** trial: the same app next to the real one, with its own code folder and a copy of the database. */
+async function container(name, trial = false) {
+  const app = apps[name], net = `app-${name}`, id = trial ? `trial-${name}` : net, ip = `10.90.${app.n}`;
   await docker("rm", "-f", id).catch(() => {});
-  await docker("network", "inspect", id).catch(() => docker("network", "create", "--internal", "--subnet", `${ip}.0/28`, "--gateway", `${ip}.1`, "-o", `com.docker.network.bridge.name=app${app.n}`, id));
-  const env = `${HOME}/${name}.env`;
-  await writeFile(env, `PGHOST=${ip}.1\nPGDATABASE=${app.db}\nPGUSER=${app.db}_run\nPGPASSWORD=${app.runPassword}\nNODE_ENV=production\n`, { mode: 0o600 });
+  await docker("network", "inspect", net).catch(() => docker("network", "create", "--internal", "--subnet", `${ip}.0/28`, "--gateway", `${ip}.1`, "-o", `com.docker.network.bridge.name=app${app.n}`, net));
+  const env = `${HOME}/${id}.env`;
+  await writeFile(env, `PGHOST=${ip}.1\nPGDATABASE=${app.db}${trial ? "_new" : ""}\nPGUSER=${app.db}_run\nPGPASSWORD=${app.runPassword}\nNODE_ENV=production\n${trial ? "TRIAL=1\n" : ""}`, { mode: 0o600 });
   try {
-    await docker("create", "--name", id, "--runtime", "runsc", "--network", id, "--ip", `${ip}.2`, "--env-file", env,
+    await docker("create", "--name", id, "--runtime", "runsc", "--network", net, "--ip", `${ip}.${trial ? 3 : 2}`, "--env-file", env,
       "--memory", "1g", "--memory-swap", "1g", "--cpus", "0.75", "--pids-limit", "256", "--ulimit", "nofile=4096:4096",
       "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-      "--mount", `type=bind,src=${HOME}/src/${name},dst=/app,readonly`, "scout-app-runtime");
+      "--mount", `type=bind,src=${HOME}/src/${name}${trial ? ".new" : ""},dst=/app,readonly`, "scout-app-runtime");
   } finally { await rm(env, { force: true }); }
-  now(name).awake = false;
+  if (!trial) now(name).awake = false;
 }
 
-async function update(name, folder) {
-  const src = `${HOME}/src/${name}`;
-  await cp(folder, `${src}.new`, { recursive: true });
-  await run("chmod", ["-R", "u=rwX,go=rX", `${src}.new`]);
-  await rm(src, { recursive: true, force: true });
-  await rename(`${src}.new`, src);
-  await container(name);
+/** A mistake in the app's code or tables, worded for whoever wrote it. */
+class AppProblem extends Error {}
+const sqlProblem = (what) => (e) => { throw new AppProblem(`${what}: ${e.message}${e.detail ? ` (${e.detail})` : ""}${e.hint ? ` Hint: ${e.hint}` : ""}`); };
+const dropDb = (db) => admin.query(`drop database if exists ${db} with (force)`);
+const writeApp = async (dir, code, schema) => {
+  await rm(dir, { recursive: true, force: true }); await mkdir(dir, { recursive: true });
+  await writeFile(`${dir}/app.mjs`, code); await writeFile(`${dir}/schema.sql`, schema);
+  await run("chmod", ["-R", "u=rwX,go=rX", dir]);
+};
+
+/**
+ * A new version. It first runs next to the real app on a copy of the database, where every page is opened and every form
+ * is tried. Only if nothing breaks does the real app change, and if that fails the old code and data come back.
+ */
+async function deploy(name, code, change) {
+  const app = apps[name], src = `${HOME}/src/${name}`, copy = `${app.db}_new`;
+  const schema = `${await readFile(`${src}/schema.sql`, "utf8")}${change ? `\n\n-- version ${app.version + 1}\n${change}\n` : ""}`;
+  const hold = now(name); // visitors wait while this is set
+  let open; hold.updating = new Promise((r) => { open = r; });
+  try {
+    await writeApp(`${src}.new`, code, schema);
+    await dropDb(copy);
+    await nap(name); await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname = $1`, [app.db]);
+    await admin.query(`create database ${copy} template ${app.db} owner ${app.db}`);
+    await lock(app, copy);
+    open(); hold.updating = null; // the old version can be used during the trial
+    if (change) await migrate(app, change, copy).catch(sqlProblem("The table changes failed"));
+    await trial(name);
+
+    hold.updating = new Promise((r) => { open = r; });
+    await nap(name); await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where datname = $1`, [app.db]);
+    await dropDb(copy); await dropDb(`${app.db}_old`);
+    await admin.query(`create database ${app.db}_old template ${app.db} owner ${app.db}`);
+    await rm(`${src}.old`, { recursive: true, force: true }); await cp(src, `${src}.old`, { recursive: true });
+    app.changing = true; await save(); // after a crash from here on, the old version is put back
+    try {
+      if (change) await migrate(app, change).catch(sqlProblem("The table changes failed"));
+      await rm(src, { recursive: true }); await rename(`${src}.new`, src);
+      await container(name);
+      open(); hold.updating = null;
+      await wake(name);
+    } catch (e) { await putBack(name); throw e; }
+    app.version++; app.changing = false; app.full = false; await save(); // the size is judged again in a moment
+    await dropDb(`${app.db}_old`); await rm(`${src}.old`, { recursive: true, force: true });
+  } finally {
+    open(); hold.updating = null;
+    await docker("rm", "-f", `trial-${name}`).catch(() => {});
+    await dropDb(copy).catch((e) => console.error(`${name}: ${e.message}`));
+    await rm(`${src}.new`, { recursive: true, force: true });
+  }
 }
+async function putBack(name) {
+  const app = apps[name], src = `${HOME}/src/${name}`;
+  await nap(name).catch(() => {});
+  const { rows } = await admin.query(`select 1 from pg_database where datname = $1`, [`${app.db}_old`]);
+  if (rows.length) { await dropDb(app.db); await admin.query(`alter database ${app.db}_old rename to ${app.db}`); await lock(app); }
+  await rm(src, { recursive: true, force: true }); await cp(`${src}.old`, src, { recursive: true });
+  await container(name);
+  app.changing = false; await save();
+  console.error(`${name}: the old version is back`);
+}
+
+/** Runs the trial container's own check (runtime/trial.mjs) and reports what broke. */
+async function trial(name) {
+  const id = `trial-${name}`, host = `10.90.${apps[name].n}.3`;
+  await container(name, true);
+  await docker("start", id);
+  for (const end = Date.now() + 20_000; ;) {
+    if (await ask(host, "/healthz", 1000).catch(() => 0) === 200) break;
+    if (await docker("container", "inspect", "-f", "{{.State.Running}}", id) !== "true" || Date.now() > end) {
+      const { stdout, stderr } = await run("docker", ["logs", "--tail", "25", id]).catch((e) => e);
+      throw new AppProblem(`The app didn't start:\n${`${stdout}${stderr}`.slice(-1800)}`);
+    }
+    await sleepFor(100);
+  }
+  const report = await new Promise((ok, no) => {
+    const r = http.get({ host, port: 3000, path: "/trial", timeout: 45_000, headers: { "x-forwarded-host": `${name}.${BASE}` } }, (res) => {
+      let body = ""; res.setEncoding("utf8").on("data", (d) => { body += d; if (body.length > 1e6) r.destroy(); }).on("end", () => { try { ok(JSON.parse(body)); } catch (e) { no(e); } }).on("error", no);
+    });
+    r.on("timeout", () => r.destroy(new Error("slow"))).on("error", no);
+  }).catch(() => { throw new AppProblem("The app stopped or took too long while its pages and forms were tried. Look for an endless loop or a very slow query."); });
+  if (!Array.isArray(report.problems)) throw new AppProblem("The app didn't answer its check.");
+  if (report.problems.length) throw new AppProblem(`These broke when every page was opened and every form was sent:\n${report.problems.slice(0, 8).map((p) => `- ${String(p).slice(0, 400)}`).join("\n")}`);
+}
+
+/** A new app, tried on a copy like any other version. If anything breaks, nothing is left of it. */
+async function createFrom(name, code, schema, more) {
+  const dir = `${HOME}/src/${name}.in`;
+  try { await writeApp(dir, code, schema); await create(name, dir, more).catch(sqlProblem("The tables couldn't be made")); } finally { await rm(dir, { recursive: true, force: true }); }
+  try { apps[name].version = 0; await deploy(name, code, ""); } catch (e) { await remove(name); throw e; }
+}
+const update = async (name, folder) => deploy(name, await readFile(`${folder}/app.mjs`, "utf8"), await readFile(`${folder}/change.sql`, "utf8").catch(() => ""));
 
 async function remove(name) {
   const app = apps[name];
-  await docker("rm", "-f", `app-${name}`).catch(() => {});
+  await docker("rm", "-f", `app-${name}`, `trial-${name}`).catch(() => {});
   await docker("network", "rm", `app-${name}`).catch(() => {});
-  await admin.query(`drop database if exists ${app.db} with (force)`);
+  for (const db of [app.db, `${app.db}_new`, `${app.db}_old`]) await dropDb(db);
   await admin.query(`drop role if exists ${app.db}_run`);
   await admin.query(`drop role if exists ${app.db}`);
-  await rm(`${HOME}/src/${name}`, { recursive: true, force: true });
+  for (const end of ["", ".new", ".old"]) await rm(`${HOME}/src/${name}${end}`, { recursive: true, force: true });
   delete apps[name]; live.delete(name);
   await save();
 }
 
 // ---- Waking and sleeping
-const ask = (name, path, ms) => new Promise((ok, no) => {
-  const r = http.get({ host: `10.90.${apps[name].n}.2`, port: 3000, path, timeout: ms }, (res) => { res.resume(); ok(res.statusCode); });
+const addressOf = (name) => `10.90.${apps[name].n}.2`;
+const ask = (host, path, ms) => new Promise((ok, no) => {
+  const r = http.get({ host, port: 3000, path, timeout: ms }, (res) => { res.resume(); ok(res.statusCode); });
   r.on("timeout", () => r.destroy(new Error("slow"))).on("error", no);
 });
 async function wake(name) {
   const s = now(name);
+  if (s.updating) await s.updating;
   if (s.awake) return;
   return s.waking ??= (async () => {
     const awake = [...live].filter(([n, x]) => n !== name && (x.awake || x.waking));
@@ -121,9 +220,12 @@ async function wake(name) {
       if (!idle) throw new Error("busy");
       await nap(idle[0]);
     }
+    // A newer runtime reaches an app the next time it wakes, and a container that went missing is made again.
+    const [mine, newest] = await Promise.all([docker("container", "inspect", "-f", "{{.Image}}", `app-${name}`).catch(() => "gone"), docker("image", "inspect", "-f", "{{.Id}}", "scout-app-runtime")]);
+    if (mine !== newest) await container(name);
     await docker("start", `app-${name}`);
     for (const end = Date.now() + 25_000; ;) {
-      if (await ask(name, "/healthz", 1000).catch(() => 0) === 200) break;
+      if (await ask(addressOf(name), "/healthz", 1000).catch(() => 0) === 200) break;
       if (Date.now() > end) { await nap(name); throw new Error("did not start"); }
       await sleepFor(100);
     }
@@ -136,7 +238,7 @@ async function turn(name, off) { apps[name].off = off; await save(); if (off) aw
 // ---- Every few seconds: storage limits, runaway queries, sleep
 async function watch() {
   // An app can lift its own query time limit, so it is enforced from here.
-  await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename like 'app\\_%\\_run' and state <> 'idle' and now() - coalesce(query_start, xact_start) > interval '30 seconds'`);
+  await admin.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename like 'app\\_%' and state <> 'idle' and now() - coalesce(query_start, xact_start) > case when usename like '%\\_run' then interval '30 seconds' else interval '6 minutes' end`);
   const { rows } = await admin.query(`select datname, pg_database_size(datname)::float8 / 1048576 as mb from pg_database where datname like 'app\\_%'`);
   const mb = Object.fromEntries(rows.map((r) => [r.datname, r.mb]));
   for (const [name, app] of Object.entries(apps)) {
@@ -152,7 +254,7 @@ async function watch() {
       if (d.n !== s.deleted) { s.deleted = d.n; await asOwner(app, async (c) => { await c.query("set statement_timeout = '5min'"); await c.query("vacuum full"); }); }
       else if (s.mb < app.limitMb * 0.95) { await asOwner(app, (c) => c.query(permit(app))); app.full = false; await save(); console.log(`${name}: has room again`); }
     }
-    if (s.awake && !s.open && Date.now() - s.seen > IDLE_MS) { console.log(`${name}: asleep`); await nap(name); }
+    if (s.awake && !s.open && !s.updating && Date.now() - s.seen > IDLE_MS) { console.log(`${name}: asleep`); await nap(name); }
   }
 }
 (async () => {
@@ -167,6 +269,7 @@ const HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorizat
 const server = http.createServer(async (req, res) => {
   try {
     const host = (req.headers.host ?? "").toLowerCase();
+    if (host === `api.${BASE}`) return await api(req, res);
     if (host === `console.${BASE}`) return await consolePage(req, res, { apps, now, asOwner, turn, ownerLink, base: BASE });
     const name = host.endsWith(`.${BASE}`) ? host.slice(0, -BASE.length - 1) : "";
     if (!Object.hasOwn(apps, name)) return say(res, 404, "Nothing here", "There is no app at this address.");
@@ -198,7 +301,7 @@ server.listen(8080, "127.0.0.1");
 // Caddy asks this before getting a certificate, so strangers' names can't use up our quota.
 http.createServer((req, res) => {
   const d = new URL(req.url, "http://x").searchParams.get("domain") ?? "";
-  res.writeHead(d === `console.${BASE}` || (d.endsWith(`.${BASE}`) && Object.hasOwn(apps, d.slice(0, -BASE.length - 1))) ? 200 : 404).end();
+  res.writeHead(d === `console.${BASE}` || (KEY && d === `api.${BASE}`) || (d.endsWith(`.${BASE}`) && Object.hasOwn(apps, d.slice(0, -BASE.length - 1))) ? 200 : 404).end();
 }).listen(8081, "127.0.0.1");
 
 /** A link, good once and for an hour, that makes the person who opens it the app's owner. */
@@ -208,10 +311,55 @@ async function ownerLink(name) {
   return `https://${name}.${BASE}/setup?token=${token}`;
 }
 
+// ---- For Scout Web's server, which knows who may touch which app and names it by workspace and chat. The key is the only way in.
+const KEY = process.env.SCOUT_KEY ?? "";
+const PER_WORKSPACE = 5;
+const digest = (v) => createHash("sha256").update(String(v)).digest();
+const REF = /^[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
+const about = (name) => { const a = apps[name]; return { name, title: a.title, version: a.version, url: `https://${name}.${BASE}`, data: `https://console.${BASE}/${name}`, off: a.off, full: a.full, mb: Math.round(now(name).mb ?? 0), limitMb: a.limitMb }; };
+async function api(req, res) {
+  const send = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
+  if (!KEY || !timingSafeEqual(digest(req.headers["x-scout-key"] ?? ""), digest(KEY))) return send(401, { error: "KEY" });
+  if (req.method !== "POST") return send(405, { error: "METHOD" });
+  let text = ""; req.setEncoding("utf8"); for await (const c of req) { text += c; if (text.length > 500_000) return send(413, { error: "TOO_BIG" }); }
+  let b; try { b = JSON.parse(text); } catch { return send(400, { error: "JSON" }); }
+  const str = (v, max) => typeof v === "string" && v.trim() && v.length <= max ? v : null;
+  if (!REF.test(b?.ref ?? "")) return send(400, { error: "REF" });
+  const find = () => Object.keys(apps).find((n) => apps[n].ref === b.ref);
+  const room = () => Object.values(apps).filter((a) => a.ref?.split("/")[0] === b.ref.split("/")[0]).length < PER_WORKSPACE;
+  try {
+    if (b.do === "save") {
+      const title = str(b.title, 80), code = str(b.code, 200_000), sql = typeof b.sql === "string" && b.sql.length <= 100_000 ? b.sql : null;
+      if (!title || !code || sql === null) return send(400, { error: "BAD" });
+      return await inTurn(async () => {
+        let name = find();
+        if (name) { await deploy(name, code, sql.trim()); apps[name].title = title; await save(); return send(200, about(name)); }
+        if (!room()) return send(409, { error: "TOO_MANY" });
+        const base = String(b.name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 24).replace(/-+$/, "") || "app";
+        name = base.length > 1 && !RESERVED.includes(base) ? base : `${base}-app`;
+        while (Object.hasOwn(apps, name)) name = `${base}-${randomBytes(2).toString("hex")}`;
+        await createFrom(name, code, sql, { ref: b.ref, title });
+        send(200, about(name));
+      });
+    }
+    if (b.do === "remove") return await inTurn(async () => { const n = find(); if (n) await remove(n); send(200, { removed: Boolean(n) }); });
+    const name = find();
+    if (!name) return send(404, { error: "NO_APP", room: room() });
+    if (b.do === "read") return send(200, { ...about(name), code: await readFile(`${HOME}/src/${name}/app.mjs`, "utf8"), schema: await readFile(`${HOME}/src/${name}/schema.sql`, "utf8") });
+    if (b.do === "status") return send(200, about(name));
+    if (b.do === "on" || b.do === "off") { await turn(name, b.do === "off"); return send(200, about(name)); }
+    if (b.do === "owner") return send(200, { link: await ownerLink(name) });
+    send(400, { error: "DO" });
+  } catch (e) {
+    if (e instanceof AppProblem) return send(422, { error: "APP", problem: e.message.slice(0, 4000) });
+    console.error("api:", e); send(500, { error: "FAILED" });
+  }
+}
+
 // ---- scoutctl, for administrators on this machine (the socket's folder is 0700)
 const actions = {
   list: async () => Object.entries(apps).map(([n, a]) => `${n}\t${a.off ? "off" : now(n).awake ? "awake" : "asleep"}\t${(now(n).mb ?? 0).toFixed(0)}/${a.limitMb} MB${a.full ? " FULL" : ""}\thttps://${n}.${BASE}`).join("\n"),
-  create, update, remove, wake, sleep: nap, "owner-link": ownerLink,
+  create: (n, dir) => inTurn(() => create(n, dir)), update: (n, dir) => inTurn(() => update(n, dir)), remove: (n) => inTurn(() => remove(n)), wake, sleep: nap, "owner-link": ownerLink,
   on: (n) => turn(n, false), off: (n) => turn(n, true),
   limit: async (n, mb) => { if (!(Number(mb) >= 10)) throw new Error("Give a size in MB."); apps[n].limitMb = Number(mb); await save(); },
 };
@@ -227,6 +375,9 @@ http.createServer(async (req, res) => {
   } catch (e) { console.error(`${what}:`, e.stderr || e.message); res.writeHead(400).end(`${e.stderr || e.message}\n`); }
 }).listen(SOCK, () => chmod(SOCK, 0o600));
 
-// After a restart, go by what is really running.
-for (const name of Object.keys(apps)) now(name).awake = await ask(name, "/healthz", 1000).then((s) => s === 200, () => false);
+// After a restart: undo a version that was cut off halfway, then go by what is really running.
+for (const [name, app] of Object.entries(apps)) if (app.version === 0) await remove(name).catch((e) => console.error(`${name}: ${e.message}`)); // never finished
+  else if (app.changing) await putBack(name).catch((e) => console.error(`${name}: ${e.message}`));
+for (const name of Object.keys(apps)) now(name).awake = await ask(addressOf(name), "/healthz", 1000).then((s) => s === 200, () => false);
+started.resolve();
 console.log(`ready, ${Object.keys(apps).length} apps`);

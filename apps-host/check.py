@@ -45,6 +45,10 @@ try:
     o = Person(); f = {"name": "Owner", "email": "owner@example.com", "password": PW, "token": token}
     ok("owner link works", o.go("/setup", f)[0] == 303 and o.go("/manage")[0] == 200)
     ok("owner link works only once", Person().go("/setup", f | {"email": "two@example.com"})[0] == 400)
+    link = urllib.parse.urlparse(ctl("owner-link", APP)); tok = urllib.parse.parse_qs(link.query)["token"][0]
+    n = Person(); n.go("/signup", {"name": "Gil", "email": "gil@example.com", "password": PW})
+    ok("an existing account can become the owner", "gil@example.com" in n.go("/setup?" + link.query)[2] and n.go("/setup", {"token": tok})[0] == 303 and n.go("/manage")[0] == 200)
+    ok("but not without a good link", a.go("/setup", {"token": tok})[0] == 400 and a.go("/manage")[0] == 403)
     ok("owner adds a service", o.go("/services", {"name": "<script>x</script>", "minutes": 30, "price": 50})[0] == 303)
     home = a.go("/")[2]; ok("it shows, as plain text", "<script" not in home and "script&#62;" in home)
     c = Person("console"); page = c.go(f"/{APP}?t=public.services")[2]
