@@ -13,18 +13,20 @@ import type {TabId} from '../../data/tabs';
 
 // What the page calls the tabs this app has its own version of.
 const OWN_TABS: Record<string, TabId> = {
-  agents: 'profiles', automations: 'automations', proxies: 'proxies', phones: 'phones',
+  agents: 'profiles', automations: 'automations', proxies: 'proxies',
 };
 
 /** The chat to show in New chat, null for an empty one. `at` makes a second click on the same one count. */
 export type ChatRequest = {id: string | null; at: number};
 
-export function WebTabs({activeTab, chat, onTab, onChat}: {
+export function WebTabs({activeTab, chat, onTab, onChat, onHardware}: {
   activeTab: TabId;
   chat: ChatRequest;
   onTab: (tab: TabId) => void;
   /** The chat the page itself moved to. */
   onChat: (id: string | null) => void;
+  /** The page went to its Hardware, which is in this app's Settings. */
+  onHardware: () => void;
 }) {
   const {orgId, userId} = useOrg();
   const {refresh} = useWorkspace();
@@ -39,6 +41,8 @@ export function WebTabs({activeTab, chat, onTab, onChat}: {
   onTabRef.current = onTab;
   const onChatRef = useRef(onChat);
   onChatRef.current = onChat;
+  const onHardwareRef = useRef(onHardware);
+  onHardwareRef.current = onHardware;
   // Where New chat is: what was last asked for here, or where the page went by itself since.
   const chatRef = useRef<string | null>(null);
   useEffect(() => {
@@ -84,6 +88,10 @@ export function WebTabs({activeTab, chat, onTab, onChat}: {
     if (event.signedOut) {
       setState({loading: true, error: null});
       void openRef.current();
+      return;
+    }
+    if (event.tab === 'phones') {
+      onHardwareRef.current();
       return;
     }
     // A link inside the page went to another tab: follow it in the sidebar.

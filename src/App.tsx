@@ -10,7 +10,6 @@ import {Sidebar, Topbar, UpdateToast} from './components/Shell';
 import {ProfilesTab} from './components/tabs/ProfilesTab';
 import {ProxiesTab} from './components/tabs/ProxiesTab';
 import {AutomationsTab} from './components/tabs/AutomationsTab';
-import {PhonesTab} from './components/tabs/PhonesTab';
 import {WebTabs} from './components/tabs/WebTabs';
 import type {ChatRequest} from './components/tabs/WebTabs';
 import type {ChatTitle} from './db/leadChats';
@@ -64,6 +63,7 @@ import {TRASH_FOLDER_ID} from './lib/trash';
 import {useApiKeys, useIntegrations} from './hooks/useApiKeys';
 import {useAutomationBridge} from './hooks/useAutomationBridge';
 import {useLeadFinder} from './hooks/useLeadFinder';
+import {usePhoneTickets} from './hooks/usePhoneTickets';
 import {reportDesktopSignedOut, useDesktopHeartbeat} from './hooks/useDesktopHeartbeat';
 import {
   useBackgroundProxyChecks, useFaviconWarmer, useOAuthApproval,
@@ -207,6 +207,7 @@ export function App() {
   useLeadFinder(workspace);
   // Reports this computer to scoutweb.one's device list while signed in.
   useDesktopHeartbeat();
+  usePhoneTickets();
   useFaviconWarmer(workspace);
   useBackgroundProxyChecks(workspace, Boolean(org.email));
 
@@ -479,7 +480,10 @@ export function App() {
             }
           }}
         />}
-        <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} />
+        <WebTabs activeTab={activeTab} chat={chatRequest} onChat={setOpenChat} onTab={setActiveTab} onHardware={() => {
+          setSettingsSection('hardware');
+          setSettingsOpen(true);
+        }} />
         {WEB_TABS[activeTab] ? null : data.loading ? (
           <LoadingState
             label="Loading cloud data"
@@ -991,8 +995,6 @@ export function App() {
             newIds={arrivals.newIds.automations}
           />
         );
-      case 'phones':
-        return <PhonesTab />;
       // Counted the way settings/SettingsDialog.tsx counts them, and for the
       // same reasons: Trash does not count against the profile limit until a
       // profile is restored, and automations are hard-deleted so every row in
