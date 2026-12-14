@@ -13,20 +13,22 @@ import type {TabId} from '../../data/tabs';
 
 // What the page calls the tabs this app has its own version of.
 const OWN_TABS: Record<string, TabId> = {
-  agents: 'profiles', automations: 'automations', proxies: 'proxies',
+  agents: 'profiles', automations: 'automations',
 };
+// And the ones that are in this app's Settings.
+const OWN_SETTINGS: Record<string, 'hardware' | 'proxies'> = {phones: 'hardware', proxies: 'proxies'};
 
 /** The chat to show in New chat, null for an empty one. `at` makes a second click on the same one count. */
 export type ChatRequest = {id: string | null; at: number};
 
-export function WebTabs({activeTab, chat, onTab, onChat, onHardware}: {
+export function WebTabs({activeTab, chat, onTab, onChat, onSettings}: {
   activeTab: TabId;
   chat: ChatRequest;
   onTab: (tab: TabId) => void;
   /** The chat the page itself moved to. */
   onChat: (id: string | null) => void;
-  /** The page went to its Hardware, which is in this app's Settings. */
-  onHardware: () => void;
+  /** The page went to something that is in this app's Settings. */
+  onSettings: (section: 'hardware' | 'proxies') => void;
 }) {
   const {orgId, userId} = useOrg();
   const {refresh} = useWorkspace();
@@ -41,8 +43,8 @@ export function WebTabs({activeTab, chat, onTab, onChat, onHardware}: {
   onTabRef.current = onTab;
   const onChatRef = useRef(onChat);
   onChatRef.current = onChat;
-  const onHardwareRef = useRef(onHardware);
-  onHardwareRef.current = onHardware;
+  const onSettingsRef = useRef(onSettings);
+  onSettingsRef.current = onSettings;
   // Where New chat is: what was last asked for here, or where the page went by itself since.
   const chatRef = useRef<string | null>(null);
   useEffect(() => {
@@ -90,8 +92,9 @@ export function WebTabs({activeTab, chat, onTab, onChat, onHardware}: {
       void openRef.current();
       return;
     }
-    if (event.tab === 'phones') {
-      onHardwareRef.current();
+    const section = OWN_SETTINGS[event.tab || ''];
+    if (section) {
+      onSettingsRef.current(section);
       return;
     }
     // A link inside the page went to another tab: follow it in the sidebar.
