@@ -21,7 +21,7 @@ function forms(page) {
   });
 }
 
-export async function tryEverything({ db, hash, routes, broke }) {
+export async function tryEverything({ db, hash, routes, broke, isNew }) {
   broke.length = 0;
   const problems = new Set();
   const who = { visitor: "" };
@@ -42,7 +42,7 @@ export async function tryEverything({ db, hash, routes, broke }) {
     if (res.status >= 300 && res.status < 400) { const to = res.headers.get("location") ?? ""; if (!to.startsWith("/")) problems.add(`${path} sends people to "${to}". Use a path starting with /.`); else if (fields) await call(role, to); }
     return page;
   };
-  const local = (from, to) => { try { const u = new URL(to, `http://x${from}`); return u.host === "x" && !["/login", "/signup", "/logout", "/setup"].includes(u.pathname) ? u.pathname + u.search : null; } catch { return null; } };
+  const local = (from, to) => { try { const u = new URL(to, `http://x${from}`); return u.host === "x" && !["/login", "/signup", "/logout", "/setup", "/auth/google"].includes(u.pathname) ? u.pathname + u.search : null; } catch { return null; } };
   const tour = async (role, send) => {
     const seen = new Map(), sent = new Set();
     const todo = ["/", ...routes.filter((r) => r.method === "GET" && !r.names.length).map((r) => r.path)];
@@ -66,6 +66,11 @@ export async function tryEverything({ db, hash, routes, broke }) {
       }
     }
   };
+  if (isNew) { // a first version has to look like something: models like to start with a heading and a button
+    const home = (await call("visitor", "/")).match(/<main>([\s\S]*)<\/main>/)?.[1] ?? "", words = text(home.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    const parts = new Set([...home.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)).filter((c) => ["hero", "grid", "card", "stats", "list", "split", "cover", "empty"].includes(c)));
+    if (home && (!parts.has("hero") || parts.size < 3 || words.length < 180)) problems.add("The start page looks empty to a visitor. Give it a section.hero with a heading, a sentence and buttons, then real content in a div.grid of cards: what is offered (read from the database), or what people can do here.");
+  }
   await tour("visitor", false);
   await tour("owner", true);
   await tour("member", true);

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Walks through the salon app and the console as a customer and as the owner, on a throwaway copy. Run as root on the host, from this folder."""
-import http.client, re, subprocess, time, urllib.parse
+import base64, hashlib, hmac, http.client, json, re, subprocess, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 BASE = next(l.split("=", 1)[1].strip() for l in open("/etc/scout-apps/env") if l.startswith("BASE_DOMAIN="))
+ENV = dict(l.strip().split("=", 1) for l in open("/etc/scout-apps/env") if "=" in l)
 APP = "checkcopy"
 bad = 0
 def ok(what, good, note=""):
@@ -51,7 +52,10 @@ try:
     ok("but not without a good link", a.go("/setup", {"token": tok})[0] == 400 and a.go("/manage")[0] == 403)
     ok("owner adds a service", o.go("/services", {"name": "<script>x</script>", "minutes": 30, "price": 50})[0] == 303)
     home = a.go("/")[2]; ok("it shows, as plain text", "<script" not in home and "script&#62;" in home)
-    c = Person("console"); page = c.go(f"/{APP}?t=public.services")[2]
+    c = Person("console"); dl = urllib.parse.urlparse(ctl("data-link", APP))
+    ok("Data pages are closed without a link from Scout", c.go(f"/{APP}")[0] == 403 and c.go("/")[0] == 403 and c.go(f"/{APP}?open=x.y")[0] == 403)
+    ok("the link opens them, for this app only", c.go(f"{dl.path}?{dl.query}")[0] == 303 and c.go(f"/{APP}")[0] == 200 and c.go(f"/salon?{dl.query}")[0] == 403)
+    page = c.go(f"/{APP}?t=public.services")[2]
     ok("Data tab shows the tables", all(x in page for x in (">bookings<", ">hours<", ">services<", ">People<", "Haircut")))
     ppl = c.go(f"/{APP}?t=auth.users")[2]; ok("People without passwords", "dan@example.com" in ppl and "password" not in ppl and "<b>" not in ppl)
     T = f"/{APP}?t=public.services"
@@ -60,9 +64,29 @@ try:
     s, _, body = c.go(T, {"do": "save", "k.id": "1", "v.name": "Cut", "v.minutes": "abc", "v.price": "1", "v.active": "true"}); ok("a wrong value is explained", s == 400 and "invalid input syntax" in body)
     ok("SQL in a value stays a value", c.go(T, {"do": "save", "k.id": "2", "v.name": "x'; drop table hours; --", "v.minutes": "45", "v.price": "1", "v.active": "true"})[0] == 303 and c.go(f"/{APP}?t=public.hours")[0] == 200)
     ok("Data tab deletes a row", c.go(T, {"do": "delete", "k.id": "3"})[0] == 303 and "Blow dry" not in a.go("/")[2])
-    ok("console refuses forms from an app", c.go(f"/{APP}/off", {}, f"https://{APP}.{BASE}")[0] == 403)
-    c.go(f"/{APP}/off", {}); ok("switched off", a.go("/")[0] == 503)
-    c.go(f"/{APP}/on", {}); t = time.time(); ok("switched on, still signed in", "My bookings" in a.go("/")[2], f"woke in {time.time() - t:.1f} s")
+    ok("console refuses forms from an app", c.go(T, {"do": "delete", "k.id": "1"}, f"https://{APP}.{BASE}")[0] == 403)
+    if ENV.get("GOOGLE_URL"):
+        def note(purpose, d, secs=60):
+            b = base64.urlsafe_b64encode(json.dumps({**d, "exp": (time.time() + secs) * 1000}).encode()).decode().rstrip("=")
+            k = hashlib.sha256(f"scout-apps:{purpose}:{ENV['SCOUT_KEY']}".encode()).digest()
+            return b + "." + base64.urlsafe_b64encode(hmac.new(k, b.encode(), "sha256").digest()).decode().rstrip("=")
+        def start(p, nxt="/my"):
+            s, to, _ = p.go("/auth/google?next=" + urllib.parse.quote(nxt)); go = urllib.parse.parse_qs(urllib.parse.urlparse(to).query)["go"][0].split(".")[0]
+            return json.loads(base64.urlsafe_b64decode(go + "=="))
+        back = lambda p, d, **k: p.go("/auth/google/done?who=" + note(k.pop("purpose", "google-back"), {"id": "g1", "email": "gina@example.com", "name": "Gina", **d}, **k))
+        g = Person(); d = start(g); ok("Google button on the page", "/auth/google" in g.go("/signup")[2] and d["host"] == g.host)
+        good = {"host": d["host"], "code": d["code"]}; keep = g.cookie
+        ok("refused: another browser", "failed" in back(Person(), good)[1])
+        for what, x, k in (("another app", good | {"host": "salon." + BASE}, {}), ("too old", good, {"secs": -1}), ("signed for something else", good, {"purpose": "google-go"})):
+            g.cookie = keep; ok("refused: " + what, "failed" in back(g, x, **k)[1])
+        g.cookie = keep; s, to, _ = back(g, good); ok("Google makes an account and goes on", s == 303 and to == "/my" and "Gina" in g.go("/my")[2], to)
+        g2 = Person(); d = start(g2, "https://evil.example/x"); ok("same person next time, never sent elsewhere", back(g2, d)[1] in ("/", "/x") and "Gina" in g2.go("/my")[2])
+        pw = Person(); pw.go("/signup", {"name": "Early", "email": "late@example.com", "password": PW}); h = Person(); d = start(h); back(h, d | {"id": "g2", "email": "Late@example.com"})
+        ok("Google takes over an unproven password account", "/login" in pw.go("/my")[1] and Person().go("/login", {"email": "late@example.com", "password": PW})[0] == 401 and h.go("/my")[0] == 200)
+        h = Person(); d = start(h); ok("but never the owner's", "password" in back(h, d | {"id": "g3", "email": "owner@example.com"})[1])
+        x = Person(); ok("the inner address is closed", x.go("/_scout/google", {"id": "z", "email": "z@example.com", "name": "z"})[0] == 404)
+    ctl("off", APP); ok("switched off", a.go("/")[0] == 503)
+    ctl("on", APP); t = time.time(); ok("switched on, still signed in", "My bookings" in a.go("/")[2], f"woke in {time.time() - t:.1f} s")
     for _ in range(11): s = Person().go("/login", {"email": "dan@example.com", "password": "nope"})[0]
     ok("password guessing is slowed down", s == 429)
     ctl("sleep", APP)

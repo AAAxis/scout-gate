@@ -4,6 +4,7 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 import pg from "pg";
+import { GOOGLE_MARK, hue, speaks, styles } from "./look.mjs";
 
 const scrypt = promisify(scryptCb);
 const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -76,23 +77,29 @@ const clean = (form) => {
 // Only a path on this site, so a link can't send people elsewhere after signing in.
 const nextPath = (v) => { try { const u = new URL(v ?? "/", "http://x"); return u.host === "x" ? u.pathname + u.search : "/"; } catch { return "/"; } };
 
-const form = (title, action, fields, button, note, error) => ({ title, body: html`
-  <section class="card narrow"><h1>${title}</h1>${error && html`<p class="error" role="alert">${error}</p>`}
-  <form method="post" action="${action}">${fields}<button>${button}</button></form>${note && html`<p class="muted">${note}</p>`}</section>` });
-const field = (label, name, type, auto, value = "") => html`<label>${label}<input name="${name}" type="${type}" autocomplete="${auto}" value="${value}" required></label>`;
+const problem = (error) => error && html`<p class="error" role="alert">${t(error)}</p>`;
+const field = (label, name, type, auto, value = "", hint) => html`<label>${t(label)}<input name="${name}" type="${type}" autocomplete="${auto}" value="${value}" required>${hint && html`<span class="hint">${t(hint)}</span>`}</label>`;
+const join = (title, error, google, next, inside, foot) => ({ title: t(title), body: html`<section class="card narrow join"><h1>${t(title)}</h1>${problem(error)}
+  ${google && html`<a class="btn google" href="/auth/google?next=${encodeURIComponent(next)}">${new Html(GOOGLE_MARK)} ${t("Continue with Google")}</a><div class="or">${t("or")}</div>`}${inside}${foot && html`<p class="foot">${foot}</p>`}</section>` });
 
-const loginPage = ({ query }, f = {}, error) => form("Sign in", "/login", html`<input type="hidden" name="next" value="${nextPath(f.next ?? query.next)}">
-  ${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "current-password")}`, "Sign in",
-  html`New here? <a href="/signup?next=${encodeURIComponent(nextPath(f.next ?? query.next))}">Create an account</a>`, error);
-const signupPage = ({ query }, f = {}, error) => form("Create an account", "/signup", html`<input type="hidden" name="next" value="${nextPath(f.next ?? query.next)}">
-  ${field("Name", "name", "text", "name", f.name)}${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "new-password")}`, "Create account",
-  html`Already have one? <a href="/login">Sign in</a>`, error);
-const setupPage = ({ query, user }, f = {}, error) => {
-  const token = f.token ?? query.token;
-  if (user) return form("Become the owner", "/setup", html`<input type="hidden" name="token" value="${token}"><p>Your account ${user.email} will run this app.</p>`, "Make me the owner", null, error);
-  return form("Set up your owner account", "/setup", html`<input type="hidden" name="token" value="${token}">
-  ${field("Name", "name", "text", "name", f.name)}${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "new-password")}`, "Create owner account",
-  html`Already have an account here? <a href="/login?next=${encodeURIComponent(`/setup?token=${encodeURIComponent(token ?? "")}`)}">Sign in first</a>`, error);
+const GOOGLE_SAYS = { failed: "Google sign-in didn't finish. Try again.", password: "This account signs in with its password." };
+const loginPage = ({ query, google }, f = {}, error = Object.hasOwn(GOOGLE_SAYS, query.google ?? "") ? GOOGLE_SAYS[query.google] : undefined) => {
+  const next = nextPath(f.next ?? query.next);
+  return join("Welcome back", error, google, next, html`<form method="post" action="/login"><input type="hidden" name="next" value="${next}">
+    ${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "current-password")}<button class="wide-btn">${t("Sign in")}</button></form>`,
+  html`${t("New here?")} <a href="/signup?next=${encodeURIComponent(next)}">${t("Create your account")}</a>`);
+};
+const newAccount = (f) => html`${field("Name", "name", "text", "name", f.name)}${field("Email", "email", "email", "username", f.email)}${field("Password", "password", "password", "new-password", "", "At least 10 characters")}`;
+const signupPage = ({ query, google }, f = {}, error) => {
+  const next = nextPath(f.next ?? query.next);
+  return join("Create your account", error, google, next, html`<form method="post" action="/signup"><input type="hidden" name="next" value="${next}">${newAccount(f)}<button class="wide-btn">${t("Create account")}</button></form>`,
+    html`${t("Already have an account?")} <a href="/login?next=${encodeURIComponent(next)}">${t("Sign in")}</a>`);
+};
+const setupPage = ({ query, user, google }, f = {}, error) => {
+  const token = f.token ?? query.token, here = `/setup?token=${encodeURIComponent(token ?? "")}`, hidden = html`<input type="hidden" name="token" value="${token}">`;
+  if (user) return join("Become the owner", error, false, "", html`<form method="post" action="/setup">${hidden}<p>${user.email}</p><button class="wide-btn">${t("Make me the owner")}</button></form>`);
+  return join("Set up your owner account", error, google, here, html`<form method="post" action="/setup">${hidden}${newAccount(f)}<button class="wide-btn">${t("Create owner account")}</button></form>`,
+    html`${t("Already have an account?")} <a href="/login?next=${encodeURIComponent(here)}">${t("Sign in")}</a>`);
 };
 
 const taken = (e) => { if (e.code === "23505") throw new Problem("There is already an account with this email."); throw e; };
@@ -103,8 +110,8 @@ const builtIn = {
     try {
       await slowDown(`login:${c.ip}`, `login:${email}:${c.ip}`);
       const [u] = await db(`select id, password_hash from auth.users where lower(email) = $1`, [email]);
-      const ok = await passwordMatches(String(c.form.password ?? "").slice(0, 200), u?.password_hash ?? NOBODY);
-      if (!u || !ok) throw new Problem("Wrong email or password.", 401);
+      const ok = await passwordMatches(String(c.form.password ?? "").slice(0, 200), u?.password_hash || NOBODY);
+      if (!u?.password_hash || !ok) throw new Problem("Wrong email or password.", 401);
       await db(`delete from auth.attempts where key = any($1)`, [[`login:${c.ip}`, `login:${email}:${c.ip}`]]);
       await signIn(c.res, u.id);
       return redirect(nextPath(c.form.next));
@@ -134,6 +141,25 @@ const builtIn = {
       return redirect("/");
     } catch (e) { if (!(e instanceof Problem)) throw e; c.res.removeHeader("set-cookie"); c.res.statusCode = e.status; return setupPage(c, c.form, e.message); }
   },
+  // Only the server in front can call this (manager.mjs): it has checked Google's answer.
+  "POST /_scout/google": async (c) => {
+    if (!c.trusted) throw new Problem("There is nothing at this address.", 404);
+    const { id, email, name, next } = c.form;
+    const uid = await db.tx(async (q) => {
+      const [known] = await q(`select id from auth.users where google_id = $1`, [id]);
+      if (known) return known.id;
+      const [same] = await q(`select id, role from auth.users where lower(email) = lower($1) for update`, [email]);
+      if (!same) return (await q(`insert into auth.users (email, name, google_id) values ($1, $2, $3) returning id`, [email, name, id]))[0].id;
+      if (same.role === "owner") return null;
+      // Nobody checked who made the password account, and Google did: its password and open sessions end here.
+      await q(`delete from auth.sessions where user_id = $1`, [same.id]);
+      await q(`update auth.users set google_id = $2, password_hash = null where id = $1`, [same.id, id]);
+      return same.id;
+    });
+    if (!uid) return redirect("/login?google=password");
+    await signIn(c.res, uid);
+    return redirect(nextPath(next));
+  },
   "POST /logout": async (c) => {
     if (c.token) await db(`delete from auth.sessions where token_hash = $1`, [hash(c.token)]);
     c.res.setHeader("set-cookie", `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
@@ -150,19 +176,25 @@ const add = (method) => (path, opts, fn) => {
   const re = new RegExp(`^${path.replace(/:(\w+)/g, (_, n) => (names.push(n), "([^/]+)"))}$`);
   routes.push({ method, path, re, names, fn, role: opts.role });
 };
-const { default: define, name = "App", nav = () => "", css = "" } = await import("/app/app.mjs");
-define({ get: add("GET"), post: add("POST"), html, db, redirect, Problem });
+const app = await import("/app/app.mjs");
+const { default: define, name = "App", nav = () => "", css = "", theme = {} } = app;
+const lang = app.lang === "he" || /[\u0590-\u05ff]/.test(name) ? "he" : /[\u0600-\u06ff]/.test(name) ? "ar" : /^[a-z]{2}$/.test(app.lang ?? "") ? app.lang : "en";
+const t = speaks(lang);
+/** A coloured picture with a letter or emoji, for things that have no photo. */
+/** Models leave empty boxes behind, which then take half the page. */
+const noGaps = (body) => new Html(esc(body).replace(/<(div|section)>\s*<\/\1>/g, ""));
+const PHOTO = /^\/photo\/[0-9a-f]{8}$/; // a picture from the chat, kept outside the app
+const cover = (text, { icon, shape = "", photo } = {}) => PHOTO.test(photo ?? "") ? html`<img class="cover ${["wide", "tall"].includes(shape) && shape}" src="${photo}" alt="${text}" loading="lazy">` : html`<div class="cover ${["wide", "tall"].includes(shape) && shape}" style="--h:${hue(text)}" aria-hidden="true">${icon || [...String(text ?? "").trim()][0]?.toUpperCase()}</div>`;
+define({ get: add("GET"), post: add("POST"), html, db, redirect, Problem, cover });
 
-const BASE_CSS = `:root{color-scheme:light dark;--bg:light-dark(#f7f7f5,#161616);--card:light-dark(#fff,#202020);--ink:light-dark(#1c1c1a,#eee);--soft:light-dark(#6b6b66,#a3a3a3);--line:light-dark(#e2e2dd,#383838);--brand:light-dark(#3b5bdb,#8ea2ff);--on:light-dark(#fff,#111)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}a{color:var(--brand)}header.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}header.top strong a{color:inherit;text-decoration:none}header.top nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-left:auto;align-items:center}header.top form{margin:0}
-main{max-width:860px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;line-height:1.2;margin:0 0 14px}h2{font-size:18px;margin:28px 0 10px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}.narrow{max-width:420px;margin:24px auto}.muted{color:var(--soft)}.error{color:light-dark(#b3261e,#ff9b93)}
-label{display:block;margin:0 0 12px;font-size:14px}input,select{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px}button,.btn{display:inline-block;font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:9px;background:var(--brand);color:var(--on);cursor:pointer;text-decoration:none}button.quiet{background:none;color:var(--soft);border:1px solid var(--line);font-weight:500;padding:6px 12px}button.link{background:none;color:var(--brand);padding:0;font-weight:400}:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}.scroll{overflow-x:auto}`;
-
+const STYLE = new Html(`${styles(theme)}${css}`);
+// The frame has its own Sign in and Sign up, so an app that adds them again doesn't show them twice.
+const ownNav = (user) => new Html(esc(nav({ user, html })).replace(/<a\b[^>]*href="\/(?:login|signup)[^>]*>[\s\S]*?<\/a>/g, ""));
 function page({ title, body }, user) {
-  return html`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title} · ${name}</title><style>${new Html(BASE_CSS + css)}</style>
-<header class="top"><strong><a href="/">${name}</a></strong><nav>${nav({ user, html })}${user
-    ? html`<form method="post" action="/logout"><button class="link">Sign out</button></form>` : html`<a href="/login">Sign in</a>`}</nav></header><main>${body}</main></html>`;
+  return html`<!doctype html><html lang="${lang}" ${["he", "ar"].includes(lang) && html`dir="rtl"`}><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title} · ${name}</title><style>${STYLE}</style>
+<header class="top"><div><a class="logo" href="/"><i aria-hidden="true">${[...name.trim()][0]}</i>${name}</a><nav>${ownNav(user)}</nav><div class="me">${user
+    ? html`<span class="muted small">${user.name}</span><form method="post" action="/logout"><button class="link">${t("Sign out")}</button></form>`
+    : html`<a href="/login">${t("Sign in")}</a><a class="btn" href="/signup">${t("Sign up")}</a>`}</div></div></header><main>${noGaps(body)}</main><footer class="end">${name}</footer></html>`;
 }
 
 async function readForm(req) {
@@ -174,21 +206,21 @@ async function readForm(req) {
 createServer(async (req, res) => {
   const send = (status, body, type = "text/html; charset=utf-8") => { res.statusCode = status; res.setHeader("content-type", type); res.end(String(body)); };
   if (req.url === "/healthz") return send(200, "ok", "text/plain");
-  if (process.env.TRIAL && req.url === "/trial") return send(200, JSON.stringify(await (await import("./trial.mjs")).tryEverything({ db, hash, routes, broke })), "application/json");
+  if (process.env.TRIAL && req.url === "/trial") return send(200, JSON.stringify(await (await import("./trial.mjs")).tryEverything({ db, hash, routes, broke, isNew: process.env.TRIAL === "new" })), "application/json");
   res.setHeader("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("referrer-policy", "same-origin");
   res.setHeader("cache-control", "no-store");
   let user = null;
   const show = (status, p) => send(status, p instanceof Html ? p : page(p, user));
-  const message = (status, title, text) => show(status, { title, body: html`<section class="card narrow"><h1>${title}</h1><p>${text}</p><a href="/">Back to the start</a></section>` });
+  const message = (status, title, text) => show(status, { title: t(title), body: html`<section class="card narrow join"><h1>${t(title)}</h1><p class="foot">${t(text)}</p><p class="foot"><a class="btn quiet" href="/">${t("Back to the start")}</a></p></section>` });
   try {
     const url = new URL(req.url, "http://app");
     if (!["GET", "HEAD", "POST"].includes(req.method)) return message(405, "Not allowed", "This page can't do that.");
     // A form on another site can't act as someone signed in here.
     if (req.method === "POST" && req.headers.origin !== `https://${req.headers["x-forwarded-host"]}`) return message(403, "Not allowed", "Open the page again and retry.");
     const [u, token] = await userFrom(req); user = u;
-    const c = { res, user, token, ip: req.headers["x-real-ip"] ?? "", query: Object.fromEntries(url.searchParams), form: req.method === "POST" ? await readForm(req) : {}, params: {} };
+    const c = { res, user, token, google: req.headers["x-scout-google"] === "1", trusted: req.headers["x-scout-trusted"] === "1", ip: req.headers["x-real-ip"] ?? "", query: Object.fromEntries(url.searchParams), form: req.method === "POST" ? await readForm(req) : {}, params: {} };
     const method = req.method === "HEAD" ? "GET" : req.method;
     let fn = builtIn[`${method} ${url.pathname}`];
     if (!fn) for (const r of routes) {

@@ -12,7 +12,7 @@ async function tables(c) {
       coalesce(a.attnum = any(i.indkey), false) as key
     from pg_class t join pg_namespace n on n.oid = t.relnamespace join pg_attribute a on a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped
     left join pg_index i on i.indrelid = t.oid and i.indisprimary
-    where t.relkind = 'r' and (n.nspname = 'public' or (n.nspname = 'auth' and t.relname = 'users' and a.attname <> 'password_hash'))
+    where t.relkind = 'r' and (n.nspname = 'public' or (n.nspname = 'auth' and t.relname = 'users' and a.attname not in ('password_hash', 'google_id')))
     order by n.nspname desc, t.relname, a.attnum`);
   const out = new Map();
   for (const r of rows) {
@@ -23,7 +23,7 @@ async function tables(c) {
   return out;
 }
 
-export async function consolePage(req, res, { apps, now, asOwner, turn, ownerLink, base }) {
+export async function consolePage(req, res, { apps, asOwner, base, may }) {
   const url = new URL(req.url, "http://x");
   const send = (status, title, body) => res.writeHead(status, {
     "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin", "x-content-type-options": "nosniff",
@@ -33,38 +33,27 @@ export async function consolePage(req, res, { apps, now, asOwner, turn, ownerLin
 
   let form = null;
   if (req.method === "POST") {
-    // The browser sends the password by itself, also for a form on another site or in one of the apps.
+    // Cookies come along by themselves, also with a form on another site or in one of the apps.
     if (req.headers.origin !== `https://console.${base}`) return send(403, "Not allowed", "<h1>Not allowed</h1>");
     let body = ""; for await (const c of req) { body += c; if (body.length > 2_000_000) return send(413, "Too big", "<h1>That is too much at once</h1>"); }
     form = Object.fromEntries(new URLSearchParams(body));
   } else if (!["GET", "HEAD"].includes(req.method)) return send(405, "Not allowed", "<h1>Not allowed</h1>");
 
-  if (url.pathname === "/") {
-    return send(200, "Apps", `<h1>Apps</h1>${Object.entries(apps).map(([name, a]) => `<section class="card row"><div class="grow"><strong>${esc(name)}</strong><br>
-      <span class="soft">${a.off ? "Off" : now(name).awake ? "Awake" : "Asleep"} · ${(now(name).mb ?? 0).toFixed(0)} of ${a.limitMb} MB${a.full ? " · full, saves nothing new" : ""}</span></div>
-      <a class="btn" href="https://${esc(name)}.${base}">Open</a><a class="btn main" href="/${esc(name)}">Data</a>
-      <form method="post" action="/${esc(name)}/owner"><button>Owner link</button></form>
-      <form method="post" action="/${esc(name)}/${a.off ? "on" : "off"}"><button class="${a.off ? "" : "danger"}">${a.off ? "Switch on" : "Switch off"}</button></form></section>`).join("") || "<p>No apps yet.</p>"}`);
-  }
-
-  const [, name, what] = url.pathname.split("/");
-  if (!Object.hasOwn(apps, name)) return send(404, "Not found", `<h1>Not found</h1><a href="/">All apps</a>`);
-  const app = apps[name];
-  if (form && (what === "on" || what === "off")) { await turn(name, what === "off"); return go("/"); }
-  if (form && what === "owner") {
-    const link = await ownerLink(name);
-    return send(200, "Owner link", `<h1>Owner link for ${esc(name)}</h1><p>Opens once, within an hour. Whoever opens it can become this app's owner.</p><p class="card"><a href="${esc(link)}">Set up the owner account</a></p><a href="/">All apps</a>`);
-  }
+  const name = url.pathname.slice(1);
+  const pass = Object.hasOwn(apps, name) && may(req, res, name, url);
+  if (pass === "opened") return;
+  if (!pass) return send(403, "Open it from Scout", "<h1>Open this from Scout</h1><p>Go to the chat where you made the app and press Data on its card.</p>");
+  const app = apps[name], title = app.title ?? name;
 
   return asOwner(app, async (c) => {
     const all = await tables(c);
     const t = all.get(url.searchParams.get("t")) ?? [...all.values()][0];
-    if (!t) return send(200, name, `<p><a href="/">All apps</a></p><h1>${esc(name)}</h1><p>This app has no tables.</p>`);
+    if (!t) return send(200, name, `<h1>${esc(title)}</h1><p>This app has no tables.</p>`);
     const at = (extra = {}) => `/${name}?${new URLSearchParams({ t: t.id, ...extra })}`;
     const keys = t.cols.filter((x) => x.key);
     const pick = (src, from) => [keys.map((k, i) => `${q(k.col)} = $${from + i}::text::${k.type}`).join(" and "), keys.map((k) => src[`k.${k.col}`] ?? null)];
     const editable = t.cols.filter((x) => !x.fixed);
-    const head = `<p><a href="/">All apps</a></p><div class="row"><h1 class="grow">${esc(name)}</h1><a class="btn" href="https://${esc(name)}.${base}">Open app</a></div>
+    const head = `<div class="row"><h1 class="grow">${esc(title)}</h1><a class="btn" href="https://${esc(name)}.${base}">Open app</a></div>
       <nav class="tabs" aria-label="Tables">${[...all.values()].map((x) => `<a href="/${esc(name)}?t=${encodeURIComponent(x.id)}" ${x === t ? 'aria-current="page"' : ""}>${esc(x.label)}</a>`).join("")}</nav>`;
     const fields = (row, values) => editable.map((x) => `<label>${esc(x.col)} <span class="soft">${esc(x.type)}${x.nullable || (!row && x.auto) ? ", can be empty" : ""}</span><textarea rows="1" name="v.${esc(x.col)}">${esc(values?.[`v.${x.col}`] ?? row?.[x.col])}</textarea></label>`).join("");
     const hidden = (row) => keys.map((k) => `<input type="hidden" name="k.${esc(k.col)}" value="${esc(row[k.col])}">`).join("");

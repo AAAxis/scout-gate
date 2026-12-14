@@ -1,8 +1,9 @@
 #!/bin/bash
 # Sets up a host for customer apps (Ubuntu 24.04). Safe to run again. Run as root from this folder.
 # Needs: BASE_DOMAIN (apps answer at <app>.BASE_DOMAIN, the console at console.BASE_DOMAIN) and
-# GATE_HASH (bcrypt hash of the password in front of everything while this is a test) and SCOUT_KEY (what Scout Web's server
+# GATE_HASH (bcrypt hash of the password in front of GATED_DOMAIN) and SCOUT_KEY (what Scout Web's server
 # shows to api.BASE_DOMAIN; empty turns that off), or an existing /etc/scout-apps/env.
+# Optional there: GATED_DOMAIN, OLD_DOMAIN, GOOGLE_URL (see README.md).
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 cd "$(dirname "$0")"
@@ -140,7 +141,8 @@ PrivateTmp=yes
 WantedBy=multi-user.target
 L
 
-# ---- HTTPS, and one password in front of everything
+# ---- HTTPS. Apps under GATED_DOMAIN also ask for one password; leave it empty to have them open to the public.
+grep -q ^GATED_DOMAIN= /etc/scout-apps/env || echo GATED_DOMAIN=gate.invalid >> /etc/scout-apps/env
 install -d /etc/systemd/system/caddy.service.d
 printf '[Service]\nEnvironmentFile=/etc/scout-apps/env\n' > /etc/systemd/system/caddy.service.d/env.conf
 cat > /etc/caddy/Caddyfile <<'L'
@@ -153,7 +155,10 @@ https:// {
 	tls {
 		on_demand
 	}
-	@people not host api.{$BASE_DOMAIN}
+	@people {
+		host *.{$GATED_DOMAIN}
+		not host api.{$GATED_DOMAIN}
+	}
 	basic_auth @people {
 		scout {$GATE_HASH}
 	}

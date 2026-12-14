@@ -22,3 +22,7 @@ create table if not exists auth.invites (
 );
 create table if not exists auth.attempts (key text not null, at timestamptz not null default now());
 create index if not exists attempts_key_idx on auth.attempts (key, at);
+-- Google sign-in (added later, so also for apps made before it). An account has a password, Google, or both.
+alter table auth.users add column if not exists google_id text;
+alter table auth.users alter column password_hash drop not null;
+create unique index if not exists users_google_key on auth.users (google_id);

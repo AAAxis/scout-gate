@@ -1,8 +1,8 @@
 // Keeps customers' apps: makes their database and container, wakes them on a visit, puts them to sleep,
 // switches them off, and stops one that is over its storage. Listens on this machine only; Caddy is in front.
 import { execFile } from "node:child_process";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmod, cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { promisify } from "node:util";
 import pg from "pg";
@@ -12,6 +12,8 @@ const run = promisify(execFile);
 const docker = async (...args) => (await run("docker", args, { timeout: 60_000, maxBuffer: 4 << 20 })).stdout.trim();
 const HOME = "/var/lib/scout-apps";
 const BASE = process.env.BASE_DOMAIN;
+const OLD = process.env.OLD_DOMAIN || null; // where apps were before: links there still work, and so does the API
+const GOOGLE = process.env.GOOGLE_URL || null; // Scout Web's address that signs people in with Google for us
 const IDLE_MS = Number(process.env.IDLE_MS ?? 10 * 60_000);
 const MAX_AWAKE = 4; // at up to 1 GB each, next to PostgreSQL's 3 GB, on an 8 GB server
 const sleepFor = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,6 +51,17 @@ const permit = (app) => `
   grant usage on schema public, auth to ${app.db}_run;
   grant select, insert, update, delete on all tables in schema public, auth to ${app.db}_run;
   grant usage, select on all sequences in schema public, auth to ${app.db}_run;`;
+
+// ---- Pictures from the chat that an app shows, at /photo/<8 letters>. Kept by workspace and chat, as they come before the app's first version.
+const PHOTOS = 60;
+const photoDir = (ref) => `${HOME}/photos/${createHash("sha256").update(ref).digest("hex").slice(0, 32)}`;
+const kindOf = (b) => (b.length > 100 && b.readUInt32BE(0) === 0x89504e47 ? "image/png" : b.length > 100 && b.readUIntBE(0, 3) === 0xffd8ff ? "image/jpeg" : null);
+const photosOf = (ref) => readdir(photoDir(ref)).catch(() => []);
+async function showPhoto(req, res, app, id) {
+  const bytes = app.ref && /^[0-9a-f]{8}$/.test(id) && ["GET", "HEAD"].includes(req.method) ? await readFile(`${photoDir(app.ref)}/${id}`).catch(() => null) : null;
+  if (!bytes) return say(res, 404, "Nothing here", "There is no picture at this address.");
+  res.writeHead(200, { "content-type": kindOf(bytes), "content-length": bytes.length, "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'" }).end(req.method === "HEAD" ? undefined : bytes);
+}
 
 /** One change at a time: each needs memory and database copies. */
 const started = Promise.withResolvers(); // nothing is changed before the last run's leftovers are dealt with
@@ -88,7 +101,7 @@ async function container(name, trial = false) {
   await docker("rm", "-f", id).catch(() => {});
   await docker("network", "inspect", net).catch(() => docker("network", "create", "--internal", "--subnet", `${ip}.0/28`, "--gateway", `${ip}.1`, "-o", `com.docker.network.bridge.name=app${app.n}`, net));
   const env = `${HOME}/${id}.env`;
-  await writeFile(env, `PGHOST=${ip}.1\nPGDATABASE=${app.db}${trial ? "_new" : ""}\nPGUSER=${app.db}_run\nPGPASSWORD=${app.runPassword}\nNODE_ENV=production\n${trial ? "TRIAL=1\n" : ""}`, { mode: 0o600 });
+  await writeFile(env, `PGHOST=${ip}.1\nPGDATABASE=${app.db}${trial ? "_new" : ""}\nPGUSER=${app.db}_run\nPGPASSWORD=${app.runPassword}\nNODE_ENV=production\n${trial ? `TRIAL=${app.version === 0 ? "new" : "1"}\n` : ""}`, { mode: 0o600 });
   try {
     await docker("create", "--name", id, "--runtime", "runsc", "--network", net, "--ip", `${ip}.${trial ? 3 : 2}`, "--env-file", env,
       "--memory", "1g", "--memory-swap", "1g", "--cpus", "0.75", "--pids-limit", "256", "--ulimit", "nofile=4096:4096",
@@ -199,6 +212,7 @@ async function remove(name) {
   await admin.query(`drop role if exists ${app.db}_run`);
   await admin.query(`drop role if exists ${app.db}`);
   for (const end of ["", ".new", ".old"]) await rm(`${HOME}/src/${name}${end}`, { recursive: true, force: true });
+  if (app.ref) await rm(photoDir(app.ref), { recursive: true, force: true });
   delete apps[name]; live.delete(name);
   await save();
 }
@@ -266,23 +280,68 @@ const plain = (title, text) => `<!doctype html><html lang="en"><meta charset="ut
 const say = (res, status, title, text) => res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...(status === 503 && { "retry-after": "20" }) }).end(plain(title, text));
 const HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "authorization"];
 
+const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+// ---- Notes signed with the key shared with Scout Web: short-lived, for one purpose, one app and one browser.
+const sign = (purpose, text) => createHmac("sha256", createHash("sha256").update(`scout-apps:${purpose}:${KEY}`).digest()).update(text).digest("base64url");
+const note = (purpose, data, seconds) => { const b = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + seconds * 1000 })).toString("base64url"); return `${b}.${sign(purpose, b)}`; };
+function readNote(purpose, text) {
+  const [b, mac] = String(text ?? "").split(".");
+  if (!KEY || !b || !mac || !timingSafeEqual(digest(mac), digest(sign(purpose, b)))) return null;
+  try { const d = JSON.parse(Buffer.from(b, "base64url")); return d.exp > Date.now() ? d : null; } catch { return null; }
+}
+const cookieOf = (req, name) => (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? "";
+const PRIVATE = "Path=/; HttpOnly; Secure; SameSite=Lax";
+const inside = (v) => { try { const u = new URL(v ?? "/", "http://x"); return u.host === "x" ? u.pathname + u.search : "/"; } catch { return "/"; } };
+
+/**
+ * Google sign-in, the same for every app and never in its hands: Scout Web asks Google and sends back a signed note with who it was.
+ * The random code in the cookie ties that note to the browser that started.
+ */
+function google(req, res, name, host, url) {
+  const away = (to, ...cookies) => { res.writeHead(303, { location: to, "cache-control": "no-store", "referrer-policy": "no-referrer", "set-cookie": cookies }).end(); };
+  if (url.pathname === "/auth/google") {
+    const code = secret(), next = Buffer.from(inside(url.searchParams.get("next")).slice(0, 1000)).toString("base64url");
+    away(`${GOOGLE}?go=${note("google-go", { host, code }, 600)}`, `__Host-google=${code}.${next}; ${PRIVATE}; Max-Age=600`);
+    return null;
+  }
+  const [code, next] = cookieOf(req, "__Host-google").split("."), who = readNote("google-back", url.searchParams.get("who"));
+  if (!who || !code || who.host !== host || who.code !== code || !who.id || !who.email) { away("/login?google=failed", `__Host-google=; ${PRIVATE}; Max-Age=0`); return null; }
+  return new URLSearchParams({ id: who.id, email: who.email, name: String(who.name || who.email.split("@")[0]).slice(0, 100), next: Buffer.from(next ?? "", "base64url").toString() || "/" }).toString();
+}
+
 const server = http.createServer(async (req, res) => {
   try {
-    const host = (req.headers.host ?? "").toLowerCase();
-    if (host === `api.${BASE}`) return await api(req, res);
-    if (host === `console.${BASE}`) return await consolePage(req, res, { apps, now, asOwner, turn, ownerLink, base: BASE });
-    const name = host.endsWith(`.${BASE}`) ? host.slice(0, -BASE.length - 1) : "";
+    const host = (req.headers.host ?? "").toLowerCase(), base = [BASE, OLD].find((b) => b && host.endsWith(`.${b}`));
+    const name = base ? host.slice(0, -base.length - 1) : "";
+    if (name === "api") return await api(req, res);
+    if (base && base !== BASE) return res.writeHead(308, { location: `https://${name}.${BASE}${req.url}`, "cache-control": "no-store" }).end();
+    if (name === "console") return await consolePage(req, res, { apps, asOwner, base: BASE, may: mayOpen });
     if (!Object.hasOwn(apps, name)) return say(res, 404, "Nothing here", "There is no app at this address.");
     if (apps[name].off) return say(res, 503, "Switched off", "This app is switched off.");
-    const s = now(name);
+    const s = now(name), url = new URL(req.url, "http://x");
+    if (url.pathname.startsWith("/photo/")) return await showPhoto(req, res, apps[name], url.pathname.slice(7)); // without waking the app
+    let known = null; // a person Google vouched for, to hand to the app
+    if (url.pathname.startsWith("/auth/google")) {
+      if (!GOOGLE || !KEY || req.method !== "GET" || !["/auth/google", "/auth/google/done"].includes(url.pathname)) return say(res, 404, "Nothing here", "There is nothing at this address.");
+      if (!(known = google(req, res, name, host, url))) return;
+    } else if (url.pathname.startsWith("/_scout")) return say(res, 404, "Nothing here", "There is nothing at this address.");
     if (s.open >= 40) return say(res, 503, "Busy", "Too many visitors right now. Try again in a minute.");
     s.open++; s.seen = Date.now();
     let closed = false;
     res.on("close", () => { if (!closed) { closed = true; s.open--; s.seen = Date.now(); } });
     try { await wake(name); } catch (e) { console.error(`${name}: ${e.message}`); return say(res, 503, "Not ready", "This app couldn't start. Try again in a minute."); }
-    const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !HOP.includes(k)));
-    const up = http.request({ host: `10.90.${apps[name].n}.2`, port: 3000, method: req.method, path: req.url, headers: { ...headers, "x-forwarded-host": host, "x-forwarded-proto": "https" }, timeout: 30_000 }, (r) => {
-      res.writeHead(r.statusCode, Object.fromEntries(Object.entries(r.headers).filter(([k]) => !HOP.includes(k) && k !== "strict-transport-security")));
+    const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !HOP.includes(k) && !k.startsWith("x-scout-") && !k.startsWith("x-forwarded-")));
+    const extra = { "x-forwarded-host": host, "x-forwarded-proto": "https", ...(GOOGLE && KEY && { "x-scout-google": "1" }),
+      ...(known && { "x-scout-trusted": "1", origin: `https://${host}`, "content-type": "application/x-www-form-urlencoded", "content-length": String(Buffer.byteLength(known)) }) };
+    const up = http.request({ host: `10.90.${apps[name].n}.2`, port: 3000, method: known ? "POST" : req.method, path: known ? "/_scout/google" : req.url, headers: { ...headers, ...extra }, timeout: 30_000 }, (r) => {
+      const out = Object.fromEntries(Object.entries(r.headers).filter(([k]) => !HOP.includes(k) && k !== "strict-transport-security"));
+      // Apps share a domain with Scout Web, and their code isn't ours: no scripts, and no cookies for anyone but themselves.
+      out["content-security-policy"] = CSP; out["x-content-type-options"] = "nosniff";
+      const cookies = (r.headers["set-cookie"] ?? []).filter((c) => /^__Host-/.test(c) && !/;\s*domain\s*=/i.test(c));
+      if (known) cookies.push(`__Host-google=; ${PRIVATE}; Max-Age=0`);
+      delete out["set-cookie"]; if (cookies.length) out["set-cookie"] = cookies;
+      res.writeHead(r.statusCode, out);
       r.pipe(res); r.on("error", () => res.destroy());
     });
     up.on("timeout", () => up.destroy(new Error("slow")));
@@ -292,16 +351,28 @@ const server = http.createServer(async (req, res) => {
       if (res.headersSent) res.destroy(); else say(res, 502, "Something went wrong", "This app didn't answer. Try again.");
     });
     res.on("close", () => up.destroy());
-    req.pipe(up);
+    if (known) up.end(known); else req.pipe(up);
   } catch (e) { console.error(e); if (!res.headersSent) say(res, 500, "Something went wrong", "Try again in a minute."); else res.destroy(); }
 });
+
+// ---- The Data pages open from Scout Web, with a link that works briefly and for one app; then a cookie for 12 hours.
+const dataLink = (name, seconds = 120) => `https://console.${BASE}/${name}?open=${note("data-link", { db: apps[name].db }, seconds)}`;
+/** true: let in. "opened": answered with the cookie. false: no. */
+function mayOpen(req, res, name, url) {
+  const cookie = `__Host-data-${name}`;
+  if (readNote("data", cookieOf(req, cookie))?.db === apps[name].db) return true;
+  if (req.method !== "GET" || readNote("data-link", url.searchParams.get("open"))?.db !== apps[name].db) return false;
+  res.writeHead(303, { location: `/${name}`, "cache-control": "no-store", "referrer-policy": "no-referrer", "set-cookie": `${cookie}=${note("data", { db: apps[name].db }, 12 * 3600)}; ${PRIVATE}; Max-Age=${12 * 3600}` }).end();
+  return "opened";
+}
 server.requestTimeout = 60_000;
 server.listen(8080, "127.0.0.1");
 
 // Caddy asks this before getting a certificate, so strangers' names can't use up our quota.
 http.createServer((req, res) => {
-  const d = new URL(req.url, "http://x").searchParams.get("domain") ?? "";
-  res.writeHead(d === `console.${BASE}` || (KEY && d === `api.${BASE}`) || (d.endsWith(`.${BASE}`) && Object.hasOwn(apps, d.slice(0, -BASE.length - 1))) ? 200 : 404).end();
+  const d = new URL(req.url, "http://x").searchParams.get("domain") ?? "", base = [BASE, OLD].find((b) => b && d.endsWith(`.${b}`));
+  const name = base && d.slice(0, -base.length - 1);
+  res.writeHead(base && (name === "console" || (KEY && name === "api") || Object.hasOwn(apps, name)) ? 200 : 404).end();
 }).listen(8081, "127.0.0.1");
 
 /** A link, good once and for an hour, that makes the person who opens it the app's owner. */
@@ -316,11 +387,22 @@ const KEY = process.env.SCOUT_KEY ?? "";
 const PER_WORKSPACE = 5;
 const digest = (v) => createHash("sha256").update(String(v)).digest();
 const REF = /^[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
-const about = (name) => { const a = apps[name]; return { name, title: a.title, version: a.version, url: `https://${name}.${BASE}`, data: `https://console.${BASE}/${name}`, off: a.off, full: a.full, mb: Math.round(now(name).mb ?? 0), limitMb: a.limitMb }; };
+const about = (name) => { const a = apps[name]; return { name, title: a.title, version: a.version, url: `https://${name}.${BASE}`, data: dataLink(name, 3600), off: a.off, full: a.full, mb: Math.round(now(name).mb ?? 0), limitMb: a.limitMb }; };
 async function api(req, res) {
   const send = (status, body) => res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
   if (!KEY || !timingSafeEqual(digest(req.headers["x-scout-key"] ?? ""), digest(KEY))) return send(401, { error: "KEY" });
   if (req.method !== "POST") return send(405, { error: "METHOD" });
+  const q = new URL(req.url, "http://x").searchParams, photo = q.get("photo");
+  if (photo !== null) {
+    const ref = q.get("ref") ?? "", parts = []; let size = 0;
+    if (!REF.test(ref) || !/^[0-9a-f]{8}$/.test(photo)) return send(400, { error: "BAD" });
+    for await (const c of req) { parts.push(c); if ((size += c.length) > 4 << 20) return send(413, { error: "TOO_BIG" }); }
+    const bytes = Buffer.concat(parts), there = await photosOf(ref);
+    if (!kindOf(bytes)) return send(415, { error: "BAD_PHOTO" });
+    if (!there.includes(photo) && there.length >= PHOTOS) return send(409, { error: "TOO_MANY" });
+    await mkdir(photoDir(ref), { recursive: true }); await writeFile(`${photoDir(ref)}/${photo}`, bytes, { mode: 0o600 });
+    return send(200, { saved: true });
+  }
   let text = ""; req.setEncoding("utf8"); for await (const c of req) { text += c; if (text.length > 500_000) return send(413, { error: "TOO_BIG" }); }
   let b; try { b = JSON.parse(text); } catch { return send(400, { error: "JSON" }); }
   const str = (v, max) => typeof v === "string" && v.trim() && v.length <= max ? v : null;
@@ -343,11 +425,13 @@ async function api(req, res) {
       });
     }
     if (b.do === "remove") return await inTurn(async () => { const n = find(); if (n) await remove(n); send(200, { removed: Boolean(n) }); });
+    if (b.do === "photos") return send(200, { photos: await photosOf(b.ref) });
     const name = find();
     if (!name) return send(404, { error: "NO_APP", room: room() });
     if (b.do === "read") return send(200, { ...about(name), code: await readFile(`${HOME}/src/${name}/app.mjs`, "utf8"), schema: await readFile(`${HOME}/src/${name}/schema.sql`, "utf8") });
     if (b.do === "status") return send(200, about(name));
     if (b.do === "on" || b.do === "off") { await turn(name, b.do === "off"); return send(200, about(name)); }
+    if (b.do === "data") return send(200, { link: dataLink(name) });
     if (b.do === "owner") return send(200, { link: await ownerLink(name) });
     send(400, { error: "DO" });
   } catch (e) {
@@ -359,7 +443,7 @@ async function api(req, res) {
 // ---- scoutctl, for administrators on this machine (the socket's folder is 0700)
 const actions = {
   list: async () => Object.entries(apps).map(([n, a]) => `${n}\t${a.off ? "off" : now(n).awake ? "awake" : "asleep"}\t${(now(n).mb ?? 0).toFixed(0)}/${a.limitMb} MB${a.full ? " FULL" : ""}\thttps://${n}.${BASE}`).join("\n"),
-  create: (n, dir) => inTurn(() => create(n, dir)), update: (n, dir) => inTurn(() => update(n, dir)), remove: (n) => inTurn(() => remove(n)), wake, sleep: nap, "owner-link": ownerLink,
+  create: (n, dir) => inTurn(() => create(n, dir)), update: (n, dir) => inTurn(() => update(n, dir)), remove: (n) => inTurn(() => remove(n)), wake, sleep: nap, "owner-link": ownerLink, "data-link": async (n) => dataLink(n),
   on: (n) => turn(n, false), off: (n) => turn(n, true),
   limit: async (n, mb) => { if (!(Number(mb) >= 10)) throw new Error("Give a size in MB."); apps[n].limitMb = Number(mb); await save(); },
 };
@@ -378,6 +462,15 @@ http.createServer(async (req, res) => {
 // After a restart: undo a version that was cut off halfway, then go by what is really running.
 for (const [name, app] of Object.entries(apps)) if (app.version === 0) await remove(name).catch((e) => console.error(`${name}: ${e.message}`)); // never finished
   else if (app.changing) await putBack(name).catch((e) => console.error(`${name}: ${e.message}`));
+// Sign-in tables gained columns over time; this adds what an older app is missing.
+const authSql = await readFile("/opt/scout-apps/runtime/auth.sql", "utf8");
+for (const [name, app] of Object.entries(apps)) await migrate(app, authSql).catch((e) => console.error(`${name}: ${e.message}`));
 for (const name of Object.keys(apps)) now(name).awake = await ask(addressOf(name), "/healthz", 1000).then((s) => s === 200, () => false);
+// Pictures sent for an app that was never finished.
+const kept = new Set(Object.values(apps).filter((a) => a.ref).map((a) => photoDir(a.ref)));
+for (const d of await readdir(`${HOME}/photos`).catch(() => [])) {
+  const dir = `${HOME}/photos/${d}`;
+  if (!kept.has(dir) && Date.now() - (await stat(dir)).mtimeMs > 86_400_000) await rm(dir, { recursive: true, force: true });
+}
 started.resolve();
 console.log(`ready, ${Object.keys(apps).length} apps`);
