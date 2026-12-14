@@ -7,6 +7,7 @@ import {native} from '../../native';
 import type {LoginItemState} from '../../native';
 import {SettingsGroup, SettingsRow} from '../rows';
 import {LeadFinderSection} from './LeadFinderSection';
+import {SearchesSection} from './SearchesSection';
 
 type Props = {
   onMessage: (text: string) => void;
@@ -97,6 +98,8 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
           </label>
         </SettingsRow>
       </SettingsGroup>
+
+      <SearchesSection onMessage={onMessage} />
 
       <LeadFinderSection />
 

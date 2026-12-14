@@ -5,6 +5,8 @@
 // the table modules because it follows their conventions -- requireClient(),
 // one job per function, errors thrown rather than returned -- but note that
 // none of it is org-scoped: an account belongs to a user, not to a tenant.
+import {cleanSources, SEARCH_KEY} from '../lib/searchSettings';
+import type {LeadNetwork} from './leadJobs';
 import type {User} from '@supabase/supabase-js';
 import {optionalClient, requireClient, STORAGE_BUCKET} from './client';
 import {readLayouts} from '../tables/columns';
@@ -137,6 +139,21 @@ export async function updateTableColumns(next: TableLayouts): Promise<User | nul
   const {data, error} = await client.auth.updateUser({data: {[COLUMNS_KEY]: next}});
   if (error) {
     throw new Error(error.message || 'Could not save your column layout.');
+  }
+  return data.user;
+}
+
+// Where New chat searches. From the server, as the website changes it too.
+export async function readSearchSources(): Promise<LeadNetwork[] | null> {
+  const user = await currentUser();
+  return user && cleanSources(metadata(user)[SEARCH_KEY]);
+}
+
+export async function updateSearchSources(sources: LeadNetwork[]): Promise<User | null> {
+  const client = requireClient();
+  const {data, error} = await client.auth.updateUser({data: {[SEARCH_KEY]: {sources}}});
+  if (error) {
+    throw new Error(error.message || 'Could not save your sources.');
   }
   return data.user;
 }
