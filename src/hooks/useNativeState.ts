@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {native} from '../native';
-import type {ApiState, ReleaseNotes, ResourceState, UpdateState} from '../native';
+import type {ApiState, ResourceState, UpdateState} from '../native';
 import type {Toast} from './useToast';
 
 // The three main-process status channels all follow one shape: ask once at
@@ -28,9 +28,7 @@ function useSubscribedState<T>(
   return [value, setValue] as const;
 }
 
-// Whether the bundled browser and the local automation API are ready. The app
-// shell blocks on both -- a launch with either missing fails in a way the user
-// cannot act on.
+// Whether the browser (Scout Helper) and the local automation API are ready.
 export function useResourceStatus(toast: Toast) {
   const [resourceState, setResourceState] = useSubscribedState<ResourceState>(
       native?.getResourceStatus?.bind(native), native?.onResourceState?.bind(native));
@@ -41,89 +39,35 @@ export function useResourceStatus(toast: Toast) {
   useEffect(() => {
     if (resourceState?.browserStatus === 'downloading') {
       const percent = resourceState.progress?.percent ? ` ${resourceState.progress.percent}%` : '';
-      setMessage(`Downloading Scout Web Browser${percent}`);
+      setMessage(`Downloading Scout Helper${percent}`);
     } else if (resourceState?.browserStatus === 'installing') {
-      setMessage('Installing Scout Web Browser');
+      setMessage('Installing Scout Helper');
     } else if (resourceState?.browserStatus === 'ready') {
       // Only clear our own progress line -- another action's toast may have
       // landed in the meantime and is not ours to wipe.
       updateMessage((current) =>
-        current.startsWith('Downloading Scout Web Browser') || current === 'Installing Scout Web Browser' ?
+        current.startsWith('Downloading Scout Helper') || current === 'Installing Scout Helper' ?
           '' :
           current);
     } else if (resourceState?.browserStatus === 'error') {
-      setMessage(resourceState.error || 'Failed to download Scout Web Browser');
+      setMessage(resourceState.error || 'Failed to download Scout Helper');
     }
   }, [resourceState, setMessage, updateMessage]);
 
   return {
     resourceState,
     apiState,
-    // Look, don't fetch.
-    checkBrowser: () => void native?.checkBrowserResource?.().then(setResourceState),
-    // Fetch and install: "Update to X", "Install", and "Reinstall" all land
-    // here. Kept under the old name because App and the browser-missing
-    // banner both already call it.
+    // Download, update or try again.
     retryBrowserDownload: () => void native?.downloadBrowserResource?.().then(setResourceState),
   };
 }
 
-// Release history for the changelog, from the GitHub release list both
-// programs publish to. Loaded once on mount; the main process caches it, so
-// re-opening the changelog costs nothing.
-export function useReleaseNotes() {
-  const [releaseNotes, setReleaseNotes] = useState<ReleaseNotes | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void native?.getReleaseNotes?.().then((notes) => {
-      if (!cancelled) {
-        setReleaseNotes(notes);
-      }
-    // A changelog is not worth an error state. If this fails the modal says so
-    // and offers a retry.
-    }).catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return releaseNotes;
-}
-
-// Launcher self-update: the status the main process reports, the three actions
-// the user can take, and which version they have dismissed the corner toast
-// for. Dismissal is per-version on purpose -- closing it should not hide a
-// later, different update forever.
-export function useUpdater(toast: Toast) {
-  const [updateState, setUpdateState] = useSubscribedState<UpdateState>(
+// Launcher self-update: the status the main process reports, and which version
+// the corner toast was dismissed for. Per version on purpose -- closing it
+// should not hide a later, different update forever.
+export function useUpdater() {
+  const [updateState] = useSubscribedState<UpdateState>(
       native?.getUpdateStatus?.bind(native), native?.onUpdateState?.bind(native));
-  const [busy, setBusy] = useState(false);
   const [dismissedVersion, setDismissedVersion] = useState('');
-
-  async function run(action: 'check' | 'download' | 'install') {
-    try {
-      setBusy(true);
-      if (action === 'check') {
-        const state = await native?.checkForUpdates?.();
-        if (state) {
-          setUpdateState(state);
-        }
-      } else if (action === 'download') {
-        const state = await native?.downloadUpdate?.();
-        if (state) {
-          setUpdateState(state);
-        }
-      } else {
-        const result = await native?.installUpdate?.();
-        if (result && !result.ok) {
-          toast.setMessage(result.error || 'Update is not ready to install');
-        }
-      }
-    } catch (error) {
-      toast.setMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return {updateState, busy, run, dismissedVersion, setDismissedVersion};
+  return {updateState, dismissedVersion, setDismissedVersion};
 }

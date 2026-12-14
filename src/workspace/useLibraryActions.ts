@@ -3,11 +3,8 @@
 // extensions. Small CRUD, grouped because each one is a handful of lines and
 // they all follow the same write-then-patch shape.
 import * as db from '../db';
-import {describeDbError} from '../db/errors';
 import {baseProfileStatuses} from '../data/statuses';
 import {statusList} from '../lib/text';
-import {native} from '../native';
-import {supabase} from '../supabase';
 import {newId} from './core';
 import type {WorkspaceCore} from './core';
 import type {
@@ -33,7 +30,7 @@ export type FolderFields = {
 };
 
 export function useLibraryActions({data, toast}: WorkspaceCore) {
-  const {state, setState, withDb, withDbError, patch} = data;
+  const {state, setState, withDb, patch} = data;
 
   // ---- Folders ---------------------------------------------------------
 
@@ -204,44 +201,7 @@ export function useLibraryActions({data, toast}: WorkspaceCore) {
     return true;
   }
 
-  // ---- Extensions ------------------------------------------------------
-
-  // Both return an error to show, or null when it was added. The page with the
-  // list is the website's, so it is told to read it again.
-  async function added(name: string, write: (orgId: string) => Promise<void>): Promise<string | null> {
-    const error = await withDbError(write);
-    if (error) return error;
-    if (data.orgId) await data.load(data.orgId, {quiet: true});
-    await native?.reloadWebExtensions?.();
-    toast.setMessage(`${name} added. Agents load it the next time they open.`);
-    return null;
-  }
-
-  async function addExtensionFromStore(id: string): Promise<string | null> {
-    if (state.shared_extensions.some((item) => item.webstoreId === id)) return 'That extension is already in this workspace.';
-    const found = await native?.fetchStoreExtension?.(id);
-    if (!found?.ok) return found?.error || 'Restart Scout Web and try again.';
-    const name = found.name || id;
-    return added(name, (orgId) => db.extensions.add(orgId, {id, name, source: 'webstore', webstoreId: id}));
-  }
-
-  async function addExtensionFromFile(): Promise<string | null> {
-    const picked = await native?.pickExtension?.();
-    if (!picked) return null;
-    if (!picked.ok) return picked.error;
-    const id = newId();
-    try {
-      const {url, path} = await db.extensions.uploadPackage(id, picked.base64);
-      return await added(picked.name, (orgId) =>
-        db.extensions.add(orgId, {id, name: picked.name, source: 'local', storageUrl: url}, path));
-    } catch (error) {
-      return describeDbError(error, 'Couldn’t upload the extension.');
-    }
-  }
-
   return {
-    addExtensionFromStore,
-    addExtensionFromFile,
     createFolder,
     saveFolder,
     removeFolder,

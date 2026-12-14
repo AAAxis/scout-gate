@@ -11,13 +11,9 @@ import {LeadFinderSection} from './LeadFinderSection';
 type Props = {
   onMessage: (text: string) => void;
   onOpenIntro: () => void;
-  // Where the managed Scout Web Browser build is installed -- shown beside the
-  // profile data folder because both answer "where does this app keep its
-  // things on this machine". Empty until a build has been installed.
-  browserPath: string;
 };
 
-export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
+export function GeneralSection({onMessage, onOpenIntro}: Props) {
   // The root as the renderer states it; the main process turns it into the
   // absolute path a launch actually uses.
   const root = profilesRoot();
@@ -62,7 +58,10 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
   }
 
   async function copyDiagnostics() {
+    const [device, helper] = await Promise.all([native?.deviceInfo?.(), native?.getResourceStatus?.()]);
     const lines = [
+      `Scout Web: ${device?.version || 'unknown'}`,
+      `Scout Helper: ${helper?.installedVersion || (helper?.browserStatus === 'ready' ? 'installed' : 'not installed')}`,
       `Platform: ${navigator.platform}`,
       `Agent data: ${dataPath?.path || root}${dataPath && !dataPath.exists ? ' (not created yet)' : ''}`,
       `Launch at login: ${loginItem?.openAtLogin ? 'on' : 'off'}`,
@@ -113,15 +112,6 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
             <p className="settings-hint">This folder appears when you first launch a profile.</p>
           )}
         </SettingsRow>
-        <SettingsRow
-          label="Browser location"
-          description="The managed Scout Web Browser build that agents launch into."
-          wide
-        >
-          <div className="settings-path">
-            <code title={browserPath}>{browserPath || 'Not installed yet'}</code>
-          </div>
-        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup title="Support">
@@ -135,7 +125,7 @@ export function GeneralSection({onMessage, onOpenIntro, browserPath}: Props) {
         </SettingsRow>
         <SettingsRow
           label="Diagnostics"
-          description="Copies your platform, data folder and startup setting, to paste into a support request."
+          description="Copies your app version, platform, data folder and startup setting, to paste into a support request."
         >
           <button className="ghost" onClick={() => void copyDiagnostics()} type="button">
             <Copy size={15} /> Copy
