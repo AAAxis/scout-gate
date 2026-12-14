@@ -22,7 +22,7 @@ const ORIGINS = new Set(SITE === PROD ? [PROD, 'https://scoutweb.one'] : [new UR
 const EXTENSION_WRITES = ['rpc/set_built_in_extensions', 'shared_extensions']
     .map((path) => `*://*/rest/v1/${path}*`);
 
-// Extensions opens this address to ask for Scout Helper's browser. Nothing is
+// Extensions opens this address to ask for the browser. Nothing is
 // loaded from it: the app downloads its own, checksummed build.
 const INSTALL_HELPER_PATH = '/app/install-helper';
 
@@ -56,7 +56,7 @@ const asksForHelper = (raw, origins = ORIGINS) => {
   }
 };
 
-/** What Extensions shows on the Scout Helper card: whether its browser is on this computer. */
+/** What Extensions shows on the Scout Browser card: whether its browser is on this computer. */
 function helperState(resource) {
   const status = resource.browserStatus;
   const busy = status === 'downloading' || status === 'installing';

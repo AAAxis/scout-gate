@@ -249,7 +249,7 @@ export function Topbar({activeTab, actions, onViewShares, onOpenAutomationHistor
 // different update forever. This is the only place an app update shows.
 export function UpdateToast({state, resourceState, dismissedVersion, onDismiss}: {
   state: UpdateState | null;
-  // The browser's own update. It comes with Scout Helper, so that is its name here.
+  // The browser's own update. Extensions calls it Scout Browser.
   resourceState: ResourceState | null;
   dismissedVersion: string;
   onDismiss: (version: string) => void;
@@ -307,7 +307,7 @@ export function UpdateToast({state, resourceState, dismissedVersion, onDismiss}:
   return (
     <div className="update-toast">
       <div className="update-toast-body">
-        <strong>Scout Helper update available</strong>
+        <strong>Scout Browser update available</strong>
       </div>
       <div className="update-toast-actions">
         <button onClick={() => native?.downloadBrowserResource?.()}>Update</button>

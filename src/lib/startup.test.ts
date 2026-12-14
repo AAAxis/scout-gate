@@ -34,7 +34,7 @@ describe('describeStartup', () => {
   it('blocks on the first check, before the browser has ever been ready', () => {
     const startup = describeStartup(true, resource({browserStatus: 'checking'}), API, false, true);
     expect(startup.blocked).toBe(true);
-    expect(startup.detail).toBe('Checking Scout Helper.');
+    expect(startup.detail).toBe('Checking Scout Browser.');
   });
 
   // The regression this file exists for. A manual "Check for updates", and the

@@ -10,10 +10,12 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  CreditCard, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
+  CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ShareRequest} from '../components/modals/ShareModal';
+import type {UpdateAction} from '../hooks/useNativeState';
+import type {UpdateState} from '../native';
 import {useOrg} from '../org';
 import {useWorkspace} from '../workspace/WorkspaceProvider';
 import {AccountSection} from './sections/AccountSection';
@@ -23,9 +25,10 @@ import {HardwareSection} from './sections/HardwareSection';
 import {PlanUsageSection} from './sections/PlanUsageSection';
 import {TeamSection} from './sections/TeamSection';
 import type {TeamView} from './sections/TeamSection';
+import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general';
+  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -48,6 +51,7 @@ const SECTIONS: SectionDef[] = [
   // and moved to Automations → Connectors, taking the group with them.
   {id: 'appearance', label: 'Appearance', group: 'App', icon: Palette},
   {id: 'general', label: 'General', group: 'App', icon: SlidersHorizontal},
+  {id: 'updates', label: 'Updates', group: 'App', icon: PackageOpen},
 ];
 
 export type SettingsDialogProps = {
@@ -60,6 +64,10 @@ export type SettingsDialogProps = {
   onOpenIntro: () => void;
   // Closes this dialog and lands on the Plans tab, for the same reason.
   onOpenPlans: () => void;
+  // This app's own update, whose state App holds for the corner notice too.
+  updateState: UpdateState | null;
+  updaterBusy: boolean;
+  onUpdaterAction: (action: UpdateAction) => void;
   // Which tab is showing, owned by App rather than held here.
   //
   // This dialog is mounted under App's startup gate, so anything that re-blocks
@@ -217,6 +225,13 @@ export function SettingsDialog(props: SettingsDialogProps) {
               <GeneralSection
                 onMessage={toast.setMessage}
                 onOpenIntro={props.onOpenIntro}
+              />
+            )}
+            {active === 'updates' && (
+              <UpdatesSection
+                state={props.updateState}
+                busy={props.updaterBusy}
+                onAction={props.onUpdaterAction}
               />
             )}
           </div>
