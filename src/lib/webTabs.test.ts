@@ -28,17 +28,20 @@ describe('the website tabs', () => {
 describe('Scout Browser card', () => {
   it('says whether the browser is on this computer', () => {
     expect(helperState({browserStatus: 'missing', availableSize: 184499616}))
-        .toEqual({status: 'missing', percent: 0, megabytes: 184, update: false, error: ''});
+        .toEqual({status: 'missing', percent: 0, megabytes: 184, update: false, error: '', version: '', checkedAt: ''});
     expect(helperState({browserStatus: 'downloading', progress: {percent: 41.7}})).toMatchObject({status: 'downloading', percent: 41});
     expect(helperState({browserStatus: 'ready', updateAvailable: true})).toMatchObject({status: 'ready', update: true});
     expect(helperState({browserStatus: 'error', error: 'offline'})).toMatchObject({status: 'error', error: 'offline'});
     expect(helperState({browserStatus: 'idle'}).status).toBe('checking');
+    expect(helperState({browserStatus: 'ready', installedVersion: '1.2.0', lastCheckedAt: '2026-12-14T10:00:00Z', error: 'offline\n\nError: offline\n at x'}))
+        .toMatchObject({version: '1.2.0', checkedAt: '2026-12-14T10:00:00Z', error: 'offline'});
   });
 
-  it('only takes the download request from the site', () => {
-    expect(asksForHelper('https://www.scoutweb.one/app/install-helper')).toBe(true);
-    expect(asksForHelper('https://evil.example/app/install-helper')).toBe(false);
-    expect(asksForHelper('https://www.scoutweb.one/dashboard')).toBe(false);
-    expect(asksForHelper('nonsense')).toBe(false);
+  it('only takes a request from the site', () => {
+    expect(asksForHelper('https://www.scoutweb.one/app/install-helper')).toBe('install');
+    expect(asksForHelper('https://www.scoutweb.one/app/check-helper')).toBe('check');
+    expect(asksForHelper('https://evil.example/app/install-helper')).toBeNull();
+    expect(asksForHelper('https://www.scoutweb.one/dashboard')).toBeNull();
+    expect(asksForHelper('nonsense')).toBeNull();
   });
 });

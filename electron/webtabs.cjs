@@ -25,9 +25,12 @@ const EXTENSION_WRITES = ['rpc/set_built_in_extensions', 'shared_extensions']
 // Extensions opens this address to ask for the browser. Nothing is
 // loaded from it: the app downloads its own, checksummed build.
 const INSTALL_HELPER_PATH = '/app/install-helper';
+// And this one to look for a newer build, without downloading it.
+const CHECK_HELPER_PATH = '/app/check-helper';
 
 let helper = null;
 let installHelper = () => undefined;
+let checkHelper = () => undefined;
 let guest = null;
 let shownFor = '';
 let userId = '';
@@ -47,14 +50,16 @@ function decide(raw, origins = ORIGINS) {
   return /^\/(dashboard|auth\/app|checkout|api)(\/|$)/.test(url.pathname) ? 'stay' : 'outside';
 }
 
-const asksForHelper = (raw, origins = ORIGINS) => {
+/** What the page asks of the browser: 'install', 'check', or nothing. */
+function asksForHelper(raw, origins = ORIGINS) {
   try {
     const url = new URL(raw);
-    return origins.has(url.origin) && url.pathname === INSTALL_HELPER_PATH;
+    if (!origins.has(url.origin)) return null;
+    return url.pathname === INSTALL_HELPER_PATH ? 'install' : url.pathname === CHECK_HELPER_PATH ? 'check' : null;
   } catch {
-    return false;
+    return null;
   }
-};
+}
 
 /** What Extensions shows on the Scout Browser card: whether its browser is on this computer. */
 function helperState(resource) {
@@ -65,7 +70,11 @@ function helperState(resource) {
     percent: status === 'downloading' ? Math.floor(resource.progress?.percent || 0) : 0,
     megabytes: Math.round((resource.availableSize || 0) / 1e6),
     update: Boolean(status === 'ready' && resource.updateAvailable),
-    error: status === 'error' || status === 'ready' ? resource.error || '' : '',
+    // Without the stack that comes after it.
+    error: status === 'error' || status === 'ready' ? (resource.error || '').split('\n')[0] : '',
+    version: resource.installedVersion || '',
+    // Being here at all tells the page that this app can check by hand.
+    checkedAt: resource.lastCheckedAt || '',
   };
 }
 
@@ -180,7 +189,9 @@ function prepare(win) {
       tell({tab, chat: chat || null});
     });
     contents.setWindowOpenHandler(({url}) => {
-      if (asksForHelper(url)) installHelper();
+      const ask = asksForHelper(url);
+      if (ask === 'install') installHelper();
+      else if (ask === 'check') checkHelper();
       else if (decide(url) !== 'block') openOutside(url);
       return {action: 'deny'};
     });
@@ -231,5 +242,8 @@ module.exports = {
   SITE, prepare, open, clear, decide, hashFor, showHelper, helperState, asksForHelper,
   onInstallHelper: (run) => {
     installHelper = run;
+  },
+  onCheckHelper: (run) => {
+    checkHelper = run;
   },
 };
