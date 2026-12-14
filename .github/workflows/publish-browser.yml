@@ -65,6 +65,38 @@ jobs:
           fi
           echo "${manifest} <-> ${expected}"
 
+      - name: Check the browser still has its own features
+        run: |
+          # Windows 151.0.7906.1 went out without the "Controlled by AI" border:
+          # its code had never reached git, so a build from git simply lacked it.
+          # Look for the text each feature compiles in (UTF-16 on Windows, ASCII
+          # on macOS). Either border file name is fine; the launcher writes both.
+          python3 - assets/Monti-Browser-*.zip <<'PY'
+          import sys, zipfile
+          missing = {
+              'profile launch': ['monti-profile-launch'],
+              'fingerprint': ['monti-fingerprint-json'],
+              'authenticated proxy': ['monti-proxy-host'],
+              'AI control border': ['monti-automation.json', 'scout-automation.json'],
+          }
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              for entry in archive.infolist():
+                  with archive.open(entry) as f:
+                      if f.read(4)[:2] != b'MZ':
+                          f.seek(0)
+                          if f.read(4) not in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe'):
+                              continue
+                  data = archive.read(entry)
+                  for feature in list(missing):
+                      if any(n.encode() in data or n.encode('utf-16-le') in data for n in missing[feature]):
+                          del missing[feature]
+                  if not missing:
+                      break
+          if missing:
+              sys.exit('This browser is missing: ' + ', '.join(missing) + '. Not publishing it.')
+          print('All required browser features are present.')
+          PY
+
       - name: Upload to R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
