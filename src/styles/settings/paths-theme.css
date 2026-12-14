@@ -157,12 +157,12 @@
 }
 
 .extension-add-actions {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: flex-end;
 }
 
-.extension-add-actions button {
-  justify-content: center;
+.extension-add-error {
+  color: var(--danger);
+  font-size: 13px;
 }
 

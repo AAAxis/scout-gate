@@ -3,7 +3,8 @@
 // workspace/ (data and mutations), hooks/ (effects) or components/.
 import {useEffect, useRef, useState} from 'react';
 import type {ScoutAutomation, ScoutConnector} from './types';
-import {CircleAlert, CircleCheck, Plus, Upload, UserPlus} from 'lucide-react';
+import {CircleAlert, CircleCheck, FolderUp, Link2, Plus, Upload, UserPlus} from 'lucide-react';
+import {BusyButton} from './components/ui/BusyButton';
 import {CopyButton} from './components/ui/CopyButton';
 import {SignIn} from './components/SignIn';
 import {Sidebar, Topbar, UpdateToast} from './components/Shell';
@@ -29,6 +30,7 @@ import type {AutomationDeleteRequest} from './components/modals/ConfirmModals';
 import {BookmarkModal, FolderModal, ProxyModal, StatusModal} from './components/modals/EditorModals';
 import { CookiePickerModal, 
 } from './components/modals/LibraryModals';
+import {AddStoreExtensionModal} from './components/modals/AddStoreExtensionModal';
 import {ImportProfilesModal} from './components/modals/ImportProfilesModal';
 import {ImportProxiesModal} from './components/modals/ImportProxiesModal';
 import {IntroModal} from './components/modals/IntroModal';
@@ -156,6 +158,8 @@ export function App() {
   // the whole shell for the loader, and the tab should not be what pays for it.
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('account');
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [storeExtensionOpen, setStoreExtensionOpen] = useState(false);
+  const [addingExtension, setAddingExtension] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   // Unlike the profiles one this is never shown unprompted -- there is no
   // "seen" flag for it, only the About button on the Cookies tab.
@@ -645,6 +649,7 @@ export function App() {
           }}
         />
       )}
+      {storeExtensionOpen && <AddStoreExtensionModal onClose={() => setStoreExtensionOpen(false)} />}
       {editors.importOpen && <ImportProfilesModal onClose={() => editors.setImportOpen(false)} />}
       {editors.proxyImportOpen && (
         <ImportProxiesModal
@@ -1055,10 +1060,28 @@ export function App() {
             <button onClick={editors.newProfile}><UserPlus size={16} /> Add agent</button>
           </>
         );
-      // 'automations' has no case, on the same terms as 'extensions': both put
-      // their create action in the tab's own .integration-bar, where it sits
-      // beside the count it changes. A second copy in the Topbar would be two
-      // buttons to keep in step over one plan-cap check.
+      // Only here, not on the website's page below: adding needs this computer.
+      case 'integrations':
+        return (
+          <>
+            <button className="filter-trigger" onClick={() => setStoreExtensionOpen(true)}>
+              <span className="filter-trigger-label"><Link2 size={16} strokeWidth={1.9} /> Add from store</span>
+            </button>
+            <BusyButton
+              busy={addingExtension} busyLabel="Adding…" icon={<FolderUp size={16} />}
+              onClick={() => {
+                setAddingExtension(true);
+                void workspace.library.addExtensionFromFile()
+                    .then((error) => error && toast.setMessage(error))
+                    .finally(() => setAddingExtension(false));
+              }}
+            >
+              Add from file
+            </BusyButton>
+          </>
+        );
+      // 'automations' has no case: its create action is in the tab's own
+      // .integration-bar, where it sits beside the count it changes.
       case 'proxies':
         return (
           <>
