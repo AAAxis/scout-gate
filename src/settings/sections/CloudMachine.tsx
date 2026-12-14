@@ -1,6 +1,6 @@
 // The workspace's cloud machine: the Windows machine Scout Web runs its
 // searches, automations and schedules on, or this computer instead. The same
-// setting as the website's Hardware tab (/api/runners/mode).
+// setting as the website's Settings > Hardware (/api/runners/mode).
 import {useCallback, useEffect, useState} from 'react';
 import {Cloud, Monitor} from 'lucide-react';
 import {ConnectedComputers} from './ConnectedComputers';

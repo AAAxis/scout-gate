@@ -127,7 +127,7 @@
   color: #e6e8eb;
   font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.phone-cmd code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .phone-cmd button {
   border: 0;
   border-radius: 6px;
