@@ -1,19 +1,15 @@
-// Settings > Hardware: the workspace's cloud machine and its cloud Android phones
-// (Redroid on Scout Web's phone hosts) as one grid of cards.
-//
-// Opening a card shows that one: where jobs run (CloudMachine.tsx), or the
-// phone in a device frame with its live screen (click to tap; Back / Home /
-// Recents beneath), and beside it Connect over ADB -- a loopback tunnel
-// (electron/phones.cjs), so `adb connect 127.0.0.1:<port>` reaches the phone
-// without any ADB port open on the internet -- and a box to type text.
-// The list and tickets come from scoutweb.one's /api/phones, called through
-// main with this session's token; the screen comes straight from the host
-// with the same 5-minute ticket as the tunnel.
+// Four persistent Hardware cards mirror the web layout: Linux/OpenClaw,
+// Android inventory, this native host, and Windows Worker. Overview queries
+// never assign a worker. Device controls preserve the existing ADB/live screen.
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {ArrowLeft, Circle, Copy, Plug, Plus, Server, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
+import {ArrowLeft, Circle, Copy, Plug, Plus, Monitor, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
 import {hardwareSummary} from '../../lib/hardwareSummary';
 import {CloudMachine, useCloudMachine} from './CloudMachine';
 import {native} from '../../native';
+import {useOrg} from '../../org';
+import {EnvironmentSetup} from './EnvironmentSetup';
+import {WindowsWorkerCard} from './WindowsWorkerCard';
+import {ConnectedComputers} from './ConnectedComputers';
 import {phonesApi as api} from '../../lib/phonesApi';
 
 type Phone = {id: string; name: string; android: string; state: 'ready' | 'booting' | 'offline' | 'error'; error: string | null};
@@ -83,7 +79,13 @@ function useLiveScreen(phoneId: string | null, enabled: boolean) {
 }
 
 export function HardwareSection() {
-  const machine = useCloudMachine();
+  const {orgId} = useOrg();
+  const [device, setDevice] = useState<{name: string; platform: string} | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    void native?.deviceInfo?.().then((info) => { if (!stopped) setDevice(info); }).catch(() => undefined);
+    return () => { stopped = true; };
+  }, []);
   const [phones, setPhones] = useState<Phone[] | null>(null);
   const [limit, setLimit] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -124,11 +126,13 @@ export function HardwareSection() {
   const command = port ? `adb connect 127.0.0.1:${port}` : '';
 
   const create = async () => {
-    setBusy('new');
-    const res = await api('POST', '', {android});
-    if (!res.ok) setError(res.body?.message || 'Could not add the hardware.');
-    setBusy(null);
-    void load();
+    if (!canAddPhone || busy) return;
+    setBusy('new'); setError(null);
+    try {
+      const res = await api('POST', '', {android});
+      if (!res.ok) setError(res.body?.message || 'Could not deploy the phone.');
+    } catch { setError('Could not deploy the phone. Check its status before trying again.'); }
+    finally { setBusy(null); void load(); }
   };
 
   const connect = async (target: Phone) => {
@@ -172,7 +176,7 @@ export function HardwareSection() {
         {['13', '12', '11'].map((version) => <option key={version} value={version}>Android {version}</option>)}
       </select>
       <button className="primary" disabled={busy === 'new'} onClick={() => void create()} type="button">
-        <Plus size={14} /> {busy === 'new' ? 'Adding…' : 'Add hardware'}
+        <Plus size={14} /> {busy === 'new' ? 'Deploying…' : 'Deploy'}
       </button>
     </span>
   );
@@ -180,31 +184,34 @@ export function HardwareSection() {
   if (selected !== 'machine' && !phone) {
     return (
       <section className="hardware">
-        <div className="hardware-head">
-          <span>{summary}</span>
-          {newButton}
-        </div>
-        <div className="hardware-grid">
-          <button onClick={() => setSelected('machine')} type="button">
-            <span className="hardware-icon machine"><Server size={20} /></span>
-            <span>
-              <strong>Cloud machine</strong>
-              <small><span className={`phone-dot ${machine.now.dot}`} /> Windows · {machine.now.text}</small>
-            </span>
-          </button>
-          {(phones ?? []).map((p) => (
-            <button key={p.id} onClick={() => setSelected(p.id)} type="button">
-              <span className="hardware-icon"><Smartphone size={20} /></span>
-              <span>
+        <div className="hardware-head"><span>{summary}</span></div>
+        <div className="hardware-grid" aria-label="Hardware devices">
+          {orgId && <EnvironmentSetup key={orgId} orgId={orgId} hardware />}
+          <section className="hardware-card" aria-label="Android phone">
+            <span className="hardware-icon"><Smartphone size={20} /></span>
+            <h2>Android phone</h2>
+            {phones === null ? <p className="hardware-detail">{loadError ? 'Phone inventory unavailable' : 'Checking phones…'}</p> : phones.length === 0 ? <p className="hardware-detail">No Android phone deployed.</p> : phones.map((p) => (
+              <button className="hardware-phone" key={p.id} onClick={() => setSelected(p.id)} type="button">
                 <strong>{p.name}</strong>
-                <small>
-                  <span className={`phone-dot ${p.state}${tunnels[p.id] ? ' linked' : ''}`} />
-                  Android {p.android} · {STATE_LABEL[p.state]}{tunnels[p.id] ? ' · ADB on' : ''}
-                </small>
-              </span>
-            </button>
-          ))}
+                <small><span className={`phone-dot ${p.state}${tunnels[p.id] ? ' linked' : ''}`} />Android {p.android} · {STATE_LABEL[p.state]}{tunnels[p.id] ? ' · ADB on' : ''}{loadError ? ' (last known)' : ''}</small>
+                <span className="hardware-caption">Open device controls</span>
+              </button>
+            ))}
+            {newButton}
+            {!canAddPhone && phones?.length === 0 && <button className="primary" disabled title={loadError ? 'Inventory must be available before deploying.' : 'No phone capacity is included in this workspace’s current quota.'}>Deploy</button>}
+          </section>
+          <section className="hardware-card" aria-label="This machine">
+            <span className="hardware-icon machine"><Monitor size={20} /></span>
+            <div>
+              <h2>This machine</h2>
+              <p className="hardware-detail">{device ? `${device.name} · ${device.platform}` : 'Device details unavailable'}</p>
+              <p className="hardware-detail">Current desktop app session</p>
+              <p className="hardware-caption">Device details come from this app’s native host. App presence does not mean a task is running.</p>
+            </div>
+          </section>
+          {orgId && <WindowsWorkerCard key={orgId} orgId={orgId} onOpen={() => setSelected('machine')} className="hardware-card" />}
         </div>
+        <ConnectedComputers orgId={orgId} />
         {(loadError || error) && <p className="form-error" role="alert">{loadError || error}</p>}
       </section>
     );
@@ -216,7 +223,7 @@ export function HardwareSection() {
         <ArrowLeft size={15} /> All hardware
       </button>
       {(loadError || error) && <p className="form-error" role="alert">{loadError || error}</p>}
-      {selected === 'machine' && <CloudMachine machine={machine} />}
+      {selected === 'machine' && <HardwareWorkerControls />}
       {phone && (
         <div className="phones-stage">
           <div className="device">
@@ -289,4 +296,10 @@ export function HardwareSection() {
       )}
     </section>
   );
+}
+
+// Keep the legacy runner endpoint (which may assign a seat) out of the overview.
+function HardwareWorkerControls() {
+  const machine = useCloudMachine();
+  return <CloudMachine machine={machine} />;
 }

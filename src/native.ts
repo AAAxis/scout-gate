@@ -510,6 +510,8 @@ type ScoutNative = {
   // the session token, and a loopback ADB tunnel per phone.
   phonesApi?(payload: {method?: 'GET' | 'POST' | 'DELETE'; path?: string; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;
+  environmentApi?(payload: {method: 'GET' | 'POST'; token: string; orgId: string}):
+    Promise<{ok: boolean; status: number; body: any}>;
   /** The website's /api/runners/mode: where the workspace's jobs run. */
   runnerApi?(payload: {method?: 'GET' | 'POST'; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;

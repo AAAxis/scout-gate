@@ -730,3 +730,16 @@ node scripts/verify-api-routes.mjs   # the route table vs what main.cjs serves
 `verify-api-routes` needs nothing running — no Electron, no browser, no
 Supabase — so there is no excuse for skipping it. Then restart the app and click through the
 path you changed.
+
+## Hardware card parity
+
+Settings → Hardware has four persistent cards matching the web layout: OpenClaw/Linux,
+Android phone inventory, This machine, and Windows Worker. This machine uses native
+`deviceInfo`, not a guessed OS. Worker overview reads existing RLS-scoped rows and
+reports heartbeat presence, never executing jobs; only opening worker controls mounts
+`useCloudMachine` because its legacy GET may assign a seat. Do not put task activity
+back into Hardware or remove the underlying job APIs. Linux setup uses the fixed
+`environmentApi` bridge and server-owned capability flags, with explicit confirmation;
+failed status reads clear setup authority and POST is never automatically retried.
+No environment is deployed merely by opening Hardware. Keep phone quota/inventory
+failure guards and worker owner/admin controls intact.

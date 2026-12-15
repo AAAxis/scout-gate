@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
     return () => ipcRenderer.removeListener('scout:web-tab', listener);
   },
   phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
+  environmentApi: (payload) => ipcRenderer.invoke('scout:environment-api', payload),
   runnerApi: (payload) => ipcRenderer.invoke('scout:runner-api', payload),
   appsApi: (payload) => ipcRenderer.invoke('scout:apps-api', payload),
   createAutomationWithAi: (payload) => ipcRenderer.invoke('scout:automation-create-ai', payload),

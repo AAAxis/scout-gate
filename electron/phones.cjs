@@ -32,6 +32,15 @@ async function runnerApi({method = 'GET', token, body}) {
   return siteApi('/api/runners/mode', {method, token, body});
 }
 
+// Fixed environment endpoint; server enforces membership, ownership and entitlement.
+async function environmentApi({method = 'GET', token, orgId}) {
+  if (!['GET', 'POST'].includes(method) || typeof token !== 'string' || !token ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(orgId))) {
+    return {ok: false, status: 400, body: {message: 'Bad environment request'}};
+  }
+  return siteApi('/api/environments', {method, token, orgId, body: method === 'POST' ? {} : undefined});
+}
+
 // "Create with AI" on Automations: a description in, steps out. A hard request
 // can take the site two or three tries.
 async function createAutomation({token, text}) {
@@ -172,4 +181,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {environmentApi, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
