@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 // rather than imported because it is needed *before* that script runs -- see
 // stopRunningLauncher.
 const launcherExecutable = path.join(
-    os.homedir(), 'Applications/Scout Web.app/Contents/MacOS/Electron');
+    os.homedir(), 'Applications/Scout Desktop.app/Contents/MacOS/Electron');
 
 if (process.platform !== 'darwin') {
   const electron = path.join(root, 'node_modules/.bin/electron');
@@ -69,7 +69,7 @@ function stopRunningLauncher() {
     return;
   }
 
-  console.log(`Stopping ${pids.length} running Scout Web process(es) so this restart picks up electron/ changes.`);
+  console.log(`Stopping ${pids.length} running Scout Desktop process(es) so this restart picks up electron/ changes.`);
   for (const pid of pids) {
     try {
       process.kill(pid, 'SIGTERM');

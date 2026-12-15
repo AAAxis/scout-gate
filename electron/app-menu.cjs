@@ -40,8 +40,8 @@ function updateCheck({state, check, finishDownload, install, openPage, ask}) {
       if (now.status === 'available' || now.status === 'downloading') {
         const finished = finishDownload();
         void ask({
-          message: `Downloading Scout Web ${now.updateInfo?.version || ''}`.trim(),
-          detail: 'You can keep working. Scout Web will tell you when it’s ready to install.',
+          message: `Downloading Scout Desktop ${now.updateInfo?.version || ''}`.trim(),
+          detail: 'You can keep working. Scout Desktop will tell you when it’s ready to install.',
           buttons: ['OK'],
         });
         now = await finished;
@@ -49,8 +49,8 @@ function updateCheck({state, check, finishDownload, install, openPage, ask}) {
     }
     if (now.downloaded) {
       const choice = await ask({
-        message: `Scout Web ${now.updateInfo?.version || ''} is ready to install`.replace('  ', ' '),
-        detail: 'Scout Web restarts to install it.',
+        message: `Scout Desktop ${now.updateInfo?.version || ''} is ready to install`.replace('  ', ' '),
+        detail: 'Scout Desktop restarts to install it.',
         buttons: ['Restart & install', 'Later'],
         cancel: 1,
       });
@@ -60,14 +60,14 @@ function updateCheck({state, check, finishDownload, install, openPage, ask}) {
     if (now.status === 'not-available') {
       await ask({
         message: 'You have the newest version',
-        detail: `Scout Web ${now.currentVersion}`,
+        detail: `Scout Desktop ${now.currentVersion}`,
         buttons: ['OK'],
       });
       return;
     }
     const choice = await ask({
       message: 'Couldn’t get the update',
-      detail: 'Check your connection and try again, or download Scout Web from the website.',
+      detail: 'Check your connection and try again, or download Scout Desktop from the website.',
       buttons: ['OK', 'Open website'],
     });
     if (choice === 1) await openPage(DOWNLOAD_PAGE);

@@ -78,7 +78,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
   const whole = wallet ? wallet.monthlyGrant + wallet.extra : 0;
   return (
     <aside className="sidebar">
-      {/* The mark alone -- the window title already says "Scout Web Launcher", so
+      {/* The mark alone -- the window title already says "Scout Desktop Launcher", so
           the wordmark was saying it twice. Alpha-masked PNG, tinted by the
           stylesheet so it inverts cleanly in dark mode.
 
@@ -104,7 +104,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
           </button>
         ) : (
           <>
-            <span className="brand-mark" role="img" aria-label="Scout Web" />
+            <span className="brand-mark" role="img" aria-label="Scout Desktop" />
             <button
               aria-expanded={true}
               aria-label="Collapse sidebar"
@@ -216,8 +216,8 @@ export function Topbar({activeTab, actions, onViewShares, onOpenAutomationHistor
 }) {
   return (
     <header className="topbar">
-      {/* The title alone. There used to be a line under it -- "Scout Web Launcher
-          owns cloud data. Scout Web Browser starts as a separate anonymous
+      {/* The title alone. There used to be a line under it -- "Scout Desktop Launcher
+          owns cloud data. Scout Desktop Browser starts as a separate anonymous
           process." -- which was the same sentence on all nine tabs, so it said
           nothing about the one you were on and was read once and then never
           again. */}

@@ -6,7 +6,7 @@ const {launcherIconIcns} = require('../electron/profile-icons.cjs');
 
 const root = path.resolve(__dirname, '..');
 const sourceApp = path.join(root, 'node_modules/electron/dist/Electron.app');
-const targetApp = path.join(os.homedir(), 'Applications/Scout Web.app');
+const targetApp = path.join(os.homedir(), 'Applications/Scout Desktop.app');
 const targetContents = path.join(targetApp, 'Contents');
 const targetResources = path.join(targetContents, 'Resources');
 const plistPath = path.join(targetContents, 'Info.plist');
@@ -85,8 +85,8 @@ fs.mkdirSync(path.dirname(targetApp), {recursive: true});
 fs.cpSync(sourceApp, targetApp, {recursive: true, verbatimSymlinks: true});
 
 let plist = fs.readFileSync(plistPath, 'utf8');
-plist = replacePlistString(plist, 'CFBundleName', 'Scout Web');
-plist = replacePlistString(plist, 'CFBundleDisplayName', 'Scout Web');
+plist = replacePlistString(plist, 'CFBundleName', 'Scout Desktop');
+plist = replacePlistString(plist, 'CFBundleDisplayName', 'Scout Desktop');
 plist = replacePlistString(plist, 'CFBundleIdentifier', 'com.monti.anty');
 plist = replacePlistString(plist, 'CFBundleIconFile', 'app');
 plist = setPlistUrlScheme(plist, {name: 'com.scout.web.deeplink', scheme: 'scout'});

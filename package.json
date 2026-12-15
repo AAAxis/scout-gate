@@ -46,12 +46,12 @@
   },
   "build": {
     "appId": "com.monti.anty",
-    "productName": "Scout Web",
+    "productName": "Scout Desktop",
     "icon": "assets/icons/launcher-light.icns",
     "artifactName": "Scout-Web-${version}-${os}-${arch}.${ext}",
     "protocols": [
       {
-        "name": "Scout Web",
+        "name": "Scout Desktop",
         "schemes": [
           "scout"
         ]
@@ -83,7 +83,7 @@
       "entitlements": "assets/entitlements.mac.plist",
       "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Scout Web listens only while you record a chat message with the microphone button."
+        "NSMicrophoneUsageDescription": "Scout Desktop listens only while you record a chat message with the microphone button."
       },
       "gatekeeperAssess": false,
       "target": [
