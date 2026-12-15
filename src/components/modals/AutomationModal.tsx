@@ -17,7 +17,8 @@ import {TagInput} from '../ui/TagInput';
 import {AutomationMark} from '../automations/AutomationMark';
 import {ParametersCard} from '../automations/ParametersCard';
 import {StepList} from '../automations/StepList';
-import {STEP_SCHEMA} from '../../automations/schema';
+import {validateAiSteps as validate} from '../../automations/aiEdit';
+import {AutomationAiEdit} from '../automations/AutomationAiEdit';
 import {validateParams} from '../../automations/parameters';
 import {unsetVariables} from '../../automations/varRefs';
 import {
@@ -33,49 +34,6 @@ import type {AutomationStep} from '../../automations/types';
 // Mirrors electron/automation/steps.cjs validateSteps closely enough to catch
 // what the editor can catch. The runner validates again before it runs anything
 // -- this one is for the JSON view, where a hand-typed step can be any shape.
-function validate(steps: unknown, path = 'steps', depth = 0): string[] {
-  const problems: string[] = [];
-  if (!Array.isArray(steps)) {
-    return [`${path} must be a list`];
-  }
-  if (depth > 3) {
-    return [`${path} is nested deeper than 3 levels`];
-  }
-  steps.forEach((step: unknown, index) => {
-    const at = `${path}[${index}]`;
-    if (!step || typeof step !== 'object') {
-      problems.push(`${at} must be an object`);
-      return;
-    }
-    const record = step as Record<string, unknown>;
-    const spec = STEP_SCHEMA[record.type as keyof typeof STEP_SCHEMA];
-    if (!spec) {
-      problems.push(`${at}.type "${String(record.type)}" is not a known step type`);
-      return;
-    }
-    if (!record.id) {
-      problems.push(`${at}.id is required`);
-    }
-    for (const field of spec.fields) {
-      if (field.kind === 'steps') {
-        if (record[field.key] !== undefined) {
-          problems.push(...validate(record[field.key], `${at}.${field.key}`, depth + 1));
-        }
-        continue;
-      }
-      const visible = !field.showWhen || Object.entries(field.showWhen).every(([key, expected]) =>
-        Array.isArray(expected) ?
-          expected.includes(String(record[key])) :
-          String(record[key]) === expected);
-      if (visible && field.required &&
-          (record[field.key] === undefined || record[field.key] === '')) {
-        problems.push(`${at}.${field.key} is required`);
-      }
-    }
-  });
-  return problems;
-}
-
 // The run budget, in seconds.
 //
 // It was "Run timeout (ms)" over a raw 300000, which asks the reader to divide
@@ -521,6 +479,7 @@ export function AutomationModal({
               neither class applied the two buttons fell back to the base rule
               and rendered as identical accent pills, so the view you were in
               was the one you could not see. */}
+          <AutomationAiEdit draft={draft} invalidJson={!!jsonError} validate={validate} onApply={(next) => {setDraft(next); setJson(JSON.stringify(next.steps, null, 2)); setJsonError('');}} />
           <div className="choice-chips" role="radiogroup" aria-label="Editor view">
             <button
               type="button"

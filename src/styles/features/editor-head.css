@@ -310,3 +310,15 @@
   min-width: 0;
   padding: 0 6px;
 }
+
+/* AI editing stays inside the automation modal and changes only its local draft. */
+.automation-ai { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; color: var(--ink); }
+.automation-ai p, .automation-ai li, .automation-ai-actions span { color: var(--ink-soft); font-size: 12px; }
+.automation-ai label { display: flex; flex-direction: column; gap: 6px; }
+.automation-ai textarea, .automation-ai select { width: 100%; color: var(--ink); background: var(--raised); }
+.automation-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.automation-ai-diff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.automation-ai-diff > div { min-width: 0; }
+.automation-ai pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--raised); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); }
+.automation-ai [role="alert"] { color: var(--danger); }
+@media (max-width: 767px) { .automation-ai-diff { grid-template-columns: minmax(0, 1fr); } }
