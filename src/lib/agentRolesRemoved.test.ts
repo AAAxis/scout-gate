@@ -5,7 +5,7 @@ it('native profiles retain editing and Meta handoff without role assignment', ()
   const editor = read('../components/modals/ProfileModal.tsx');
   const list = read('../components/tabs/ProfilesTab.tsx');
   expect(editor + list).not.toMatch(/actor_roles|actorRole|assistantRole|Assign role|No role/);
-  expect(editor).toContain('Manage Meta connection');
+  expect(editor).toContain('<AgentMetaConnection agentId={draft.id}');
 });
 it('desktop chat uses the shared web flow, not a saved-role router', () => {
   expect(read('../components/tabs/WebTabs.tsx')).toContain('native.openWebTab');

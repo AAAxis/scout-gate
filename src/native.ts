@@ -519,6 +519,8 @@ type ScoutNative = {
   appsApi?(payload: {token: string; orgId: string; app?: string}):
     Promise<{ok: boolean; status: number; body: {apps?: BuiltApp[]; tables?: AppTable[]; message?: string} | null}>;
   /** Existing scoped edit endpoint; returns a proposal without saving or running. */
+  metaApi?(payload: {method: 'GET' | 'POST'; token: string; orgId: string; agentId: string; body?: {do: 'connect' | 'remove'; agentId: string; token?: string; pageId?: string}}):
+    Promise<{ok: boolean; status: number; body: unknown}>;
   editAutomationWithAi?(payload: {method: 'GET' | 'POST'; token: string; orgId: string; body?: {text: string; model: string; automation: unknown; inputs: string[]}}):
     Promise<{ok: boolean; status: number; body: {automation?: unknown; models?: Record<string, boolean>; message?: string} | null}>;
   /** The website's /api/automations/create. Charged only when an automation comes back. */

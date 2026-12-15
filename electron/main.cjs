@@ -4894,6 +4894,11 @@ ipcMain.handle('scout:environment-api', (event, payload) => {
   return phones.environmentApi(payload || {});
 });
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
+ipcMain.handle('scout:meta-api', (event, payload) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) return {ok: false, status: 403, body: {error: 'NOT_AVAILABLE'}};
+  return phones.metaApi(payload || {});
+});
 ipcMain.handle('scout:automation-edit-ai', (event, payload) => {
   if (!mainWindow || event.sender !== mainWindow.webContents ||
       event.senderFrame !== mainWindow.webContents.mainFrame) return {ok: false, status: 403, body: {}};

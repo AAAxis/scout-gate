@@ -322,3 +322,9 @@
 .automation-ai pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--raised); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); }
 .automation-ai [role="alert"] { color: var(--danger); }
 @media (max-width: 767px) { .automation-ai-diff { grid-template-columns: minmax(0, 1fr); } }
+
+.meta-connection { border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-width: 0; }
+.meta-connection h4 { margin: 0 0 8px; }
+.meta-connection p { overflow-wrap: anywhere; }
+.meta-connection input, .meta-connection select { width: 100%; min-width: 0; }
+.meta-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }

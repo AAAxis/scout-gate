@@ -758,3 +758,7 @@ transparent surface buttons: global button ink is intended for accent fills.
 ## Automation AI editor verification
 
 `node scripts/verify-automation-ai.mjs` renders the real modal with complete app CSS and mocked auth/native calls, blocking non-local requests. Set `PLAYWRIGHT_MODULE` to an installed playwright-core module if needed. Evidence defaults to `/tmp/scout-automation-ai`. It checks light/dark at 1100/600px, proposal/apply/undo, explicit Save, dirty-close, API error, stop-waiting and stale draft rejection. Never use billable inference for this fixture. AI edits merge only name/description/steps/variables; parameters, schedule and other metadata remain unchanged. Meta is not part of this implementation.
+
+## Desktop Meta setup verification
+
+`node scripts/verify-meta-desktop.mjs` renders the actual Passwords connection panel with full CSS, mocked native/auth and blocked nonlocal traffic. Set `PLAYWRIGHT_MODULE` if needed. Evidence: `/tmp/scout-meta`. Tests cover page selection/connect/remove, explicit remove confirmation, cancel clearing, pending scope switch, logout, save-first, role/plan gates and 401/403/404 failure closure in light/dark at 1100/600px. No real linking. `/api/meta` is the only bearer Meta route; both org and agent headers are fixed for the mounted editor. Tokens are transient masked input, never profile fields, URLs, or logs. This is manual Meta-app token setup, not OAuth; no workspace posting switch is exposed.
