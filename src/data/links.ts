@@ -16,6 +16,7 @@ export const SUPPORT_EMAIL = 'info@chatkit.cc';
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
 
 export const SITE_LINKS = {
+  agentConnections: (agentId: string) => `/dashboard#agents/${encodeURIComponent(agentId)}`,
   docs: '/how-it-works',
   pricing: '/#pricing',
   // The API reference on the website. The launcher used to carry its own API
