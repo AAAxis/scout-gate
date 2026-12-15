@@ -19,7 +19,7 @@ const OWN_TABS: Record<string, TabId> = {
 const OWN_SETTINGS: Record<string, 'hardware' | 'proxies'> = {phones: 'hardware', proxies: 'proxies'};
 
 /** The chat to show in New chat, null for an empty one. `at` makes a second click on the same one count. */
-export type ChatRequest = {id: string | null; at: number};
+export type ChatRequest = {id: string | null; at: number; context?: "new-automation"};
 
 export function WebTabs({activeTab, chat, onTab, onChat, onSettings}: {
   activeTab: TabId;
@@ -63,14 +63,16 @@ export function WebTabs({activeTab, chat, onTab, onChat, onSettings}: {
     return () => view.removeEventListener('dom-ready', started);
   }, [mounted]);
 
+  const contextSent = useRef(-1);
   const open = useCallback(async () => {
     if (!page || !ready || !orgId) return;
     const token = (await supabase?.auth.getSession())?.data.session?.access_token;
     const out = token && native?.openWebTab ?
-      await native.openWebTab({token, tab: page, chat: chatRef.current, user: userId, org: orgId}) :
+      await native.openWebTab({token, tab: page, chat: chatRef.current, context: page === "scrapers" && contextSent.current !== chat.at ? chat.context : undefined, user: userId, org: orgId}) :
       {ok: false as const, error: 'Sign in first.'};
+    if (out.ok && page === "scrapers") contextSent.current = chat.at;
     setState({loading: false, error: out.ok ? null : out.error});
-  }, [page, ready, orgId, userId]);
+  }, [page, ready, orgId, userId, chat.at, chat.context]);
 
   useEffect(() => {
     void open();

@@ -8,7 +8,7 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: 236px 1fr;
+  grid-template-columns: var(--sidebar-width, 236px) minmax(0, 1fr);
   height: 100vh;
   transition: grid-template-columns 0.16s var(--ease);
 }
@@ -366,3 +366,7 @@ nav button.active svg {
   margin: 0;
   padding: 4px 12px 0;
 }
+
+.pane-resize-sidebar { position: fixed; top: 0; bottom: 0; left: var(--sidebar-width, 236px); width: 12px; transform: translateX(-50%); z-index: 100; border-left: 1px solid transparent; }
+.pane-resize-sidebar:hover, .pane-resize-sidebar:focus-visible { border-color: var(--ink); outline: none; }
+@media (max-width: 850px) { .pane-resize-sidebar { display: none; } }
