@@ -12,6 +12,8 @@
 const {app, session, shell, systemPreferences} = require('electron');
 
 const PARTITION = 'persist:scout-web';
+// Paid GitHub management lives in the shared Extensions ('integrations') page;
+// entitlement checks and upgrade/disconnect controls remain server-owned.
 // 'inbox' is opened from the website's Extensions page; older links still name it.
 const TABS = new Set(['scrapers', 'inbox', 'integrations', 'apps']);
 const PROD = 'https://www.scoutweb.one';

@@ -20,6 +20,11 @@ describe('the website tabs', () => {
     expect(hashFor('inbox', CHAT)).toBe('#inbox');
     expect(hashFor('scrapers', "x';alert(1)//")).toBe('#scrapers');
   });
+  it('opens the shared Extensions page for paid GitHub management and keeps its OAuth return inside the dashboard', () => {
+    expect(hashFor('integrations', null)).toBe('#integrations');
+    expect(decide('https://www.scoutweb.one/dashboard?github=connected#integrations')).toBe('stay');
+    expect(decide('https://github.com/login/oauth/authorize')).toBe('outside');
+  });
   it('keeps Telegram links out of the app', () => {
     expect(decide('https://t.me/scoutweb_bot?start=abc')).toBe('outside');
   });
