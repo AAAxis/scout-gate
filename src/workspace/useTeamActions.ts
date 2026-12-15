@@ -12,7 +12,7 @@
 import {useCallback, useState} from 'react';
 import * as db from '../db';
 import {describeDbError} from '../db/errors';
-import {SITE_URL} from '../lib/auth';
+import {invitationAcceptanceUrl} from '../lib/invitationLinks';
 import {linkStillWorthShowing, sendInviteEmail} from '../lib/inviteEmail';
 import type {InviteEmailResult} from '../lib/inviteEmail';
 import type {WorkspaceCore} from './core';
@@ -25,7 +25,7 @@ export type TeamActions = ReturnType<typeof useTeamActions>;
 // yet -- and once they have joined, the launcher finds the membership on its
 // next sign-in with no deep link involved.
 export function inviteUrl(token: string): string {
-  return `${SITE_URL}/join/${encodeURIComponent(token)}`;
+  return invitationAcceptanceUrl(token);
 }
 
 export function useTeamActions({data, toast}: WorkspaceCore) {
