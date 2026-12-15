@@ -8,6 +8,15 @@ const API_CHANNELS = new Set(
     apiRoutes.map((route) => route.channel).filter(Boolean));
 
 contextBridge.exposeInMainWorld('scoutNative', {
+  outreachAttestSearch: (jobId) => ipcRenderer.invoke('scout:outreach-attest-search', {jobId}),
+  outreachPair: (keyId, folderIds) => ipcRenderer.invoke('scout:outreach-pair', {keyId, folderIds}),
+  outreachConfirm: () => ipcRenderer.invoke('scout:outreach-confirm'),
+  onOutreachResolve: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:outreach-resolve', listener);
+    return () => ipcRenderer.removeListener('scout:outreach-resolve', listener);
+  },
+  sendOutreachResolve: (requestId, result, error) => ipcRenderer.send('scout:outreach-resolved', {requestId, result, error}),
   setNotificationScope: (scope) => ipcRenderer.invoke('scout:notification-scope', scope),
   showDesktopNotification: (payload) => ipcRenderer.invoke('scout:notification-show', payload),
   onDesktopNotificationClick: (callback) => {

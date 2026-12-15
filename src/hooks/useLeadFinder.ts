@@ -26,6 +26,7 @@ import {openProfileSession} from '../lib/profileSession';
 import {NETWORK_LABEL, pickLeadProfile} from '../lib/leadProfiles';
 import {native} from '../native';
 import type {LeadSearchPost} from '../native';
+import {outreachNative} from '../outreach/native';
 import {useOrg} from '../org';
 import {canFindLeads} from '../plans';
 import type {WorkspaceValue} from '../workspace/WorkspaceProvider';
@@ -218,6 +219,8 @@ export function useLeadFinder(workspace: WorkspaceValue) {
       }
       const found = await db.leadJobs.insertLeads(
           activeOrgId, result.posts.map((post) => toLead(job, network, post)));
+      // Main's receipt contains actual search outputs, never renderer-selected targets.
+      await outreachNative?.outreachAttestSearch?.(job.id).catch(() => undefined);
       await db.leadJobs.finish(activeOrgId, job.id, {status: 'done', found});
     }
 

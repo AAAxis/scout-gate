@@ -64,6 +64,7 @@ import {isPlanKey, PLANS, showsPlanPicker} from './plans';
 import {TRASH_FOLDER_ID} from './lib/trash';
 import {useApiKeys, useIntegrations} from './hooks/useApiKeys';
 import {useAutomationBridge} from './hooks/useAutomationBridge';
+import {useOutreachResolver} from './outreach/useOutreachResolver';
 import {useLeadFinder} from './hooks/useLeadFinder';
 import {usePhoneTickets} from './hooks/usePhoneTickets';
 import {reportDesktopSignedOut, useDesktopHeartbeat} from './hooks/useDesktopHeartbeat';
@@ -215,6 +216,7 @@ export function App() {
   useAutomationBridge(workspace);
   // Runs the lead searches scoutweb.one queues for this workspace.
   useLeadFinder(workspace);
+  useOutreachResolver();
   // Reports this computer to scoutweb.one's device list while signed in.
   useDesktopHeartbeat();
   usePhoneTickets();
