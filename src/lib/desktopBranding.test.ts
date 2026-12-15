@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import path from 'node:path';
 const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 describe('desktop branding preserves installed identity', () => {
   it('changes the product name without changing update or protocol identity', () => {
@@ -26,4 +28,33 @@ describe('desktop branding preserves installed identity', () => {
       expect(read(file)).not.toContain('Scout Web');
     }
   });
+});
+
+// Execute the actual pre-module storage bootstrap against strict Electron/fs stubs.
+describe('rename storage bootstrap', () => {
+  for (const scenario of ['fresh', 'existing', 'migrate', 'locked'] as const) {
+    it(`preserves the storage identity for ${scenario} installs`, () => {
+      const root = '/app-data';
+      const legacy = path.join(root, 'Scout Web');
+      const prior = path.join(root, 'Monti Gate');
+      const dirs = new Set(scenario === 'existing' ? [legacy] : scenario === 'fresh' ? [] : [prior]);
+      const calls: string[] = [];
+      let pinned = '';
+      const fs = {
+        existsSync: (p: string) => dirs.has(p),
+        renameSync: (a: string, b: string) => { if (scenario === 'locked') throw new Error('locked'); dirs.delete(a); dirs.add(b); },
+        mkdirSync: (p: string) => { dirs.add(p); calls.push('mkdir'); },
+      };
+      const app = {
+        getPath: (key: string) => { expect(key).toBe('appData'); return root; },
+        setPath: (key: string, p: string) => { expect(key).toBe('userData'); expect(dirs.has(p)).toBe(true); pinned = p; calls.push('pin'); },
+        setName: (name: string) => { expect(name).toBe('Scout Desktop'); calls.push('name'); },
+      };
+      const main = read('electron/main.cjs');
+      runInNewContext(main.slice(main.indexOf("const APP_NAME ="), main.indexOf("const appMenu =")), {app, fs, path});
+      expect(pinned).toBe(scenario === 'locked' ? prior : legacy);
+      expect(calls).toEqual(['mkdir', 'pin', 'name']);
+      expect(main.indexOf('app.requestSingleInstanceLock()')).toBeGreaterThan(main.indexOf("app.setPath('userData'"));
+    });
+  }
 });

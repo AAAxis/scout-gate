@@ -63,6 +63,7 @@ try {
   // app.getPath('appData') unavailable this early -- fall back to the new name.
 }
 // Pin storage before changing the display name: preserve sessions, profiles and locks.
+fs.mkdirSync(path.join(app.getPath('appData'), resolvedAppName), {recursive: true});
 app.setPath('userData', path.join(app.getPath('appData'), resolvedAppName));
 app.setName('Scout Desktop');
 
