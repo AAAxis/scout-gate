@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
   environmentApi: (payload) => ipcRenderer.invoke('scout:environment-api', payload),
   runnerApi: (payload) => ipcRenderer.invoke('scout:runner-api', payload),
   appsApi: (payload) => ipcRenderer.invoke('scout:apps-api', payload),
+  editAutomationWithAi: (payload) => ipcRenderer.invoke('scout:automation-edit-ai', payload),
   createAutomationWithAi: (payload) => ipcRenderer.invoke('scout:automation-create-ai', payload),
   deleteChat: (payload) => ipcRenderer.invoke('scout:chat-delete', payload),
   openPhoneTunnel: (phoneId, url) => ipcRenderer.invoke('scout:phone-tunnel-open', {phoneId, url}),

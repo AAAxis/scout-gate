@@ -2,10 +2,9 @@ import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 describe('agent creation and import use the existing X instead of duplicate Cancel', () => {
-  it('shows the profile Cancel action only when editing a saved agent', () => {
+  it('uses X for both new and saved agents without a duplicate Cancel', () => {
     const profile = source('../components/modals/ProfileModal.tsx');
-    expect(profile.match(/>Cancel<\/button>/g)).toHaveLength(1);
-    expect(profile).toContain('{draft.saved && <button className="ghost" type="button" onClick={onClose}>Cancel</button>}');
+    expect(profile).not.toMatch(/>Cancel<\/button>/);
     expect(profile).toContain("{draft.saved ? 'Save changes' : 'Create agent'}");
     expect(profile).toContain('onClose={onClose}');
     expect(profile).toContain('onCancel={() => setPendingTimezone(null)}');

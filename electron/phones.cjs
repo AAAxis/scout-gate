@@ -50,6 +50,22 @@ async function createAutomation({token, text}) {
   return siteApi('/api/automations/create', {method: 'POST', token, body: {text: String(text || '')}, timeout: 200000});
 }
 
+// Existing edit service; never accepts a caller-selected URL or arbitrary method.
+async function editAutomation({method = 'GET', token, orgId, body}) {
+  if (!['GET', 'POST'].includes(method) || typeof token !== 'string' || !token ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(orgId))) {
+    return {ok: false, status: 400, body: {message: 'Invalid AI edit request.'}};
+  }
+  if (method === 'POST' && (!body || typeof body.text !== 'string' || body.text.trim().length < 4 ||
+      body.text.length > 4000 || !['deepseek', 'gpt', 'kimi'].includes(body.model) ||
+      !body.automation || !Array.isArray(body.automation.steps) || JSON.stringify(body).length > 120000)) {
+    return {ok: false, status: 400, body: {message: 'Invalid AI edit request.'}};
+  }
+  return siteApi('/api/automations/edit', {method, token, orgId,
+    body: method === 'POST' ? {text: body.text, model: body.model, automation: body.automation, inputs: body.inputs} : undefined,
+    timeout: 300000});
+}
+
 // Deletes a chat the person started, with its pages and pictures.
 async function deleteChat({id, token}) {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(id))) {
@@ -181,4 +197,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {environmentApi, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {editAutomation, environmentApi, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};

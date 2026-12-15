@@ -754,3 +754,7 @@ failed phone inventory. Initialize the theme in HTML to avoid mid-transition col
 measurements. Check screenshots as well as assertions; do not restart the installed
 app when the task explicitly forbids it. Keep foreground/background token pairs on
 transparent surface buttons: global button ink is intended for accent fills.
+
+## Automation AI editor verification
+
+`node scripts/verify-automation-ai.mjs` renders the real modal with complete app CSS and mocked auth/native calls, blocking non-local requests. Set `PLAYWRIGHT_MODULE` to an installed playwright-core module if needed. Evidence defaults to `/tmp/scout-automation-ai`. It checks light/dark at 1100/600px, proposal/apply/undo, explicit Save, dirty-close, API error, stop-waiting and stale draft rejection. Never use billable inference for this fixture. AI edits merge only name/description/steps/variables; parameters, schedule and other metadata remain unchanged. Meta is not part of this implementation.

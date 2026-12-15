@@ -4894,6 +4894,11 @@ ipcMain.handle('scout:environment-api', (event, payload) => {
   return phones.environmentApi(payload || {});
 });
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
+ipcMain.handle('scout:automation-edit-ai', (event, payload) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) return {ok: false, status: 403, body: {}};
+  return phones.editAutomation(payload || {});
+});
 ipcMain.handle('scout:automation-create-ai', async (_event, payload) => phones.createAutomation(payload || {}));
 ipcMain.handle('scout:chat-delete', async (_event, payload) => phones.deleteChat(payload || {}));
 ipcMain.handle('scout:phone-tunnel-open', async (_event, {phoneId, url}) => phones.openTunnel(phoneId, url));
