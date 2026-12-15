@@ -23,7 +23,7 @@ test('domain input rejects service hosts, IP addresses and URL tricks', () => {
 test('enter domain gives DNS instructions without routing or issuing SSL', async () => {
   const f = fixture(), out = await f.manager.connect('bakery', 'mybakery.com');
   assert.equal(out.status, 'proof');
-  assert.equal(out.records[0].name, '_scout-apps');
+  assert.equal(out.records[0].name, '_scout-apps.mybakery.com');
   assert.equal(out.records[1].type, 'A');
   assert.equal(out.records[1].value, '203.0.113.5');
   assert.equal(f.manager.owner('mybakery.com'), undefined);
@@ -35,7 +35,7 @@ test('ownership and DNS are both required; certificate verification completes se
   f.point(); assert.equal((await f.manager.check('bakery')).status, 'proof'); assert.equal(f.issued, 0);
   f.prove(); const out = await f.manager.check('bakery');
   assert.equal(out.status, 'connected'); assert.equal(f.issued, 1);
-  assert.equal(out.records[1].type, 'CNAME'); assert.equal(out.records[1].value, 'bakery.apps.scoutweb.one');
+  assert.equal(out.records[1].type, 'A'); assert.equal(out.records[1].name, 'www.mybakery.com'); assert.equal(out.records[1].value, '203.0.113.5');
   assert.equal(f.manager.owner('www.mybakery.com'), 'bakery');
   await f.manager.check('bakery'); assert.equal(f.issued, 1);
   await f.manager.remove('bakery'); assert.equal(f.manager.owner('www.mybakery.com'), undefined);
@@ -71,4 +71,13 @@ test('offline apps and unrecognized names cannot connect; active domain must be 
   await assert.rejects(f.manager.connect('bakery', 'anotherbakery.com'), { code: 'HAS_DOMAIN' });
   f.apps.bakery.off = true; assert.equal(f.manager.owner('mybakery.com'), undefined);
   await f.manager.remove('bakery'); assert.equal(f.apps.bakery.customDomain, undefined);
+});
+
+test('country-code and delegated zones use unambiguous absolute record names', async () => {
+  for (const domain of ['bakery.com.es', 'shop.bakery.co.uk', 'bakery.com']) {
+    const f = fixture(), out = await f.manager.connect('bakery', domain);
+    assert.equal(out.records[0].name, `_scout-apps.${domain}`);
+    assert.equal(out.records[1].name, domain);
+    assert.equal(out.records[1].type, 'A');
+  }
 });

@@ -18,13 +18,6 @@ export function cleanDomain(raw, reserved = []) {
   return blocked.some((x) => x && (host === x || host.endsWith(`.${x}`))) ? '' : host;
 }
 
-// DNS panels want the label inside the zone, including common country-code zones.
-function recordName(domain) {
-  const labels = domain.split('.');
-  const own = labels.length > 2 && labels.at(-1).length === 2 && /^(co|com|org|net|ac|gov|edu|gen|or|ne|muni|k12|idf)$/.test(labels.at(-2)) ? 3 : 2;
-  return labels.slice(0, -own).join('.') || '@';
-}
-
 // Connect only to our own Caddy. SNI triggers its existing, restricted on-demand TLS;
 // normal CA and hostname verification must succeed before the UI says HTTPS is ready.
 export function provisionTLS(domain) {
@@ -64,11 +57,10 @@ export function domainManager({ apps, save, base, old, lookup = addresses, txt =
         if (other !== app && other.customDomain?.domain === d.domain && other.customDomain.verified) delete other.customDomain;
       }
     }
-    const label = recordName(d.domain);
     d.verified = proved; d.pointsHere = pointsHere;
     d.records = [
-      { type: 'TXT', name: label === '@' ? '_scout-apps' : `_scout-apps.${label}`, value: proof, ok: proved },
-      ...(label === '@' ? expected.v4.map((ip) => ({ type: 'A', name: '@', value: ip, ok: pointsHere })) : [{ type: 'CNAME', name: label, value: `${name}.${base}`, ok: pointsHere }]),
+      { type: 'TXT', name: `_scout-apps.${d.domain}`, value: proof, ok: proved },
+      ...expected.v4.map((ip) => ({ type: 'A', name: d.domain, value: ip, ok: pointsHere })),
     ];
     if (!proved || !pointsHere) d.tlsReady = false;
     await save(); // authorize the ask endpoint before triggering the TLS handshake
