@@ -49,7 +49,6 @@ import type {TeamView} from './settings/sections/TeamSection';
 import type {SettingsSectionId} from './settings/SettingsDialog';
 import {describeStartup} from './lib/startup';
 import {LoadingState} from './components/ui/LoadingState';
-import {RefreshButton} from './components/ui/RefreshButton';
 import {PROFILE_INTRO_STEPS} from './data/profileIntro';
 import {DEFAULT_FOLDER_ICON} from './data/folderIcons';
 import {DEFAULT_PROFILE_COLOR, normalizeProfileColor} from './lib/profileColors';
@@ -1057,17 +1056,8 @@ export function App() {
       case 'profiles':
         return (
           <>
-            {/* Flat, the same silhouette the toolbar's filters and Columns take
-              * -- see the .filter-trigger note in styles.css. Three bordered
-              * buttons side by side made Refresh, Import and Add profile read as
-              * equal offers, when only the last is the thing you came here to
-              * do. The border is the hierarchy.
-              *
-              * Refresh first, and here rather than in the table toolbar: it acts
-              * on the whole workspace -- proxies, hand-offs and the plan as well
-              * as this table -- so it belongs beside the other header actions
-              * and not among controls that only narrow the rows below. */}
-            <RefreshButton />
+            {/* Keep Import visually secondary to Add agent. Workspace data
+              * continues to synchronize automatically without a header refresh action. */}
             <button className="filter-trigger" onClick={() => editors.setImportOpen(true)}>
               <span className="filter-trigger-label"><Upload size={16} strokeWidth={1.9} /> Import</span>
             </button>

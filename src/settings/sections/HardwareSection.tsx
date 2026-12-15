@@ -11,6 +11,7 @@
 // with the same 5-minute ticket as the tunnel.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Circle, Copy, Plug, Plus, Server, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
+import {hardwareSummary} from '../../lib/hardwareSummary';
 import {CloudMachine, useCloudMachine} from './CloudMachine';
 import {native} from '../../native';
 import {phonesApi as api} from '../../lib/phonesApi';
@@ -85,6 +86,7 @@ export function HardwareSection() {
   const machine = useCloudMachine();
   const [phones, setPhones] = useState<Phone[] | null>(null);
   const [limit, setLimit] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // The open card: 'machine', a phone's id, or none (the grid).
   const [selected, setSelected] = useState<string | null>(null);
   const [tunnels, setTunnels] = useState<Record<string, number>>({});
@@ -95,15 +97,18 @@ export function HardwareSection() {
   const [android, setAndroid] = useState('13');
 
   const load = useCallback(async () => {
-    const res = await api('GET');
-    if (!res.ok) {
-      setError(res.body?.message || 'Could not load your hardware.');
-      setPhones((list) => list ?? []);
-      return;
+    try {
+      const res = await api('GET');
+      const out = res.body;
+      if (!res.ok) throw new Error(out?.message || 'Could not load your hardware.');
+      if (!Array.isArray(out.phones) || !Number.isFinite(out.limit)) throw new Error('Could not load your hardware.');
+      setPhones(out.phones);
+      setLimit(out.limit);
+      setLoadError(null);
+    } catch (cause) {
+      // Retain cached cards, but never treat an unavailable inventory as empty.
+      setLoadError(cause instanceof Error ? cause.message : 'Could not load your hardware.');
     }
-    setError(null);
-    setPhones(res.body.phones);
-    setLimit(res.body.limit);
   }, []);
 
   useEffect(() => {
@@ -160,13 +165,13 @@ export function HardwareSection() {
     void screen.input({tap: [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height]});
   };
 
-  const full = phones !== null && phones.length >= limit;
-  const newButton = limit > 0 && (
+  const {summary, canAddPhone} = hardwareSummary(phones?.length ?? null, limit, loadError !== null);
+  const newButton = canAddPhone && (
     <span className="hardware-new">
       <select aria-label="Android version" onChange={(event) => setAndroid(event.target.value)} value={android}>
         {['13', '12', '11'].map((version) => <option key={version} value={version}>Android {version}</option>)}
       </select>
-      <button className="primary" disabled={busy === 'new' || full} onClick={() => void create()} type="button">
+      <button className="primary" disabled={busy === 'new'} onClick={() => void create()} type="button">
         <Plus size={14} /> {busy === 'new' ? 'Adding…' : 'Add hardware'}
       </button>
     </span>
@@ -176,8 +181,7 @@ export function HardwareSection() {
     return (
       <section className="hardware">
         <div className="hardware-head">
-          {/* The cloud machine counts too: every plan has one. */}
-          <span>{phones === null ? '…' : `${phones.length + 1} of ${limit + 1}`} hardware on your plan</span>
+          <span>{summary}</span>
           {newButton}
         </div>
         <div className="hardware-grid">
@@ -201,7 +205,7 @@ export function HardwareSection() {
             </button>
           ))}
         </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {(loadError || error) && <p className="form-error" role="alert">{loadError || error}</p>}
       </section>
     );
   }
@@ -211,7 +215,7 @@ export function HardwareSection() {
       <button className="ghost hardware-back" onClick={() => setSelected(null)} type="button">
         <ArrowLeft size={15} /> All hardware
       </button>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {(loadError || error) && <p className="form-error" role="alert">{loadError || error}</p>}
       {selected === 'machine' && <CloudMachine machine={machine} />}
       {phone && (
         <div className="phones-stage">

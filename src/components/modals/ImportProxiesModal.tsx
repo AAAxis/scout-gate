@@ -322,7 +322,6 @@ export function ImportProxiesModal({folderId, onClose}: {
           }
           actions={
             <>
-              {step === 'source' && <button className="ghost" onClick={onClose}>Cancel</button>}
               {step === 'review' && (
                 <>
                   <button className="ghost" onClick={() => setStep('source')}>

@@ -471,7 +471,7 @@ export function ProfileModal({
                     <Trash2 size={16} /> Delete
                   </button>
                 )}
-                <button className="ghost" type="button" onClick={onClose}>Cancel</button>
+                {draft.saved && <button className="ghost" type="button" onClick={onClose}>Cancel</button>}
                 <BusyButton
                   busy={isPending('save-profile')}
                   busyLabel="Saving…"

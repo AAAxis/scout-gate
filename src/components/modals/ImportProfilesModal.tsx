@@ -445,9 +445,6 @@ export function ImportProfilesModal({onClose}: {onClose: () => void}) {
                   </BusyButton>
                 </>
               )}
-              {step === 'source' && (
-                <button className="ghost" onClick={onClose}>Cancel</button>
-              )}
             </>
           }
         />
