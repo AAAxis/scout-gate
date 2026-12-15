@@ -743,3 +743,14 @@ back into Hardware or remove the underlying job APIs. Linux setup uses the fixed
 failed status reads clear setup authority and POST is never automatically retried.
 No environment is deployed merely by opening Hardware. Keep phone quota/inventory
 failure guards and worker owner/admin controls intact.
+
+Hardware CSS changes require rendered verification, not just source tests/build:
+`node scripts/verify-hardware-visual.mjs` runs real components/full styles in isolated
+Chrome with backend/native mocks, blocks non-fixture traffic, and writes screenshots
+and dimensions/contrast measurements to `/tmp/scout-hardware-visual`. Set
+`PLAYWRIGHT_MODULE` to an existing playwright-core module if not locally installed.
+The matrix covers both themes, desktop/narrow widths, and populated/empty/disabled/
+failed phone inventory. Initialize the theme in HTML to avoid mid-transition color
+measurements. Check screenshots as well as assertions; do not restart the installed
+app when the task explicitly forbids it. Keep foreground/background token pairs on
+transparent surface buttons: global button ink is intended for accent fills.
