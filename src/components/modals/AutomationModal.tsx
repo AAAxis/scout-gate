@@ -394,7 +394,7 @@ export function AutomationModal({
     onClose();
   }
 
-  // Every way out of this dialog -- the X, the backdrop and Cancel -- goes
+  // Every way out of this dialog -- the X and the backdrop -- goes
   // through here, which is the point: an editor this tall is easy to dismiss by
   // accident, and a mis-click on the backdrop used to throw away a step tree
   // with no way back. Clean drafts still close instantly; nobody should have to
@@ -492,15 +492,14 @@ export function AutomationModal({
               )}
               {/* Grouped away from Run so the destructive one is not adjacent to
                   the one people reach for. Delete only for an automation that
-                  exists: there is nothing to delete about a draft, and Cancel
-                  already discards one. */}
+                  exists: there is nothing to delete about a draft; the close
+                  control already offers to discard unsaved changes. */}
               <div className="editor-head-actions-end">
                 {onDelete && exists && (
                   <button type="button" className="ghost danger" onClick={onDelete}>
                     <Trash2 size={16} /> Delete
                   </button>
                 )}
-                <button type="button" className="ghost" onClick={requestClose}>Cancel</button>
                 <BusyButton
                   busy={saving}
                   busyLabel="Saving"
