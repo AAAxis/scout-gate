@@ -116,7 +116,7 @@ asdb -d template1 -c "do \$\$ declare f regprocedure; begin for f in select oid:
 
 # ---- The manager and the image every app runs in
 install -d -m 755 /opt/scout-apps
-cp manager.mjs console.mjs rows.mjs sql.mjs door.mjs package.json /opt/scout-apps/
+cp manager.mjs domains.mjs console.mjs rows.mjs sql.mjs door.mjs package.json /opt/scout-apps/
 cp scoutctl /usr/local/bin/scoutctl; chmod 755 /usr/local/bin/scoutctl
 rm -rf /opt/scout-apps/runtime; cp -r runtime /opt/scout-apps/runtime
 (cd /opt/scout-apps && npm install --omit=dev --no-audit --no-fund --silent)

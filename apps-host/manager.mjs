@@ -6,6 +6,7 @@ import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from
 import http from "node:http";
 import { promisify } from "node:util";
 import pg from "pg";
+import { domainManager, DomainProblem } from "./domains.mjs";
 import { consolePage } from "./console.mjs";
 import { addRows, readRows, RowProblem, tables } from "./rows.mjs";
 import { AS_TEXT, runSql, SqlProblem } from "./sql.mjs";
@@ -29,6 +30,7 @@ const save = () => (saving = saving.catch(() => {}).then(async () => {
   await writeFile(`${HOME}/apps.new`, JSON.stringify(apps, null, 1), { mode: 0o600 });
   await rename(`${HOME}/apps.new`, `${HOME}/apps.json`);
 }));
+const domains = domainManager({ apps, save, base: BASE, old: OLD });
 const live = new Map(); // name -> { awake, waking, open, seen }
 const now = (name) => live.get(name) ?? live.set(name, { awake: false, waking: null, open: 0, seen: Date.now() }).get(name);
 
@@ -365,7 +367,7 @@ function google(req, res, name, host, url) {
 const server = http.createServer(async (req, res) => {
   try {
     const host = (req.headers.host ?? "").toLowerCase(), base = [BASE, OLD].find((b) => b && host.endsWith(`.${b}`));
-    const name = base ? host.slice(0, -base.length - 1) : "";
+    const name = base ? host.slice(0, -base.length - 1) : domains.owner(host) ?? "";
     if (name === "api") return await api(req, res);
     if (base && base !== BASE) return res.writeHead(308, { location: `https://${name}.${BASE}${req.url}`, "cache-control": "no-store" }).end();
     if (name === "console") return await consolePage(req, res, { apps, asOwner, base: BASE, may: mayOpen });
@@ -424,7 +426,7 @@ server.listen(8080, "127.0.0.1");
 http.createServer((req, res) => {
   const d = new URL(req.url, "http://x").searchParams.get("domain") ?? "", base = [BASE, OLD].find((b) => b && d.endsWith(`.${b}`));
   const name = base && d.slice(0, -base.length - 1);
-  res.writeHead(base && (name === "console" || name === "db" || (KEY && name === "api") || Object.hasOwn(apps, name)) ? 200 : 404).end();
+  res.writeHead((base && (name === "console" || name === "db" || (KEY && name === "api") || Object.hasOwn(apps, name))) || domains.owner(d) ? 200 : 404).end();
 }).listen(8081, "127.0.0.1");
 
 /** A link, good once and for an hour, that makes the person who opens it the app's owner. */
@@ -482,6 +484,12 @@ async function api(req, res) {
     if (!name) return send(404, { error: "NO_APP", room: room() });
     if (b.do === "read") return send(200, { ...about(name), code: await readFile(`${HOME}/src/${name}/app.mjs`, "utf8"), schema: await readFile(`${HOME}/src/${name}/schema.sql`, "utf8") });
     if (b.do === "status") return send(200, about(name));
+    if (b.do === "domain-status") return send(200, domains.status(name));
+    if (["domain-connect", "domain-check", "domain-remove"].includes(b.do)) return await inTurn(async () => {
+      const result = b.do === "domain-connect" ? await domains.connect(name, b.domain)
+        : b.do === "domain-remove" ? await domains.remove(name) : await domains.check(name);
+      return send(200, result);
+    });
     if (b.do === "on" || b.do === "off") { await turn(name, b.do === "off"); return send(200, about(name)); }
     if (b.do === "data") return send(200, { link: dataLink(name) });
     if (b.do === "owner") return send(200, { link: await ownerLink(name) });
@@ -505,6 +513,7 @@ async function api(req, res) {
     }
     send(400, { error: "DO" });
   } catch (e) {
+    if (e instanceof DomainProblem) return send(409, { error: e.code });
     if (e instanceof AppProblem) return send(422, { error: "APP", problem: e.message.slice(0, 4000) });
     if (e instanceof SqlProblem) return send(422, { error: "SQL", problem: e.message.slice(0, 2000) });
     if (e instanceof RowProblem) return send(422, { error: "ROWS", problem: e.message.slice(0, 2000) });

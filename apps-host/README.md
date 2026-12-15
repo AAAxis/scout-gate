@@ -26,6 +26,12 @@ Runs full-stack apps for customers on one server: each gets a sandboxed containe
 - **A new version** first runs on a copy of the data (`deploy` in `manager.mjs`, `runtime/trial.mjs`): every page is opened as a visitor, a member
   and the owner, and every form is sent. Only then does the real app change; if that fails, or the server stops halfway, the old code and data come back.
 
+## Custom domains
+
+Scout Web's Domain settings call `domain-connect`, `domain-check`, `domain-status`, and `domain-remove` with the app's workspace/chat ref. Each app stores one domain in `apps.json`. The user adds the displayed ownership TXT and A/CNAME records. Only a verified domain pointing to this host can route to an app or pass Caddy's certificate check. Once DNS is correct, a local TLS handshake asks Caddy to obtain the certificate automatically; the UI reports connected only after certificate and hostname verification succeed. Caddy renews certificates automatically. Disconnecting immediately removes routing and permission for future issuance. No changes to database schemas or Caddy configuration are needed.
+
+Deploy `domains.mjs` together with the updated `manager.mjs`; keep them in the same directory. Run `node --test domains.test.mjs` before deploying. The first certificate can take longer than the check timeout; checking again completes setup once Caddy has it.
+
 ## Managing it
 
 No SSH is open. Run commands with `az vm run-command`. `scoutctl` on the server: `list`, `create <name> <folder>`, `update` (a folder with `app.mjs` and, for new tables, `change.sql`), `on`, `off`,
