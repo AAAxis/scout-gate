@@ -50,6 +50,29 @@ async function createAutomation({token, text}) {
   return siteApi('/api/automations/create', {method: 'POST', token, body: {text: String(text || '')}, timeout: 200000});
 }
 
+// Only the scoped Meta setup contract: no posting or workspace-wide switch.
+async function metaApi({method = 'GET', token, orgId, agentId, body}) {
+  const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (!['GET', 'POST'].includes(method) || typeof token !== 'string' || !token ||
+      !uuid.test(String(orgId)) || !uuid.test(String(agentId))) {
+    return {ok: false, status: 400, body: {error: 'BAD_REQUEST'}};
+  }
+  let payload;
+  if (method === 'POST') {
+    if (!body || body.agentId !== agentId || !['connect', 'remove'].includes(body.do) ||
+        (body.do === 'connect' && (typeof body.token !== 'string' || !/^[\x21-\x7e]{20,1000}$/.test(body.token) ||
+          (body.pageId !== undefined && (typeof body.pageId !== 'string' || !/^[0-9]{1,100}$/.test(body.pageId)))))) {
+      return {ok: false, status: 400, body: {error: 'BAD_REQUEST'}};
+    }
+    payload = body.do === 'remove' ? {do: 'remove', agentId} :
+      {do: 'connect', agentId, token: body.token, ...(body.pageId ? {pageId: body.pageId} : {})};
+  }
+  const result = await siteApi('/api/meta', {method, token, orgId, agentId, body: payload, redirect: 'error'});
+  // Never surface transport text (or an untrusted response message) that could contain credentials.
+  if (!result.ok) return {ok: false, status: result.status, body: {error: result.body?.error || 'FAILED'}};
+  return result;
+}
+
 // Existing edit service; never accepts a caller-selected URL or arbitrary method.
 async function editAutomation({method = 'GET', token, orgId, body}) {
   if (!['GET', 'POST'].includes(method) || typeof token !== 'string' || !token ||
@@ -96,13 +119,16 @@ async function saveToApp(who, request) {
   return out.body;
 }
 
-async function siteApi(route, {method, token, body, orgId, timeout = 90000}) {
+async function siteApi(route, {method, token, body, orgId, agentId, redirect = 'follow', timeout = 90000}) {
   try {
     const res = await fetch(`${SITE}${route}`, {
       method,
+      credentials: 'omit',
+      redirect,
       headers: {
         'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json',
         ...(orgId ? {'x-scout-org': orgId} : {}),
+        ...(agentId ? {'x-scout-agent': agentId} : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeout),
@@ -197,4 +223,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {editAutomation, environmentApi, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {metaApi, editAutomation, environmentApi, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
