@@ -370,3 +370,6 @@ nav button.active svg {
 .pane-resize-sidebar { position: fixed; top: 0; bottom: 0; left: var(--sidebar-width, 236px); width: 12px; transform: translateX(-50%); z-index: 100; border-left: 1px solid transparent; }
 .pane-resize-sidebar:hover, .pane-resize-sidebar:focus-visible { border-color: var(--ink); outline: none; }
 @media (max-width: 850px) { .pane-resize-sidebar { display: none; } }
+
+/* Suppress immediately, even before the observer cancels an active drag. */
+body:has(.modal-backdrop, [aria-modal="true"], dialog[open]) [data-pane-resize] { visibility: hidden !important; pointer-events: none !important; }
