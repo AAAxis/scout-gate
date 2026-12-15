@@ -3,6 +3,7 @@ import {PaneResize} from "./components/ui/PaneResize";
 // gate in front of both. Everything with real logic behind it lives in
 // workspace/ (data and mutations), hooks/ (effects) or components/.
 import {useEffect, useRef, useState} from 'react';
+import {useDesktopNotifications} from './hooks/useDesktopNotifications';
 import type {ScoutAutomation, ScoutConnector} from './types';
 import {CircleAlert, CircleCheck, Plus, Upload, UserPlus} from 'lucide-react';
 import {CopyButton} from './components/ui/CopyButton';
@@ -181,6 +182,12 @@ export function App() {
     setHistoryView(view);
     setHistoryFor(automation);
   };
+  useDesktopNotifications((automationId) => {
+    const automation = data.state.automations.find((item) => item.id === automationId);
+    if (automation) showHistory(automation);
+    else setActiveTab('automations');
+  });
+  useEffect(() => setHistoryFor(null), [org.userId, org.orgId]);
   // The automation whose delete confirmation is open. Beside automationDraft
   // rather than in useEditors because only the editor raises it -- the card in
   // the grid has no Delete any more.

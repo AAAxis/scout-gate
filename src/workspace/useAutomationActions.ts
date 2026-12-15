@@ -82,7 +82,7 @@ export function useAutomationActions(
             status: notification.status ?? null,
             automation_id: notification.automation_id ?? null,
             run_id: notification.run_id ?? null,
-            created_at: new Date().toISOString(),
+            created_at: run.finished_at || new Date().toISOString(),
             read: false,
           };
           if (orgId) {

@@ -10,7 +10,7 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
+  Bell, CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ShareRequest} from '../components/modals/ShareModal';
@@ -18,6 +18,7 @@ import type {UpdateAction} from '../hooks/useNativeState';
 import type {UpdateState} from '../native';
 import {useOrg} from '../org';
 import {useWorkspace} from '../workspace/WorkspaceProvider';
+import {NotificationsSection} from './sections/NotificationsSection';
 import {AccountSection} from './sections/AccountSection';
 import {AppearanceSection} from './sections/AppearanceSection';
 import {GeneralSection} from './sections/GeneralSection';
@@ -28,7 +29,7 @@ import type {TeamView} from './sections/TeamSection';
 import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general' | 'updates';
+  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general' | 'notifications' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -51,6 +52,7 @@ const SECTIONS: SectionDef[] = [
   // and moved to Automations → Connectors, taking the group with them.
   {id: 'appearance', label: 'Appearance', group: 'App', icon: Palette},
   {id: 'general', label: 'General', group: 'App', icon: SlidersHorizontal},
+  {id: 'notifications', label: 'Notifications', group: 'App', icon: Bell},
   {id: 'updates', label: 'Updates', group: 'App', icon: PackageOpen},
 ];
 
@@ -227,6 +229,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 onOpenIntro={props.onOpenIntro}
               />
             )}
+            {active === 'notifications' && <NotificationsSection key={`${org.userId}:${org.orgId}`} />}
             {active === 'updates' && (
               <UpdatesSection
                 state={props.updateState}

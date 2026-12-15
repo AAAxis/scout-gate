@@ -98,3 +98,13 @@ export async function markRead(ids: string[]): Promise<void> {
     }
   }
 }
+
+// Keyset pages for native delivery, separate from the bell's latest-100 view.
+// The session's cutoff is exclusive: opening/enabling never replays history.
+export async function deliveryPage(orgId: string, since: string, afterId: string) {
+  const {data, error} = await requireClient().from('notifications')
+      .select(COLUMNS).eq('org_id', orgId).gt('created_at', since)
+      .gt('id', afterId).order('id', {ascending: true}).limit(100);
+  raise(error, 'notifications.deliveryPage');
+  return ((data || []) as unknown as NotificationRow[]).map(rowToNotification);
+}

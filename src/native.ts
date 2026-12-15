@@ -313,6 +313,13 @@ export type AiAutomation = {
 };
 
 type ScoutNative = {
+  setNotificationScope: (scope: string | null) => Promise<boolean>;
+  showDesktopNotification: (payload: {
+    scope: string; id: string; title: string; body: string; automationId: string | null;
+  }) => Promise<boolean>;
+  onDesktopNotificationClick: (callback: (event: {
+    scope: string; automationId: string | null;
+  }) => void) => () => void;
   launchProfile(payload: LaunchProfilePayload, extraArgs?: string[]): Promise<{
     ok: boolean;
     pid?: number;

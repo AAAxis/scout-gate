@@ -1208,7 +1208,11 @@ function createWindow() {
   // scout:deep-link-ready. Without the reset, a link arriving during a reload
   // would be sent into a window that is not listening and lost.
   deepLinkReady = false;
+  win.webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
+    if (isMainFrame && win === mainWindow) desktopNotifications.setScope(null);
+  });
   win.on('closed', () => {
+    if (win === mainWindow) desktopNotifications.setScope(null);
     if (mainWindow === win) {
       mainWindow = null;
       deepLinkReady = false;
@@ -1219,6 +1223,7 @@ function createWindow() {
     console.log(`[renderer] ${message} (${sourceId}:${line})`);
   });
   win.webContents.on('render-process-gone', (_event, details) => {
+    if (win === mainWindow) desktopNotifications.setScope(null);
     console.log('[renderer] gone:', JSON.stringify(details));
   });
 
@@ -4345,30 +4350,22 @@ function sendRunEvent(event) {
   }
 }
 
-// A run's outcome, as a desktop notification. Skipped while the window is
-// focused -- the topbar bell already shows it there, and an OS banner on top
-// of the app you are looking at is a knock on a door that is open. Clicking
-// one raises the window, which is the whole thing a banner about a background
-// event is for.
-function raiseOsNotification(title, body) {
-  if (!Notification.isSupported()) {
-    return;
-  }
-  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) {
-    return;
-  }
-  const notification = new Notification({title, body});
-  notification.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) {
-        mainWindow.restore();
-      }
-      mainWindow.show();
-      mainWindow.focus();
-    }
-  });
-  notification.show();
-}
+// Renderer owns auth and the workspace feed. Main holds only a short-lived
+// opaque scope and presentation data, never Supabase credentials.
+const desktopNotifications = require('./desktop-notifications.cjs').createDesktopNotifications({
+  Notification,
+  getWindow: () => mainWindow,
+});
+ipcMain.handle('scout:notification-scope', (event, scope) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) return false;
+  return desktopNotifications.setScope(scope);
+});
+ipcMain.handle('scout:notification-show', (event, payload) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) return false;
+  return desktopNotifications.show(payload);
+});
 
 // ── start-page run tokens ───────────────────────────────────────────────────
 //
@@ -4560,7 +4557,8 @@ ipcMain.handle('scout:start-automation-run', async (_event, payload) => {
         // "Straight to Scout" is the built-in delivery: the bell row and the
         // desktop notification fire whenever the setting says notify, and a
         // connector -- when one is named -- is an additional channel out.
-        raiseOsNotification(title, body);
+        // Native delivery follows the same persisted workspace row as cloud
+        // and other-device runs. No second local banner path.
         const notification = {
           kind: 'automation_run',
           title,

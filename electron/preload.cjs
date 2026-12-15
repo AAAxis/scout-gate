@@ -8,6 +8,13 @@ const API_CHANNELS = new Set(
     apiRoutes.map((route) => route.channel).filter(Boolean));
 
 contextBridge.exposeInMainWorld('scoutNative', {
+  setNotificationScope: (scope) => ipcRenderer.invoke('scout:notification-scope', scope),
+  showDesktopNotification: (payload) => ipcRenderer.invoke('scout:notification-show', payload),
+  onDesktopNotificationClick: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('scout:notification-click', listener);
+    return () => ipcRenderer.removeListener('scout:notification-click', listener);
+  },
   launchProfile: (payload, extraArgs) => ipcRenderer.invoke('scout:launch-profile', payload, extraArgs),
   listApiKeys: (ownerUserId) => ipcRenderer.invoke('scout:list-api-keys', ownerUserId),
   createApiKey: (name, folderScope, meta) =>
