@@ -569,9 +569,7 @@ even on `'always'`; `'failure'` includes `partial`. Both rules live in
 `src/automations/notifyOnFinish.test.ts` through the hand-kept `notify.d.cts`.
 
 **The `notifications` row is written by the renderer, not by main.** Main has
-no Supabase; it composes the notification, raises the OS `Notification` (first
-use in the repo — skipped while the window is focused, `raiseOsNotification`
-in `main.cjs`) and rides the row on the `finished` event;
+no Supabase; it composes the notification and rides the row on the `finished` event;
 `useAutomationRuns`'s `onNotification` callback (wired in
 `useAutomationActions`) inserts it and patches the bell. The bell
 (`InboxBell.tsx`) renders two kinds — handoffs first, then run notifications —
@@ -579,6 +577,20 @@ and tones a notification from its stored `status`, never recomputing the
 verdict. Read state is `notification_reads`, insert-only, one row per
 (notification, user); `markRead` swallows 23505 one id at a time because a
 batched insert fails atomically.
+
+**Desktop banners use the shared notifications feed, not the local runner.**
+`useDesktopNotifications` polls org-scoped rows every 15 seconds while the
+renderer runs; `electron/desktop-notifications.cjs` only presents them. Settings
+→ Notifications is opt-in, per account/workspace/device. Opening/enabling uses
+an exclusive timestamp cutoff, run ids deduplicate delivery, and local rows
+retain `run.finished_at` so delayed flushes do not replay history. Scope changes,
+window close/reload and renderer crashes clear native banners; stale clicks are
+ignored. Main holds no Supabase credentials. Banners are suppressed while focused.
+This is not closed-app push: the launcher window must remain open (minimized is
+fine), network access and OS notification permission are required. No migration
+or realtime publication is required. Session rows are re-scanned in 100-row pages
+to tolerate randomly ordered ids and reconnects; very long/high-volume sessions
+will incur increasing read cost.
 
 **`aiCheck` stores `'yes'`/`'no'` as a string, not a boolean.**
 `evaluateCondition` compares with `String()` on both sides, so a boolean would
