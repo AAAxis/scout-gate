@@ -186,7 +186,7 @@ export function HardwareSection() {
       <section className="hardware">
         <div className="hardware-head"><span>{summary}</span></div>
         <div className="hardware-grid" aria-label="Hardware devices">
-          {orgId && <EnvironmentSetup key={orgId} orgId={orgId} hardware />}
+          {orgId && <EnvironmentSetup key={`environment:${orgId}`} orgId={orgId} hardware />}
           <section className="hardware-card" aria-label="Android phone">
             <span className="hardware-icon"><Smartphone size={20} /></span>
             <h2>Android phone</h2>
@@ -209,7 +209,7 @@ export function HardwareSection() {
               <p className="hardware-caption">Device details come from this app’s native host. App presence does not mean a task is running.</p>
             </div>
           </section>
-          {orgId && <WindowsWorkerCard key={orgId} orgId={orgId} onOpen={() => setSelected('machine')} className="hardware-card" />}
+          {orgId && <WindowsWorkerCard key={`worker:${orgId}`} orgId={orgId} onOpen={() => setSelected('machine')} className="hardware-card" />}
         </div>
         <ConnectedComputers orgId={orgId} />
         {(loadError || error) && <p className="form-error" role="alert">{loadError || error}</p>}

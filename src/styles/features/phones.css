@@ -5,7 +5,7 @@
 .hardware { display: flex; flex-direction: column; gap: 16px; }
 .hardware-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-soft); }
 .hardware-back { align-self: flex-start; }
-.hardware-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.hardware-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; align-items: stretch; gap: 16px; }
 .hardware-card {
   display: flex;
   flex-direction: column;
@@ -13,7 +13,9 @@
   justify-content: space-between;
   gap: 16px;
   height: auto;
-  min-height: 132px;
+  min-height: 260px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -185,9 +187,15 @@
 .hardware-card { min-width: 0; border-radius: 16px; }
 .hardware-card h2, .hardware-title { margin: 0; display: block; font-size: 14px; font-weight: 600; }
 .hardware-detail { display: block; margin: 4px 0 0; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
-.hardware-caption { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--ink-faint); }
+.hardware-caption { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
 .hardware-actions, .hardware-new { display: flex; flex-wrap: wrap; gap: 8px; }
-.hardware-phone { width: 100%; height: auto; white-space: normal; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: left; background: transparent; }
+.hardware-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--ink); width: 100%; height: auto; white-space: normal; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: left; background: transparent; }
 .hardware-phone:hover { background: var(--hover); }
-.hardware-environment { min-height: 220px; justify-content: flex-start; gap: 8px; }
+.hardware-environment { justify-content: flex-start; gap: 8px; }
 @media (max-width: 767px) { .hardware-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Global buttons use accent-ink. Surface controls must override both halves,
+ * including disabled actions, so neither theme inherits white-on-white text. */
+.hardware-card .primary { background: var(--accent); color: var(--accent-ink); }
+.hardware-card .primary:disabled { background: var(--raised); color: var(--ink-soft); border: 1px solid var(--border); opacity: 1; cursor: not-allowed; }
+.hardware-new select { background: var(--raised); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-sm); max-width: 100%; }

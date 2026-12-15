@@ -5,6 +5,16 @@ import {setupAction} from './environmentPresentation';
 import {windowsWorkerStatus} from './windowsWorkerStatus';
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 describe('hardware cards', () => {
+  it('keeps responsive card dimensions uniform and surface buttons legible', () => {
+    const css = source('../styles/features/phones.css');
+    expect(css).toMatch(/\.hardware-grid\s*\{[^}]*grid-auto-rows: 1fr;[^}]*align-items: stretch/s);
+    expect(css).toMatch(/\.hardware-card\s*\{[^}]*min-height: 260px;[^}]*width: 100%;[^}]*box-sizing: border-box/s);
+    expect(css).toMatch(/\.hardware-phone\s*\{[^}]*color: var\(--ink\)/s);
+    expect(css).toMatch(/\.hardware-card \.primary:disabled\s*\{[^}]*background: var\(--raised\);[^}]*color: var\(--ink-soft\);[^}]*opacity: 1/s);
+    const component = source('../settings/sections/HardwareSection.tsx');
+    expect(component).toContain('key={`environment:${orgId}`}');
+    expect(component).toContain('key={`worker:${orgId}`}');
+  });
   it('keeps four persistent cards, native host identity and no task activity block', () => {
     const s = source('../settings/sections/HardwareSection.tsx');
     for (const card of ['<EnvironmentSetup', 'aria-label="Android phone"', 'aria-label="This machine"', '<WindowsWorkerCard']) expect(s).toContain(card);
