@@ -1,3 +1,4 @@
+import {PaneResize} from "./components/ui/PaneResize";
 // The app shell: which tab is showing, which dialog is open, and the startup
 // gate in front of both. Everything with real logic behind it lives in
 // workspace/ (data and mutations), hooks/ (effects) or components/.
@@ -111,13 +112,14 @@ export function App() {
   // src/lib/newSince.ts.
   const arrivals = useNewArrivals(settingsOpen && settingsSection === 'proxies' ? 'proxies' : activeTab);
   // New chat: which chat was asked for here, and which one the page is showing.
+  const [sidebarWidth, setSidebarWidth] = useState(236);
   const [chatRequest, setChatRequest] = useState<ChatRequest>({id: null, at: 0});
   const [openChat, setOpenChat] = useState<string | null>(null);
   const recentChats = useRecentChats(org.orgId, org.userId, openChat);
   // Leaving New chat is when searches and leads have just moved these.
   const figures = useSidebarFigures(org.orgId, `${activeTab}:${openChat}`);
-  const showChat = (id: string | null) => {
-    setChatRequest((last) => ({id, at: last.at + 1}));
+  const showChat = (id: string | null, context?: "new-automation") => {
+    setChatRequest((last) => ({id, at: last.at + 1, context}));
     setOpenChat(id);
     setActiveTab('chat');
   };
@@ -427,7 +429,7 @@ export function App() {
 
 
   return (
-    <main className={railCollapsed ? 'app-shell rail-collapsed' : 'app-shell'}>
+    <main style={{"--sidebar-width": `${sidebarWidth}px`} as React.CSSProperties} className={railCollapsed ? 'app-shell rail-collapsed' : 'app-shell'}>
       <Sidebar
         activeTab={activeTab}
         collapsed={railCollapsed}
@@ -457,6 +459,7 @@ export function App() {
         }}
       />
 
+      {!railCollapsed && <PaneResize label="Resize sidebar and chat" storageKey="scout.sidebar.width" initial={236} min={210} max={w => Math.min(400, w - 600)} onSize={setSidebarWidth} className="pane-resize-sidebar" />}
       <section className="content">
         {/* The website's pages bring their own title bar, but Integrations is
             one view of Extensions and sits under this one. */}
@@ -994,7 +997,7 @@ export function App() {
               exists: false,
             })}
             onRecord={() => setRecordOpen(true)}
-            onCreateWithAi={() => showChat(null)}
+            onCreateWithAi={() => showChat(null, "new-automation")}
             onLoadExample={() => void loadExampleAutomation()}
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}

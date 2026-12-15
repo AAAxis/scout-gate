@@ -36,6 +36,9 @@ import {timezoneMismatch} from '../../lib/proxyGeo';
 import {MAX_PROFILE_TAGS} from '../../lib/tags';
 import {draftFromProfile, profileFromDraft, tagsFromDraft} from '../../drafts';
 import {useAsyncAction} from '../../useAsyncAction';
+import {native} from '../../native';
+import {SITE_URL} from '../../lib/auth';
+import {SITE_LINKS} from '../../data/links';
 import {useOrg} from '../../org';
 import {useWorkspace} from '../../workspace/WorkspaceProvider';
 import type {CellOption} from '../ui/CellControls';
@@ -603,8 +606,14 @@ export function ProfileModal({
                   </p>
                 </InfoHint>
               }
-              title="Credentials"
+              title="Passwords"
             >
+              {draft.saved && <div className="field wide">
+                <button type="button" className="ghost" onClick={() => void native?.openExternal?.(`${SITE_URL}${SITE_LINKS.agentConnections(draft.id)}`)}>
+                  Manage Meta connection
+                </button>
+                <p className="muted">Opens this agent’s Passwords section on the website. Meta accounts belong to this agent; the posting switch is workspace-wide. Connection tokens are kept separately from the plaintext login notes below.</p>
+              </div>}
               {/* Side by side, not one per row: they are one credential in two
                   boxes, and stacked full-width they read as two unrelated
                   settings that happen to be adjacent. */}

@@ -496,7 +496,7 @@ type ScoutNative = {
   onRecorderAction?(callback: (payload: {recordingId: string; action: RecordedAction; jpeg: string | null}) => void): () => void;
   onRecorderEnded?(callback: (payload: {recordingId: string; reason: string}) => void): () => void;
   // The website's pages in the app (electron/webtabs.cjs).
-  openWebTab?(payload: {token: string; tab: string; chat?: string | null; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
+  openWebTab?(payload: {token: string; tab: string; chat?: string | null; context?: "new-automation"; user: string | null; org: string}): Promise<{ok: true} | {ok: false; error: string}>;
   clearWebTabs?(): Promise<void>;
   onWebTab?(callback: (event: {tab?: string; chat?: string | null; signedOut?: boolean; extensionsChanged?: boolean}) => void): () => void;
   // Cloud Android phones (electron/phones.cjs): the website's /api/phones with

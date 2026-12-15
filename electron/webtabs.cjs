@@ -199,14 +199,14 @@ function prepare(win) {
 }
 
 /** Shows one tab as the person signed in to the app, reloading only for another person or workspace. */
-async function open({token, tab, chat, user, org} = {}) {
+async function open({token, tab, chat, user, org, context} = {}) {
   if (!guest || guest.isDestroyed()) return {ok: false, error: 'The page is still starting.'};
   if (!token || !TABS.has(tab)) return {ok: false, error: 'Sign in first.'};
   const key = `${user}:${org}`;
   userId = String(user || '');
   const onDashboard = () => guest && !guest.isDestroyed() && new URL(guest.getURL() || 'about:blank').pathname === '/dashboard';
   if (key === shownFor && onDashboard()) {
-    await show(tab, chat);
+    await show(tab, chat, context);
     return {ok: true};
   }
   shownFor = '';
@@ -221,11 +221,15 @@ async function open({token, tab, chat, user, org} = {}) {
   }
   if (!onDashboard()) return {ok: false, error: 'Couldn’t open your account just now. Try again.'};
   shownFor = key;
-  if (chat) await show(tab, chat);
+  if (chat || context === "new-automation") await show(tab, chat, context);
   return {ok: true};
 }
 
-async function show(tab, chat) {
+async function show(tab, chat, context) {
+  if (tab === "scrapers" && !chat && context === "new-automation") {
+    await guest.executeJavaScript(`sessionStorage.setItem("scout:new-automation", "pending"); dispatchEvent(new Event("scout:new-automation")); undefined`);
+    return;
+  }
   const hash = JSON.stringify(hashFor(tab, chat));
   await guest.executeJavaScript(`if (location.hash !== ${hash}) location.hash = ${hash}; undefined`);
 }
