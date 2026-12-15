@@ -994,7 +994,7 @@ export function App() {
               exists: false,
             })}
             onRecord={() => setRecordOpen(true)}
-            onCreateWithAi={() => setAskAiOpen(true)}
+            onCreateWithAi={() => showChat(null)}
             onLoadExample={() => void loadExampleAutomation()}
             onCreateDemoProfile={() => void createDemoProfile()}
             onEdit={(automation) => setAutomationDraft({automation, exists: true})}

@@ -12,13 +12,10 @@
 // --shadow-xs; no mark, so a grid of automations was a grid of headings; and
 // ragged card feet, because nothing made the description take the slack.
 //
-// What moved rather than changed: the New automation button is in this tab's
-// own toolbar instead of the app Topbar, which is where Extensions puts its Add
-// action and why that tab has no `case` in renderTopActions() at all. One place
-// per action.
+// Create with AI opens a fresh Scout chat; this library manages existing automations.
 import {useEffect, useMemo, useState} from 'react';
 import {
-  Bot, BookOpen, Circle, CircleCheck, CircleSlash, CircleX, Clock, FolderInput, FolderPlus,
+  Bot, BookOpen, CircleCheck, CircleSlash, CircleX, Clock, FolderInput, FolderPlus,
   History, LoaderCircle, Table2, MonitorSmartphone, Pencil, Play, Plus, Rocket, Share2,
   Sparkles, Star, Trash2, TriangleAlert, Undo2, Workflow,
 } from 'lucide-react';
@@ -81,7 +78,7 @@ const RUN_GLYPH: Record<RunStatus, typeof CircleCheck> = {
 
 export function AutomationsTab({
   folderId, onFolderId, onNewFolder, onEditFolder,
-  onEdit, onNew, onRecord, onCreateWithAi, onLoadExample, onCreateDemoProfile, onRun, onHistory, onResults, onShare, onOpenSite,
+  onEdit, onCreateWithAi, onCreateDemoProfile, onRun, onHistory, onResults, onShare, onOpenSite,
   onNewConnector, onEditConnector, newIds,
 }: {
   // '' is All automations and TRASH_FOLDER_ID is Trash; anything else is a
@@ -294,21 +291,8 @@ export function AutomationsTab({
             </button>
           ) : (
             <>
-              <button className="primary" onClick={onNew}>
-                <Plus size={18} /> Create your first automation
-              </button>
-              {/* Inside the !atCap branch with the primary button, and for the
-                  same reason: loading the example is an INSERT, so an org with
-                  no automation slots left must not be offered it only to be
-                  refused by trg_automation_limit after the click. */}
               <button className="ghost" onClick={onCreateWithAi}>
                 <Sparkles size={18} /> Create with AI
-              </button>
-              <button className="ghost" onClick={onRecord}>
-                <Circle size={14} className="record-dot" /> Record one
-              </button>
-              <button className="ghost" onClick={onLoadExample}>
-                <Sparkles size={18} /> Load the example
               </button>
             </>
           )}
@@ -397,32 +381,12 @@ export function AutomationsTab({
               <button
                 className="ghost"
                 disabled={atCap}
-                onClick={onRecord}
-                title={atCap ?
-                  'Your plan doesn\'t include any more automations.' :
-                  'Do it once in an agent and get the steps'}
-              >
-                <Circle size={14} className="record-dot" /> Record
-              </button>
-              <button
-                className="ghost"
-                disabled={atCap}
                 onClick={onCreateWithAi}
                 title={atCap ?
                   'Your plan doesn\'t include any more automations.' :
                   'Say what it should do and get the steps'}
               >
                 <Sparkles size={16} /> Create with AI
-              </button>
-              <button
-                className="ghost"
-                disabled={atCap}
-                onClick={onNew}
-                title={atCap ?
-                  'Your plan doesn\'t include any more automations.' :
-                  'Create an automation'}
-              >
-                <Plus size={16} /> New automation
               </button>
               </>
             )}
@@ -852,22 +816,6 @@ export function AutomationsTab({
           );
         })}
 
-        {/* Last tile rather than a button somewhere else, the pattern the
-          * Extensions grid and the start page's bookmark grid both use: the way
-          * to get another one of these sits where the next one would go. Not
-          * shown while the Pinned filter is on -- a new automation is not
-          * pinned, so it would land outside the list it was added to. */}
-        {view === 'all' && !atCap && !inTrash && (
-          <button className="automation-card extension-add-tile" onClick={onNew} type="button">
-            <span className="extension-add-icon"><Plus size={20} strokeWidth={1.75} /></span>
-            <span className="extension-add-label">New automation</span>
-            <span className="extension-add-hint">
-              {activeFolder ?
-                `A list of steps run against an agent, filed in ${activeFolder.name}` :
-                'A list of steps run against an agent'}
-            </span>
-          </button>
-        )}
       </div>
 
       {/* Four ways to arrive at an empty grid, and they want four different
