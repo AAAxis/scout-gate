@@ -606,7 +606,7 @@ export function ProfileModal({
                   </p>
                 </InfoHint>
               }
-              title="Credentials"
+              title="Passwords"
             >
               {draft.saved && <div className="field wide">
                 <button type="button" className="ghost" onClick={() => void native?.openExternal?.(`${SITE_URL}${SITE_LINKS.agentConnections(draft.id)}`)}>

@@ -8,7 +8,7 @@ describe('agent connection management', () => {
   });
   it('retains access in Credentials without writing OAuth secrets into the draft', () => {
     const source = readFileSync(new URL('../components/modals/ProfileModal.tsx', import.meta.url), 'utf8');
-    expect(source).toMatch(/title="Credentials"[\s\S]*?draft.saved[\s\S]*?SITE_LINKS.agentConnections\(draft.id\)/);
+    expect(source).toMatch(/title="Passwords"[\s\S]*?draft.saved[\s\S]*?SITE_LINKS.agentConnections\(draft.id\)/);
     expect(source).toContain('in plaintext');
     expect(source).toContain('Meta accounts belong to this agent');
   });
