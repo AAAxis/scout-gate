@@ -4888,6 +4888,11 @@ ipcMain.handle('scout:web-tab-clear', async () => {
 });
 ipcMain.handle('scout:phones-api', async (_event, payload) => phones.phonesApi(payload || {}));
 ipcMain.handle('scout:apps-api', async (_event, payload) => phones.appsApi(payload || {}));
+ipcMain.handle('scout:environment-api', (event, payload) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) return {ok: false, status: 403, body: {}};
+  return phones.environmentApi(payload || {});
+});
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
 ipcMain.handle('scout:automation-create-ai', async (_event, payload) => phones.createAutomation(payload || {}));
 ipcMain.handle('scout:chat-delete', async (_event, payload) => phones.deleteChat(payload || {}));

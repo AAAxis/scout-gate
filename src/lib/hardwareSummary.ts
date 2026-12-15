@@ -4,7 +4,7 @@ export function hardwareSummary(count: number | null, limit: number, loadFailed:
     ? (loadFailed ? 'Android phones unavailable' : 'Loading Android phones…')
     : `${count === 0 ? 'No' : count} Android phone${count === 1 ? '' : 's'}${loadFailed ? ' (last known)' : ''}`;
   return {
-    summary: `Cloud machine · ${phones}`,
+    summary: `Linux · ${phones} · This machine · Windows Worker`,
     canAddPhone: count === 0 && !loadFailed && Number.isFinite(limit) && limit > 0,
   };
 }

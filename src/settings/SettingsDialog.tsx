@@ -220,7 +220,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 onOpenSite={props.onOpenSite}
               />
             )}
-            {active === 'hardware' && <HardwareSection />}
+            {active === 'hardware' && <HardwareSection key={org.orgId} />}
             {active === 'proxies' && props.proxies}
             {active === 'appearance' && <AppearanceSection />}
             {active === 'general' && (

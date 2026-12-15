@@ -23,7 +23,7 @@ const OPTIONS: Array<{mode: Mode; title: string; body: string; icon: typeof Clou
 function status(state: State | null): {text: string; dot: string} {
   if (!state) return {text: 'Checking…', dot: ''};
   if (state.mode === 'desktop') return {text: 'Off, using your computer', dot: ''};
-  if (state.runner?.state === 'running') return {text: 'Running', dot: 'ready'};
+  if (state.runner?.state === 'running') return {text: 'Reported running · presence unconfirmed', dot: ''};
   if (state.runner?.state === 'error') return {text: 'Problem', dot: 'error'};
   return {text: 'Starting…', dot: 'booting'};
 }
@@ -81,7 +81,7 @@ export function CloudMachine({machine}: {machine: ReturnType<typeof useCloudMach
   return (
     <section className="cloud-machine">
       <div className="cloud-machine-head">
-        <h2>Cloud machine</h2>
+        <h2>Windows Worker</h2>
         <span><span className={`phone-dot ${now.dot}`} /> {now.text}</span>
       </div>
       <p>Where your lead searches, automations and schedules run.</p>

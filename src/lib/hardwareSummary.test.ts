@@ -13,19 +13,19 @@ for (const count of [null, 0, 1, 3]) {
   }
 }
 test('accurate summaries, cached failures and recovery', () => {
-  assert.equal(hardwareSummary(null, 0, false).summary, 'Cloud machine · Loading Android phones…');
-  assert.equal(hardwareSummary(null, 0, true).summary, 'Cloud machine · Android phones unavailable');
-  assert.equal(hardwareSummary(0, 10, false).summary, 'Cloud machine · No Android phones');
-  assert.equal(hardwareSummary(1, 10, false).summary, 'Cloud machine · 1 Android phone');
-  assert.equal(hardwareSummary(3, 10, false).summary, 'Cloud machine · 3 Android phones');
-  assert.equal(hardwareSummary(1, 10, true).summary, 'Cloud machine · 1 Android phone (last known)');
+  assert.equal(hardwareSummary(null, 0, false).summary, 'Linux · Loading Android phones… · This machine · Windows Worker');
+  assert.equal(hardwareSummary(null, 0, true).summary, 'Linux · Android phones unavailable · This machine · Windows Worker');
+  assert.equal(hardwareSummary(0, 10, false).summary, 'Linux · No Android phones · This machine · Windows Worker');
+  assert.equal(hardwareSummary(1, 10, false).summary, 'Linux · 1 Android phone · This machine · Windows Worker');
+  assert.equal(hardwareSummary(3, 10, false).summary, 'Linux · 3 Android phones · This machine · Windows Worker');
+  assert.equal(hardwareSummary(1, 10, true).summary, 'Linux · 1 Android phone (last known) · This machine · Windows Worker');
   assert.equal(hardwareSummary(0, 10, true).canAddPhone, false);
   assert.equal(hardwareSummary(0, 10, false).canAddPhone, true);
   assert.equal(hardwareSummary(0, NaN, false).canAddPhone, false);
 });
 test('screen guards selector and button together and preserves inventory on failure', () => {
   const source = readFileSync(new URL('../settings/sections/HardwareSection.tsx', import.meta.url), 'utf8');
-  assert.match(source, /const new(?:Controls|Button) = canAddPhone && \([\s\S]*?<select[\s\S]*?Add hardware/);
+  assert.match(source, /const new(?:Controls|Button) = canAddPhone && \([\s\S]*?<select[\s\S]*?Deploy/);
   assert.match(source, /hardwareSummary\(phones\?\.length \?\? null, limit, loadError !== null\)/);
   assert.match(source, /catch \(cause\)[\s\S]*?setLoadError/);
   assert.doesNotMatch(source, /setPhones\(\([\s\S]*?\?\? \[\]/);
