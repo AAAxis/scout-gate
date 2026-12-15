@@ -84,7 +84,7 @@ function summarize(step) {
 
 class Run {
   constructor({app, automation, profile, trigger, cdpUrl, vars, onEvent, pushCookies, saveToApp,
-    resolvedAutomations, secretVarNames}) {
+    resolvedAutomations, secretVarNames, runId}) {
     this.app = app;
     this.automation = automation;
     this.profile = profile;
@@ -107,7 +107,7 @@ class Run {
     // renderer on the same pass that resolved the call tree. See redact.cjs
     // for why this cannot be read off `automation` here.
     this.secretVarNames = secretVarNames || [];
-    this.id = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    this.id = runId || `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     this.cancelled = false;
     this.screenshotIndex = 0;
     this.logChars = 0;
@@ -408,7 +408,8 @@ class Run {
 // run is minutes, so a route that awaited completion would 504 and look like a
 // hang in the runner rather than a timeout in the bridge.
 async function start({app, automation, profile, trigger, cdpUrl, vars, onEvent, onFinish,
-  onNotify, pushCookies, saveToApp, resolvedAutomations, secretVarNames}) {
+  onNotify, pushCookies, saveToApp, resolvedAutomations, secretVarNames, runId}) {
+  if (runId !== undefined && !/^outreach_[0-9a-f-]{36}$/.test(runId)) throw new Error('Invalid approved run ID');
   const problems = validateSteps(automation.steps || [], SCHEMA);
   // Callees run through the same runStep, so they are held to the same
   // validity -- checked here, once, not per call at runtime.
@@ -433,8 +434,21 @@ async function start({app, automation, profile, trigger, cdpUrl, vars, onEvent, 
     throw error;
   }
 
+  if (runId) {
+    // Durable one-shot marker is never removed on failure/restart. An uncertain
+    // approved external effect must never be retried under the same run ID.
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const dir = path.join(app.getPath('userData'), 'ApprovedRunAdmissions');
+    fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+    const fd = fs.openSync(path.join(dir, runId), 'wx', 0o600);
+    try { fs.writeFileSync(fd, runId); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    const directory = fs.openSync(dir, 'r');
+    try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+  }
+
   const run = new Run({app, automation, profile, trigger, cdpUrl, vars, onEvent, pushCookies, saveToApp,
-    resolvedAutomations, secretVarNames});
+    resolvedAutomations, secretVarNames, runId});
   active.set(run.id, {run, profileId: profile.id});
   run.persist();
   onEvent({type: 'started', runId: run.id, run: run.record});

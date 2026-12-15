@@ -76,6 +76,7 @@ const {launcherIconPng, profileIconIcns, profileIconPng} = require('./profile-ic
 const screenGeometry = require('./screen-geometry.cjs');
 const cdpCore = require('./cdp-core.cjs');
 const automationRunner = require('./automation/runner.cjs');
+let outreachRuntime = null;
 const automationStore = require('./automation/store.cjs');
 const automationSteps = require('./automation/steps.cjs');
 const automationAi = require('./automation/ai.cjs');
@@ -4752,7 +4753,9 @@ ipcMain.handle('scout:run-lead-search',
         }
       } : undefined;
       try {
+        const receipt = await outreachRuntime?.beginSearch({jobId, profileId, cdpUrl, network}).catch(() => null);
         const posts = await runLeadSearch({cdpUrl, network, query, profileName, onStep, startUrl, purpose});
+        outreachRuntime?.completeSearch(receipt, posts);
         return {ok: true, posts};
       } catch (error) {
         return {ok: false, error: error?.message || String(error)};
@@ -6411,4 +6414,15 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     createWindow();
   }
+});
+
+// New consumer stays dormant unless explicitly rolled out; no loopback route exposes it.
+app.whenReady().then(() => {
+  outreachRuntime = require('./outreach/runtime.cjs').installOutreach({
+    app, ipcMain, dialog, safeStorage: require('electron').safeStorage,
+    getWindow: () => mainWindow,
+    localGrant: (id) => loadAutomationKeys().find(key => key.id === id),
+    resolveCdp: resolveProfileCdp, runner: automationRunner,
+    enabled: process.env.SCOUT_OUTREACH_ENABLED === '1',
+  });
 });
