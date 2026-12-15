@@ -8,9 +8,9 @@ const has = (item?: Item) => item?.submenu?.some((x) => x.label === 'Check for u
 
 describe('the menu', () => {
   it('keeps Check for updates in the app menu on a Mac and under Help elsewhere', () => {
-    const mac: Item[] = template({mac: true, name: 'Scout Web', onCheck: () => undefined});
-    expect(mac.filter(has).map((x) => x.label)).toEqual(['Scout Web']);
-    const windows: Item[] = template({mac: false, name: 'Scout Web', onCheck: () => undefined});
+    const mac: Item[] = template({mac: true, name: 'Scout Desktop', onCheck: () => undefined});
+    expect(mac.filter(has).map((x) => x.label)).toEqual(['Scout Desktop']);
+    const windows: Item[] = template({mac: false, name: 'Scout Desktop', onCheck: () => undefined});
     expect(windows.filter(has).map((x) => x.role)).toEqual(['help']);
     // Copy, paste and undo stop working on a Mac without it.
     for (const menu of [mac, windows]) expect(menu.some((x) => x.role === 'editMenu')).toBe(true);
@@ -41,7 +41,7 @@ describe('choosing Check for updates', () => {
     const {run, said, deps} = setup({
       found: {...next, status: 'available'}, finished: {...next, status: 'downloaded', downloaded: true}});
     await run();
-    expect(said()).toEqual(['Downloading Scout Web 1.0.1', 'Scout Web 1.0.1 is ready to install']);
+    expect(said()).toEqual(['Downloading Scout Desktop 1.0.1', 'Scout Desktop 1.0.1 is ready to install']);
     expect(deps.install).toHaveBeenCalledOnce();
   });
 
@@ -59,7 +59,7 @@ describe('choosing Check for updates', () => {
     expect(offline.deps.openPage).not.toHaveBeenCalled();
     const cut = setup({found: {...next, status: 'available'}, finished: {...next, status: 'error'}});
     await cut.run();
-    expect(cut.said()).toEqual(['Downloading Scout Web 1.0.1', 'Couldn’t get the update']);
+    expect(cut.said()).toEqual(['Downloading Scout Desktop 1.0.1', 'Couldn’t get the update']);
     expect(cut.deps.install).not.toHaveBeenCalled();
   });
 

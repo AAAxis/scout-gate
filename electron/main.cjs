@@ -30,7 +30,8 @@ const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 
-// Product rename (Monti Launcher -> Monti Gate -> Scout Web -> Scout Web). The app name is what
+// Legacy storage identity is intentionally retained when displaying Scout Desktop.
+// Earlier product migrations used the app name, which is what
 // app.getPath('userData') is built from, and that directory holds settings.json,
 // run tokens, cached browser resources and favicons. This has to run before the
 // single-instance lock and before the modules below, since both read userData at
@@ -61,7 +62,10 @@ try {
 } catch {
   // app.getPath('appData') unavailable this early -- fall back to the new name.
 }
-app.setName(resolvedAppName);
+// Pin storage before changing the display name: preserve sessions, profiles and locks.
+fs.mkdirSync(path.join(app.getPath('appData'), resolvedAppName), {recursive: true});
+app.setPath('userData', path.join(app.getPath('appData'), resolvedAppName));
+app.setName('Scout Desktop');
 
 const appMenu = require('./app-menu.cjs');
 const browserRelease = require('./browser-release.cjs');
@@ -227,7 +231,7 @@ app.on('open-url', (event, url) => {
 });
 
 app.setAboutPanelOptions({
-  applicationName: 'Scout Web',
+  applicationName: 'Scout Desktop',
   applicationVersion: app.getVersion(),
   credits: 'Developed by Dmitry Polskoy\nhttps://www.linkedin.com/in/dmitry-polskoy-a46103177/',
   website: 'https://www.linkedin.com/in/dmitry-polskoy-a46103177/',
@@ -1179,7 +1183,7 @@ function createWindow() {
   const icon = appIconPath();
   applyDockIcon();
   const win = new BrowserWindow({
-    title: 'Scout Web',
+    title: 'Scout Desktop',
     width: 1180,
     height: 760,
     minWidth: 980,
@@ -3563,7 +3567,7 @@ async function installUpdate() {
       message: running === 1 ?
         '1 profile is open and will be closed.' :
         `${running} profiles are open and will be closed.`,
-      detail: 'Installing the update restarts Scout Web. Anything unsaved in those ' +
+      detail: 'Installing the update restarts Scout Desktop. Anything unsaved in those ' +
         'browser windows is lost.',
     });
     if (response !== 1) {
@@ -4703,7 +4707,7 @@ ipcMain.handle('scout:test-connector', async (_event, {connector}) => {
 // (or found it open) and hands over its debugging address.
 
 // What a job's `runner` column says ran it.
-ipcMain.handle('scout:device-label', async () => `Scout Web on ${os.hostname()}`.slice(0, 120));
+ipcMain.handle('scout:device-label', async () => `Scout Desktop on ${os.hostname()}`.slice(0, 120));
 
 // This install's identity for the website's device list (desktop_heartbeat,
 // src/hooks/useDesktopHeartbeat.ts). A random id made once and kept in
