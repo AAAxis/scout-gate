@@ -15,7 +15,7 @@
 // route answers both callers, so they must say the same things about the same
 // failures. The two repositories cannot share a module; this is the same
 // arrangement team/limit.ts has with the website's lib/dashboard/seats.ts.
-import {SITE_URL} from './auth';
+import {INVITATION_SITE_URL} from './invitationLinks';
 import {supabase} from '../supabase';
 
 // `send_failed`, `unreachable` and `throttled` leave a perfectly good invite
@@ -114,8 +114,10 @@ export async function sendInviteEmail(token: string): Promise<InviteEmailResult>
     if (!accessToken) {
       return {ok: false, reason: 'not_signed_in', message: 'You are not signed in.'};
     }
-    const response = await fetch(`${SITE_URL}/api/invites/send`, {
+    const response = await fetch(`${INVITATION_SITE_URL}/api/invites/send`, {
       method: 'POST',
+      redirect: 'error',
+      credentials: 'omit',
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
