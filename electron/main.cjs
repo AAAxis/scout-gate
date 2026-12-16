@@ -4721,6 +4721,11 @@ function desktopDeviceId() {
   return deviceId;
 }
 
+const {pollOpenClaw} = require('./openclaw-relay.cjs');
+ipcMain.handle('scout:openclaw-poll', async (event, scope) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== event.sender.mainFrame) return;
+  await pollOpenClaw({...scope, deviceId: desktopDeviceId()});
+});
 ipcMain.handle('scout:device-info', async () => ({
   deviceId: desktopDeviceId(),
   name: os.hostname().slice(0, 120),

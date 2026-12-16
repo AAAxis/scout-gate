@@ -1,0 +1,85 @@
+const { spawn } = require('node:child_process');
+const { existsSync } = require('node:fs');
+const { homedir } = require('node:os');
+
+const candidates = ['/opt/homebrew/bin/openclaw', '/usr/local/bin/openclaw', `${homedir()}/.local/bin/openclaw`];
+const scout = 'https://www.scoutweb.one/api/openclaw/desktop';
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function runOpenClaw(executable, job) {
+  if (!uuid.test(job?.conversationId ?? '') || typeof job.prompt !== 'string' || Buffer.byteLength(job.prompt) > 8000) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const child = spawn(executable, [
+      'agent', '--session-id', job.conversationId, '--message-file', '-', '--timeout', '60', '--json',
+    ], {shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
+      env: {...process.env, PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH || ''}`}});
+    const chunks = [];
+    let size = 0;
+    const timer = setTimeout(() => child.kill('SIGKILL'), 65000);
+    child.stdin.on('error', () => {});
+    child.stdout.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 524288) child.kill('SIGKILL');
+      else chunks.push(chunk);
+    });
+    child.once('error', () => { clearTimeout(timer); resolve(null); });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      try {
+        if (code !== 0) return resolve(null);
+        const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const payloads = data.result?.payloads ?? data.payloads;
+        const text = payloads?.map((item) => typeof item?.text === 'string' ? item.text : '').filter(Boolean).join('\n');
+        resolve(text?.trim() ? text.slice(0, 8000).toWellFormed() : null);
+      } catch {
+        resolve(null);
+      }
+    });
+    child.stdin.end(job.prompt);
+  });
+}
+
+let running = false;
+let pending = null;
+async function pollOpenClaw({token, orgId, deviceId}) {
+  if (running || typeof token !== 'string' || !uuid.test(orgId)) return;
+  running = true;
+  try {
+    const executable = candidates.find((path) => existsSync(path));
+    if (!executable && !pending) return;
+    let ready = false;
+    if (executable) {
+      try {
+        const response = await fetch('http://127.0.0.1:18789/readyz', {redirect: 'error', signal: AbortSignal.timeout(1500)});
+        ready = response.ok && (await response.json()).ready === true;
+      } catch {}
+    }
+    const send = async (status) => {
+      const response = await fetch(scout, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+        headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-scout-org': orgId},
+        body: JSON.stringify({deviceId, ready, ...status}),
+      });
+      if (!response.ok) throw new Error('DESKTOP_RELAY_UNAVAILABLE');
+      return await response.json();
+    };
+    if (pending) {
+      if (pending.orgId !== orgId || pending.expiresAt <= Date.now()) pending = null;
+      else {
+        await send({finished: pending.id, ...(pending.reply ? {reply: pending.reply} : {})});
+        pending = null;
+      }
+      return;
+    }
+    const {job} = await send();
+    if (ready && job && uuid.test(job.id)) {
+      pending = {orgId, id: job.id, expiresAt: Date.now() + 90000, reply: await runOpenClaw(executable, job)};
+      await send({finished: pending.id, ...(pending.reply ? {reply: pending.reply} : {})});
+      pending = null;
+    }
+  } finally {
+    running = false;
+  }
+}
+
+module.exports = {pollOpenClaw};

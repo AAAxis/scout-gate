@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
   // the writes; main only drives the browser.
   deviceLabel: () => ipcRenderer.invoke('scout:device-label'),
   // Desktop devices (src/hooks/useDesktopHeartbeat.ts).
+  pollOpenClaw: (scope) => ipcRenderer.invoke('scout:openclaw-poll', scope),
   deviceInfo: () => ipcRenderer.invoke('scout:device-info'),
   onAppQuitting: (callback) => {
     const listener = () => callback();

@@ -464,6 +464,7 @@ type ScoutNative = {
   // Desktop devices: this install's stable id and what the website lists it
   // as. `onAppQuitting` fires once when the app is quitting; answer with
   // `quitReady` (main waits at most 1.5 s).
+  pollOpenClaw?(scope: {token: string; orgId: string}): Promise<void>;
   deviceInfo?(): Promise<{deviceId: string; name: string; platform: string; version: string}>;
   onAppQuitting?(callback: () => void): () => void;
   quitReady?(): void;

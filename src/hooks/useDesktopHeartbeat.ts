@@ -63,6 +63,25 @@ export function useDesktopHeartbeat() {
     };
   }, [signedIn, orgId]);
 
+  useEffect(() => {
+    const client = db.supabase;
+    if (!signedIn || !orgId || !client || !native?.pollOpenClaw) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const {data: {session}} = await client.auth.getSession();
+        if (session && !stopped) await native?.pollOpenClaw?.({token: session.access_token, orgId});
+      } catch {
+        // A later poll can report a buffered reply after a connection interruption.
+      } finally {
+        if (!stopped) timer = setTimeout(() => void poll(), 2500);
+      }
+    };
+    timer = setTimeout(() => void poll(), 2500);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [signedIn, orgId]);
+
   // Quitting: report the sign-off while signed in, then let main finish.
   useEffect(() => {
     if (!native?.onAppQuitting) {
