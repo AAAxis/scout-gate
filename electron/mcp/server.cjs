@@ -59,6 +59,7 @@ const api = createClient(API_BASE, API_TOKEN);
 // Requests the client asked us to abandon. Checked after each await so a
 // cancelled call stops sending, which the spec requires.
 const cancelled = new Set();
+const activeDeviceCalls = new Map();
 
 // Requests still being worked on. Closing stdin is the shutdown signal, but
 // exiting the instant it closes drops the replies to anything still in flight
@@ -68,6 +69,7 @@ let inFlight = 0;
 let draining = false;
 
 function exitWhenDrained() {
+  for (const call of activeDeviceCalls.values()) call.abort();
   draining = true;
   if (inFlight === 0) {
     process.exit(0);
@@ -106,8 +108,10 @@ async function callTool(id, params) {
     replyError(id, -32602, `Unknown tool: ${params?.name}`);
     return;
   }
+  const controller = tool.name.startsWith('scout_device_') ? new AbortController() : null;
+  if (controller) activeDeviceCalls.set(id, controller);
   try {
-    const result = await tool.run({api, args: params.arguments || {}});
+    const result = await tool.run({api, args: params.arguments || {}, signal: controller?.signal});
     if (cancelled.has(id)) {
       cancelled.delete(id);
       return;
@@ -120,10 +124,12 @@ async function callTool(id, params) {
     }
     // A 403 here means the key is scoped to other folders -- worth saying
     // plainly, because retrying will never help.
-    const detail = error.status === 403 ?
+    const detail = error.status === 403 && !controller ?
       `${error.message}. This connection's key is scoped to specific folders.` :
       error.message;
     toolFailure(id, detail);
+  } finally {
+    if (controller) activeDeviceCalls.delete(id);
   }
 }
 
@@ -135,6 +141,7 @@ async function handle(message) {
   if (!isRequest) {
     if (method === 'notifications/cancelled' && params?.requestId !== undefined) {
       cancelled.add(params.requestId);
+      activeDeviceCalls.get(params.requestId)?.abort();
     }
     return;
   }

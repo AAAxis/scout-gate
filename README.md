@@ -75,3 +75,23 @@ cloud sync — see `.env.example`.
 
 Agent/AI handoff notes live in `AGENTS.md` — read it before making changes,
 especially anything touching the process boundary above.
+
+## Local device tools
+
+Scout Desktop exposes `scout_device_screenshot` and `scout_device_exec` through
+its bundled MCP server. Run the MCP client on the device you want to use.
+The desktop owner confirms every action in Scout. Screen capture uses the
+primary display and requires the operating system's screen-recording permission.
+
+Create a dedicated unscoped key in Integrations. For a local development setup,
+find the matching key ID in Scout's local `automation-keys.json` and set
+`SCOUT_DEVICE_TOOL_KEY_ID` in the desktop process environment. CLI execution
+also takes `SCOUT_DEVICE_WORKSPACE` (absolute directory) and
+`SCOUT_DEVICE_EXECUTABLES` (absolute paths, separated by the OS PATH delimiter).
+Approve only programs and arguments you would run under your own OS account.
+
+For a local MCP client such as a bridge used by OpenClaw, point the stdio
+configuration at `electron/mcp/server.cjs` and supply `SCOUT_API_TOKEN`
+using the key created above. Use Node from a checkout or the packaged Scout
+executable with `ELECTRON_RUN_AS_NODE=1`. The MCP server connects to the local
+Scout process on port 39219.

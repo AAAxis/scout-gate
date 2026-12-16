@@ -72,6 +72,31 @@
   ],
   "routes": [
     {
+      "method": "POST",
+      "path": "/v1/device/screenshot",
+      "group": "Device",
+      "label": "Capture the local primary display with approval",
+      "scope": "unscoped",
+      "local": true,
+      "mcp": "scout_device_screenshot",
+      "mcpDescription": "Capture this device’s primary display as an image. Requires the configured local key and confirmation on the device.",
+      "fields": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/device/exec",
+      "group": "Device",
+      "label": "Run an approved program in the local workspace",
+      "scope": "unscoped",
+      "local": true,
+      "mcp": "scout_device_exec",
+      "mcpDescription": "Run an allowlisted CLI program in this device’s configured workspace. Requires the configured local key and confirmation on the device. Returns exitCode, stdout, and stderr.",
+      "fields": [
+        {"key": "executable", "type": "string", "required": true, "description": "Absolute path from the device operator’s allowlist"},
+        {"key": "args", "type": "strings", "description": "Arguments passed to the program"}
+      ]
+    },
+    {
       "method": "GET",
       "path": "/v1/profiles",
       "mcp": "scout_list_profiles",

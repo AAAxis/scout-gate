@@ -20,7 +20,7 @@ class ApiError extends Error {
   }
 }
 
-function request(base, token, method, routePath, body) {
+function request(base, token, method, routePath, body, signal) {
   return new Promise((resolve, reject) => {
     const url = new URL(routePath, base);
     const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
@@ -35,7 +35,8 @@ function request(base, token, method, routePath, body) {
       path: `${url.pathname}${url.search}`,
       method,
       headers,
-      timeout: REQUEST_TIMEOUT_MS,
+      signal,
+      timeout: routePath.startsWith('/v1/device/') ? 70000 : REQUEST_TIMEOUT_MS,
     }, (res) => {
       let text = '';
       res.setEncoding('utf8');
@@ -74,7 +75,7 @@ function request(base, token, method, routePath, body) {
 function createClient(base, token) {
   return {
     get: (routePath) => request(base, token, 'GET', routePath),
-    post: (routePath, body) => request(base, token, 'POST', routePath, body || {}),
+    post: (routePath, body, signal) => request(base, token, 'POST', routePath, body || {}, signal),
   };
 }
 
