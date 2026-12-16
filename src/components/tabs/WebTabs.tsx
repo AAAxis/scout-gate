@@ -16,7 +16,7 @@ const OWN_TABS: Record<string, TabId> = {
   agents: 'profiles', automations: 'automations',
 };
 // And the ones that are in this app's Settings.
-const OWN_SETTINGS: Record<string, 'hardware' | 'proxies'> = {phones: 'hardware', proxies: 'proxies'};
+const OWN_SETTINGS: Record<string, 'proxies'> = {proxies: 'proxies'};
 
 /** The chat to show in New chat, null for an empty one. `at` makes a second click on the same one count. */
 export type ChatRequest = {id: string | null; at: number; context?: "new-automation"};
@@ -28,7 +28,7 @@ export function WebTabs({activeTab, chat, onTab, onChat, onSettings}: {
   /** The chat the page itself moved to. */
   onChat: (id: string | null) => void;
   /** The page went to something that is in this app's Settings. */
-  onSettings: (section: 'hardware' | 'proxies') => void;
+  onSettings: (section: 'proxies') => void;
 }) {
   const {orgId, userId} = useOrg();
   const {refresh} = useWorkspace();

@@ -10,7 +10,7 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  Bell, CreditCard, PackageOpen, Palette, Server, SlidersHorizontal, User, Users, Waypoints, X,
+  Bell, CreditCard, PackageOpen, Palette, SlidersHorizontal, User, Users, Waypoints, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ShareRequest} from '../components/modals/ShareModal';
@@ -22,14 +22,14 @@ import {NotificationsSection} from './sections/NotificationsSection';
 import {AccountSection} from './sections/AccountSection';
 import {AppearanceSection} from './sections/AppearanceSection';
 import {GeneralSection} from './sections/GeneralSection';
-import {HardwareSection} from './sections/HardwareSection';
+import {DevicePairing} from './sections/DevicePairing';
 import {PlanUsageSection} from './sections/PlanUsageSection';
 import {TeamSection} from './sections/TeamSection';
 import type {TeamView} from './sections/TeamSection';
 import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'team' | 'hardware' | 'proxies' | 'appearance' | 'general' | 'notifications' | 'updates';
+  'account' | 'plan' | 'team' | 'proxies' | 'appearance' | 'general' | 'notifications' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -45,7 +45,6 @@ const SECTIONS: SectionDef[] = [
   // the upsell instead of a roster, which is how someone on Base finds out that
   // a team is what the next tier buys.
   {id: 'team', label: 'Team', group: 'Account', icon: Users},
-  {id: 'hardware', label: 'Hardware', group: 'Account', icon: Server},
   {id: 'proxies', label: 'Proxies', group: 'Account', icon: Waypoints},
   // AI providers used to live here as its own Workspace group. They became
   // connectors -- one kind among several, only ever used from automations --
@@ -220,7 +219,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 onOpenSite={props.onOpenSite}
               />
             )}
-            {active === 'hardware' && <HardwareSection key={org.orgId} />}
+            {active === 'team' && org.orgId && org.isOwner && <DevicePairing key={org.orgId} orgId={org.orgId} ownEmail={org.email ?? ''} />}
             {active === 'proxies' && props.proxies}
             {active === 'appearance' && <AppearanceSection />}
             {active === 'general' && (
