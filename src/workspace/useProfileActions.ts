@@ -209,8 +209,8 @@ export function useProfileActions(
   }
 
   async function launch(profile: ScoutProfile) {
-    if (!native) {
-      toast.setMessage('Native launcher bridge is not available');
+    if (!native?.canLaunchBrowserProfile) {
+      toast.setMessage('Scout browser profiles launch on the hosted Windows runner.');
       return;
     }
     try {

@@ -2615,6 +2615,9 @@ function spawnProfileBrowserDirectly(resolved, args, timezone) {
 // lets the automation path append --remote-debugging-port for CDP without
 // exposing it on ordinary launches.
 async function spawnProfile(payload, extraArgs = []) {
+  if (process.platform !== 'win32' || !RUNNER_CONFIG) {
+    return {ok: false, error: 'Scout browser profiles launch on the hosted Windows runner.'};
+  }
   try {
     return await spawnProfileUnchecked(payload, extraArgs);
   } catch (error) {

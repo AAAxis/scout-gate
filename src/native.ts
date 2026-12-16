@@ -320,6 +320,7 @@ type ScoutNative = {
   onDesktopNotificationClick: (callback: (event: {
     scope: string; automationId: string | null;
   }) => void) => () => void;
+  canLaunchBrowserProfile?: boolean;
   launchProfile(payload: LaunchProfilePayload, extraArgs?: string[]): Promise<{
     ok: boolean;
     pid?: number;
