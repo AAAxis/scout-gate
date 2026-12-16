@@ -34,6 +34,9 @@ begin
     if job.org_id<>p_org or job.user_id<>p_user then raise exception 'NOT_FOUND' using errcode = '42501'; end if;
     return jsonb_build_object('created',false,'state',job.state);
   end if;
+  if exists (select 1 from public.credit_ledger where reason='video' and ref='kling:'||p_id::text) then
+    raise exception 'EXPIRED_REQUEST' using errcode = 'P0001';
+  end if;
   if exists (select 1 from public.scout_kling_videos where org_id=p_org and state in ('working','copying')) then
     raise exception 'VIDEO_ALREADY_RUNNING' using errcode = 'P0001';
   end if;

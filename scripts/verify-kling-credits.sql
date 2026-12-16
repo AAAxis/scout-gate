@@ -57,6 +57,13 @@ begin
   perform public.finish_scout_kling_video(job,'failed','KLING_PROVIDER');
   perform public.finish_scout_kling_video(job,'failed','KLING_PROVIDER');
   if (select row(monthly,extra) from public.credit_wallets where org_id=org) is distinct from row(25,75) then raise exception 'Wrong refund'; end if;
+  delete from public.scout_kling_videos where id=job;
+  begin
+    perform public.reserve_scout_kling_video(org,owner_id,job,'Replay','16:9');
+    raise exception 'Expired request ID was recharged' using errcode = '23000';
+  exception when raise_exception then
+    if sqlerrm <> 'EXPIRED_REQUEST' then raise; end if;
+  end;
   perform public.reserve_scout_kling_video(org,owner_id,other_job,'Test','1:1');
   update public.scout_kling_videos set state='copying' where id=other_job;
   perform public.finish_scout_kling_video(other_job,'done');
