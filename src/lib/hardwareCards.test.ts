@@ -12,17 +12,16 @@ describe('hardware cards', () => {
     expect(css).toMatch(/\.hardware-phone\s*\{[^}]*color: var\(--ink\)/s);
     expect(css).toMatch(/\.hardware-card \.primary:disabled\s*\{[^}]*background: var\(--raised\);[^}]*color: var\(--ink-soft\);[^}]*opacity: 1/s);
     const component = source('../settings/sections/HardwareSection.tsx');
-    expect(component).toContain('key={`environment:${orgId}`}');
-    expect(component).toContain('key={`worker:${orgId}`}');
+    expect(component).toContain('<EnvironmentSetup key={orgId}');
+    expect(component).toContain('Private IP');
   });
-  it('keeps four persistent cards, native host identity and no task activity block', () => {
+  it('shows Cloud Phone inventory without desktop ADB or deployment controls', () => {
     const s = source('../settings/sections/HardwareSection.tsx');
-    for (const card of ['<EnvironmentSetup', 'aria-label="Android phone"', 'aria-label="This machine"', '<WindowsWorkerCard']) expect(s).toContain(card);
+    for (const card of ['<EnvironmentSetup', 'aria-label="Cloud Phone"', 'aria-label="This machine"']) expect(s).toContain(card);
     expect(s).toContain('native?.deviceInfo?.()');
     expect(s).toContain('device.platform');
-    expect(s).not.toMatch(/Reported running tasks|leadJobs|task activity/i);
-    expect(s.slice(0, s.indexOf('function HardwareWorkerControls'))).not.toContain('const machine = useCloudMachine()');
-    expect(s).toContain('if (!canAddPhone || busy) return;');
+    expect(s).not.toMatch(/openPhoneTunnel|phoneView|useCloudMachine|WindowsWorkerCard/);
+    expect(s).toContain('Deploy cloud phones from Extensions.');
     expect(s).toContain('<ConnectedComputers');
   });
   it('never authorizes setup from unknown, unavailable or unauthorized states', () => {
