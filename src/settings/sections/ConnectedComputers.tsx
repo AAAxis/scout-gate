@@ -29,15 +29,15 @@ export function ConnectedComputers({orgId}: {orgId: string | null}) {
   if (!devices.length) return null;
   return (
     <div className="computers">
-      <h3>Computers</h3>
+      <h3>Connected devices</h3>
       <table>
-        <thead><tr><th>Computer</th><th>IP address</th><th>App</th><th>Status</th></tr></thead>
+        <thead><tr><th>Device</th><th>IP address</th><th>App</th><th>Status</th></tr></thead>
         <tbody>
           {devices.map((device) => {
             const on = isOnline(device);
             return (
               <tr key={device.id}>
-                <td>{device.name || 'Computer'}{device.platform ? ` · ${device.platform}` : ''}</td>
+                <td>{device.name || 'Device'}{device.platform ? ` · ${device.platform}` : ''}</td>
                 <td>{device.ip || '—'}</td>
                 <td>{device.app_version ? `v${device.app_version}` : '—'}</td>
                 <td><span className={`phone-dot ${on ? 'ready' : ''}`} /> {on ? 'Online' :

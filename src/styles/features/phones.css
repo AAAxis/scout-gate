@@ -199,3 +199,16 @@
 .hardware-card .primary { background: var(--accent); color: var(--accent-ink); }
 .hardware-card .primary:disabled { background: var(--raised); color: var(--ink-soft); border: 1px solid var(--border); opacity: 1; cursor: not-allowed; }
 .hardware-new select { background: var(--raised); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-sm); max-width: 100%; }
+
+.device-pairing-panel {
+  max-width: 480px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+}
+.device-pairing-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.device-pairing-head h2 { margin: 0; font-size: 17px; }
+.device-pairing-panel p { margin-block: 10px; }
+.device-pairing-panel img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
