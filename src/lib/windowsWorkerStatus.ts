@@ -2,7 +2,7 @@ export type WorkerSeat = { state: string; error: string | null; last_seen_at: st
 
 /** A seat heartbeat is worker presence, never evidence of an executing job. */
 export function windowsWorkerStatus(mode: string | null, seat: WorkerSeat | null, now: number): string {
-  if (mode === "desktop") return "Off · jobs are assigned to the desktop app";
+  if (mode === "desktop") return "Cloud browser setup required";
   if (!mode) return "Worker configuration unavailable";
   if (!seat) return "No cloud worker assigned";
   if (seat.state === "error") return `Reported problem: ${seat.error || "Unknown error"}`;

@@ -35,7 +35,7 @@ describe('hardware cards', () => {
   });
   it('reports worker presence without inventing task execution', () => {
     const now = Date.parse('2026-12-15T10:00:00Z');
-    expect(windowsWorkerStatus('desktop', null, now)).toContain('Off');
+    expect(windowsWorkerStatus('desktop', null, now)).toContain('setup required');
     expect(windowsWorkerStatus(null, null, now)).toContain('unavailable');
     expect(windowsWorkerStatus('shared', null, now)).toContain('No cloud worker');
     for(const last_seen_at of [null,'invalid','2026-12-15T09:57:00Z','2026-12-15T10:01:00Z']) expect(windowsWorkerStatus('shared',{state:'running',error:null,last_seen_at},now)).toContain('unconfirmed');

@@ -1,5 +1,5 @@
 // Four persistent Hardware cards mirror the web layout: Linux/OpenClaw,
-// Android inventory, this native host, and Windows Worker. Overview queries
+// Android inventory, this native host, and Cloud browser. Overview queries
 // never assign a worker. Device controls preserve the existing ADB/live screen.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Circle, Copy, Plug, Plus, Monitor, Smartphone, Square, Trash2, Unplug} from 'lucide-react';
