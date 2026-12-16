@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeImage, nativeTheme, session, shell,
+  app, BrowserWindow, Menu, Notification, desktopCapturer, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell,
 } = require('electron');
 const {autoUpdater} = require('electron-updater');
 
@@ -29,6 +29,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
+const {createLocalDevice, DeviceToolError} = require('./local-device.cjs');
 
 // Legacy storage identity is intentionally retained when displaying Scout Desktop.
 // Earlier product migrations used the app name, which is what
@@ -4728,6 +4729,18 @@ ipcMain.handle('scout:device-info', async () => ({
   version: app.getVersion(),
 }));
 
+ipcMain.handle('scout:run-device-diagnostic', (event, payload) => {
+  if (process.platform !== 'win32' || !RUNNER_CONFIG || payload?.org !== RUNNER_CONFIG.org ||
+      event.senderFrame !== mainWindow?.webContents.mainFrame) return null;
+
+  if (payload.command === 'status') return 'The execution session is online.';
+  if (payload.command === 'uptime') {
+    const minutes = Math.floor(os.uptime() / 60);
+    return `Execution uptime is ${Math.floor(minutes / 60)} h ${minutes % 60} min.`;
+  }
+  return null;
+});
+
 // Is a window for this profile open at all, debuggable or not? A lead search
 // must not launch over one: the launch path pkills the profile first, which
 // would close a window the user opened by hand (those get no debugging port
@@ -5713,6 +5726,66 @@ ipcMain.on('scout:oauth-authorize-result', (_event, {requestId, approved, folder
   sendRedirect(pending.res, redirectUrl.toString());
 });
 
+const deviceTools = createLocalDevice({
+  async approve({action, target, detail, signal}) {
+    if (!mainWindow?.isVisible() || mainWindow.isMinimized()) {
+      throw new DeviceToolError(409, 'Open the Scout window on this device to approve the action.');
+    }
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      title: 'Scout device access',
+      message: `${action} on ${target}?`,
+      detail,
+      buttons: ['Cancel', action],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      signal,
+    });
+    return result.response === 1;
+  },
+  async capture() {
+    const display = screen.getPrimaryDisplay();
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: {width: 1280, height: 800},
+    });
+    const source = sources.find((item) => item.display_id === String(display.id)) ??
+      (screen.getAllDisplays().length === 1 && sources.length === 1 ? sources[0] : null);
+    if (!source || source.thumbnail.isEmpty()) {
+      throw new DeviceToolError(503, 'Primary display capture is unavailable. Check your screen-recording permissions.');
+    }
+    return {mimeType: 'image/jpeg', data: source.thumbnail.toJPEG(82).toString('base64')};
+  },
+});
+
+function handleLocalDevice(req, res, route, key) {
+  try {
+    deviceTools.authorize(key, req.headers);
+  } catch (error) {
+    sendJson(res, error.status, {status: false, msg: error.message});
+    return;
+  }
+  const controller = new AbortController();
+  res.once('close', () => controller.abort());
+  res.setHeader('Cache-Control', 'no-store');
+  readJsonBody(req, res, (body) => {
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      sendJson(res, 400, {status: false, msg: 'Expected a JSON object.'});
+      return;
+    }
+    void deviceTools.run(route, body, controller.signal).then((result) => {
+      if (!controller.signal.aborted) sendJson(res, 200, {status: true, ...result});
+    }, (error) => {
+      if (controller.signal.aborted) return;
+      const expected = error instanceof DeviceToolError;
+      sendJson(res, expected ? error.status : 503, {
+        status: false, msg: expected ? error.message : 'The device action could not finish.',
+      });
+    });
+  });
+}
+
 function startAutomationApiServer() {
   apiState.status = 'starting';
   apiState.error = null;
@@ -5822,6 +5895,10 @@ function startAutomationApiServer() {
     // folder runs.
     const tableRoute = ROUTE_BY_KEY.get(`${req.method} ${parsedUrl.pathname}`);
     if (tableRoute && (tableRoute.channel || tableRoute.local)) {
+      if (tableRoute.path === '/v1/device/screenshot' || tableRoute.path === '/v1/device/exec') {
+        handleLocalDevice(req, res, tableRoute.path, key);
+        return;
+      }
       if (tableRoute.scope === 'unscoped' && key.folderScope) {
         sendJson(res, 403, {
           status: false,
@@ -5831,13 +5908,6 @@ function startAutomationApiServer() {
         return;
       }
       if (tableRoute.local) {
-        // Answered here: the step catalogue is a static file in this process,
-        // and a renderer round trip for it would only add a way to fail.
-        //
-        // Keyed on the path rather than assumed. There is one local route today
-        // and this used to answer every one of them with the step catalogue, so
-        // a second `local: true` route would have returned the wrong body with
-        // a 200 -- the failure mode nothing catches, because nothing errored.
         if (tableRoute.path === '/v1/automations/schema') {
           sendJson(res, 200, {status: true, steps: stepSchema});
           return;

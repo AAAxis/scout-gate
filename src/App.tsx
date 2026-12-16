@@ -65,7 +65,7 @@ import {TRASH_FOLDER_ID} from './lib/trash';
 import {useApiKeys, useIntegrations} from './hooks/useApiKeys';
 import {useAutomationBridge} from './hooks/useAutomationBridge';
 import {useLeadFinder} from './hooks/useLeadFinder';
-import {usePhoneTickets} from './hooks/usePhoneTickets';
+import {useDeviceCommandRelay} from './hooks/useDeviceCommandRelay';
 import {reportDesktopSignedOut, useDesktopHeartbeat} from './hooks/useDesktopHeartbeat';
 import {
   useBackgroundProxyChecks, useFaviconWarmer, useOAuthApproval,
@@ -217,7 +217,7 @@ export function App() {
   useLeadFinder(workspace);
   // Reports this computer to scoutweb.one's device list while signed in.
   useDesktopHeartbeat();
-  usePhoneTickets();
+  useDeviceCommandRelay();
   useFaviconWarmer(workspace);
   useBackgroundProxyChecks(workspace, Boolean(org.email));
 

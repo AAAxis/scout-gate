@@ -40,15 +40,15 @@ export function EnvironmentSetup({orgId, hardware = false}: {orgId: string; hard
   // Feature visibility is server-driven; failures before an enabled response do not expose a setup CTA.
   if (!state?.enabled && !hardware) return null;
   return <section className="hardware-card hardware-environment" aria-label={hardware ? "OpenClaw Linux environment" : "Workspace environment"}>
-    <h2>{hardware ? "OpenClaw · Linux" : "Workspace environment"}</h2>
+    <h2>{hardware ? "Cloud Server" : "Workspace environment"}</h2>
     <p className="hardware-detail">{!state ? (error || "Checking environment…") : !state.enabled ? "Linux deployment is disabled on this server. An administrator must enable and configure the deployment service." : !state.eligible ? "An active paid workspace plan is required, including Starter." : labels[state.environment?.status ?? ""] ?? "Unknown environment status; setup is unavailable."}</p>
-    <p className="hardware-detail">Prompt execution and usage billing are not enabled.</p>
+    {hardware && <p className="hardware-detail">Private IP {state?.environment?.status === "ready" && !error ? state.environment.privateIp ?? "Unavailable" : "Unavailable"}</p>}
+    {hardware && <p className="hardware-caption">Deploy Cloud Server from Extensions.</p>}
     {action==="retry" && <p className="hardware-detail">The existing request needs its secure setup handoff completed. Retry reuses that request; it does not create a new environment.</p>}
     <div className="hardware-actions">
-      {action && !confirming && <button disabled={busy} onClick={() => setConfirming(true)} className="primary">{action==="retry"?"Retry setup":hardware?"Deploy":"Set up environment"}</button>}
-      {hardware && !action && state?.environment?.status !== "ready" && <button disabled title="Deployment is unavailable until the server allows setup for this workspace." className="primary">Deploy</button>}
+      {!hardware && action && !confirming && <button disabled={busy} onClick={() => setConfirming(true)} className="primary">{action==="retry"?"Retry setup":hardware?"Deploy":"Set up environment"}</button>}
     </div>
-    {confirming && action && <div className="hardware-detail" role="group" aria-label="Confirm environment setup">
+    {!hardware && confirming && action && <div className="hardware-detail" role="group" aria-label="Confirm environment setup">
       <p>{action==="retry"?"Retry the secure setup handoff for this existing workspace request?":"Queue setup for this paid workspace environment?"} This authorizes setup; prompt execution and usage billing remain disabled.</p>
       <div className="hardware-actions">
         <button disabled={busy} onClick={() => void load(true)} className="primary">{action==="retry"?"Confirm retry":"Confirm setup"}</button>

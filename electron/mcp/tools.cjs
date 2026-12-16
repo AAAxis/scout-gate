@@ -518,7 +518,7 @@ const AUTOMATION_TOOLS = apiRoutes
   name: route.mcp,
   description: route.mcpDescription,
   inputSchema: inputSchemaFor(route),
-  run: async ({api, args}) => {
+  run: async ({api, args, signal}) => {
     if (route.path === '/v1/automations/schema') {
       const answer = await api.get(route.path);
       return text({
@@ -547,7 +547,14 @@ const AUTOMATION_TOOLS = apiRoutes
         body[field.key] = args[field.key];
       }
     }
-    return text(await api.post(route.path, body));
+    const answer = await api.post(route.path, body, signal);
+    if (route.path === '/v1/device/screenshot') {
+      return {content: [
+        {type: 'text', text: `Primary display on ${answer.device}`},
+        {type: 'image', ...answer.image},
+      ]};
+    }
+    return text(answer);
   },
 }));
 
