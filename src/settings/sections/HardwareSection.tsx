@@ -12,7 +12,7 @@ import {WindowsWorkerCard} from './WindowsWorkerCard';
 import {ConnectedComputers} from './ConnectedComputers';
 import {phonesApi as api} from '../../lib/phonesApi';
 
-type Phone = {id: string; name: string; android: string; state: 'ready' | 'booting' | 'offline' | 'error'; error: string | null};
+type Phone = {id: string; name: string; android: string; state: 'ready' | 'booting' | 'offline' | 'error'; error: string | null; privateIp?: string | null};
 
 const STATE_LABEL: Record<Phone['state'], string> = {
   ready: 'Ready', booting: 'Starting…', offline: 'Offline', error: 'Failed',
@@ -194,6 +194,7 @@ export function HardwareSection() {
               <button className="hardware-phone" key={p.id} onClick={() => setSelected(p.id)} type="button">
                 <strong>{p.name}</strong>
                 <small><span className={`phone-dot ${p.state}${tunnels[p.id] ? ' linked' : ''}`} />Android {p.android} · {STATE_LABEL[p.state]}{tunnels[p.id] ? ' · ADB on' : ''}{loadError ? ' (last known)' : ''}</small>
+                <span className="hardware-caption">Private IP {p.privateIp ?? 'Unavailable'}</span>
                 <span className="hardware-caption">Open device controls</span>
               </button>
             ))}

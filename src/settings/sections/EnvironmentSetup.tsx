@@ -42,6 +42,7 @@ export function EnvironmentSetup({orgId, hardware = false}: {orgId: string; hard
   return <section className="hardware-card hardware-environment" aria-label={hardware ? "OpenClaw Linux environment" : "Workspace environment"}>
     <h2>{hardware ? "OpenClaw · Linux" : "Workspace environment"}</h2>
     <p className="hardware-detail">{!state ? (error || "Checking environment…") : !state.enabled ? "Linux deployment is disabled on this server. An administrator must enable and configure the deployment service." : !state.eligible ? "An active paid workspace plan is required, including Starter." : labels[state.environment?.status ?? ""] ?? "Unknown environment status; setup is unavailable."}</p>
+    {hardware && <p className="hardware-detail">Private IP {state?.environment?.status === "ready" && !error ? state.environment.privateIp ?? "Unavailable" : "Unavailable"}</p>}
     <p className="hardware-detail">Prompt execution and usage billing are not enabled.</p>
     {action==="retry" && <p className="hardware-detail">The existing request needs its secure setup handoff completed. Retry reuses that request; it does not create a new environment.</p>}
     <div className="hardware-actions">

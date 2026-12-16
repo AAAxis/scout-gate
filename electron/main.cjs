@@ -4729,6 +4729,18 @@ ipcMain.handle('scout:device-info', async () => ({
   version: app.getVersion(),
 }));
 
+ipcMain.handle('scout:run-device-diagnostic', (event, payload) => {
+  if (process.platform !== 'win32' || !RUNNER_CONFIG || payload?.org !== RUNNER_CONFIG.org ||
+      event.senderFrame !== mainWindow?.webContents.mainFrame) return null;
+
+  if (payload.command === 'status') return 'The execution session is online.';
+  if (payload.command === 'uptime') {
+    const minutes = Math.floor(os.uptime() / 60);
+    return `Execution uptime is ${Math.floor(minutes / 60)} h ${minutes % 60} min.`;
+  }
+  return null;
+});
+
 // Is a window for this profile open at all, debuggable or not? A lead search
 // must not launch over one: the launch path pkills the profile first, which
 // would close a window the user opened by hand (those get no debugging port

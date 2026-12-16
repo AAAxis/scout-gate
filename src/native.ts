@@ -464,6 +464,7 @@ type ScoutNative = {
   // Desktop devices: this install's stable id and what the website lists it
   // as. `onAppQuitting` fires once when the app is quitting; answer with
   // `quitReady` (main waits at most 1.5 s).
+  runDeviceDiagnostic?(org: string, command: 'status' | 'uptime'): Promise<string | null>;
   deviceInfo?(): Promise<{deviceId: string; name: string; platform: string; version: string}>;
   onAppQuitting?(callback: () => void): () => void;
   quitReady?(): void;

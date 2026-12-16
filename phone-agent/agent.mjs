@@ -1,3 +1,4 @@
+import {isIP} from 'node:net';
 // Scout Web phone agent: one per phone host VM.
 //
 // Runs Android phones as Redroid containers and carries their ADB over an
@@ -76,6 +77,17 @@ async function listPhones() {
     const port = Number((ports.match(/127\.0\.0\.1:(\d+)->5555/) || [])[1]) || null;
     return {id: n.slice('phone-'.length), state, port};
   });
+}
+
+async function phoneAddress(id) {
+  try {
+    const {stdout} = await docker('inspect', '--type', 'container', '--format', '{{json .NetworkSettings.Networks}}', name(id));
+    const networks = Object.values(JSON.parse(stdout) || {});
+    return networks.flatMap((net) => [net.IPAddress, net.GlobalIPv6Address])
+      .find((address) => typeof address === 'string' && isIP(address)) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function booted(port) {
@@ -249,7 +261,10 @@ const server = http.createServer(async (req, res) => {
     if (parts[0] !== 'phones') return send(res, 404, {error: 'NOT_FOUND'});
     if (parts.length === 1 && req.method === 'GET') {
       const phones = await listPhones();
-      for (const p of phones) p.booted = p.port && p.state === 'running' ? await booted(p.port) : false;
+      for (const p of phones) {
+        p.booted = p.port && p.state === 'running' ? await booted(p.port) : false;
+        p.privateIp = p.state === 'running' ? await phoneAddress(p.id) : null;
+      }
       return send(res, 200, {phones, max: MAX_PHONES});
     }
     if (parts.length === 1 && req.method === 'POST') {
