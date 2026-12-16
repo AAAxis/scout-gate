@@ -54,32 +54,3 @@ export async function list(orgId: string): Promise<DesktopDevice[]> {
   raise(error, 'desktopDevices.list');
   return (data || []) as unknown as DesktopDevice[];
 }
-
-export type DevicePair = {id: string; token: string; expiresAt: string};
-export type DevicePairStatus = 'waiting' | 'connected' | 'expired';
-
-export async function beginPair(device: DeviceInfo, expectedOrg: string): Promise<DevicePair> {
-  const client = optionalClient();
-  if (!client || await heartbeat(device) !== expectedOrg) throw new Error('Open the same workspace before pairing.');
-  // The pairing RPC is newer than the launcher's generated database types.
-  const {data, error} = await client.rpc('scout_begin_device_pair' as never, {p_device_id: device.deviceId} as never);
-  raise(error, 'desktopDevices.beginPair');
-  const result = data as DevicePair | null;
-  if (!result?.id || !/^[a-f0-9]{64}$/.test(result.token) || !Number.isFinite(Date.parse(result.expiresAt))) {
-    throw new Error('The pairing code was unavailable.');
-  }
-  return result;
-}
-
-export async function pairStatus(id: string): Promise<DevicePairStatus> {
-  const client = optionalClient();
-  if (!client) return 'expired';
-  const {data, error} = await client.rpc('scout_device_pair_status' as never, {p_pairing: id} as never);
-  raise(error, 'desktopDevices.pairStatus');
-  return data === 'connected' || data === 'waiting' ? data : 'expired';
-}
-
-export async function cancelPair(id: string): Promise<void> {
-  const client = optionalClient();
-  if (client) await client.rpc('scout_cancel_device_pair' as never, {p_pairing: id} as never);
-}

@@ -212,3 +212,5 @@
 .device-pairing-head h2 { margin: 0; font-size: 17px; }
 .device-pairing-panel p { margin-block: 10px; }
 .device-pairing-panel img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+.device-pairing-panel form label { display: grid; gap: 6px; margin-block: 12px; }
+.device-pairing-panel form input { width: 100%; box-sizing: border-box; }

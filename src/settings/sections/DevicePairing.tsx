@@ -1,96 +1,64 @@
-import {useEffect, useRef, useState} from 'react';
-import {Check, QrCode, X} from 'lucide-react';
+import {useRef, useState} from 'react';
+import {QrCode, X} from 'lucide-react';
 import QRCode from 'qrcode';
-import {beginPair, cancelPair, pairStatus, type DeviceInfo, type DevicePair, type DevicePairStatus} from '../../db/desktopDevices';
+import {createInvite, listInvites} from '../../db/team';
+import {describeDbError} from '../../db/errors';
+import {invitationAcceptanceUrl} from '../../lib/invitationLinks';
 
-export function DevicePairing({device, orgId, onConnected}: {
-  device: DeviceInfo; orgId: string; onConnected: () => void;
-}) {
-  const [pair, setPair] = useState<(DevicePair & {image: string; code: string}) | null>(null);
-  const [status, setStatus] = useState<DevicePairStatus>('waiting');
+export function DevicePairing({orgId, ownEmail}: {orgId: string; ownEmail: string}) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [invite, setInvite] = useState<{image: string; email: string} | null>(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState('');
-  const [copied, setCopied] = useState(false);
-  const alive = useRef(true);
-  const context = useRef({device, orgId});
-  context.current = {device, orgId};
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
+  const requestRunning = useRef(false);
 
-  const open = async () => {
-    if (busy) return;
+  const generate = async () => {
+    if (requestRunning.current || !email.trim()) return;
+    const recipient = email.trim().toLowerCase();
+    if (ownEmail.trim().toLowerCase() === recipient) {
+      setIssue('Sign into Scout on both devices with this email. Your devices appear here automatically.');
+      return;
+    }
+    requestRunning.current = true;
     setBusy(true);
     setIssue('');
-    setCopied(false);
-    setPair(null);
-    let created: DevicePair | undefined;
     try {
-      created = await beginPair(device, orgId);
-      const code = `scout-device:v1:${created.token}`;
-      const image = await QRCode.toDataURL(code, {width: 232, margin: 4, errorCorrectionLevel: 'M'});
-      if (!alive.current || context.current.orgId !== orgId || context.current.device.deviceId !== device.deviceId) {
-        await cancelPair(created.id);
-        return;
-      }
-      setStatus('waiting');
-      setPair({...created, code, image});
-    } catch {
-      if (created) void cancelPair(created.id).catch(() => {});
-      if (alive.current) setIssue('Couldn’t create a pairing code. Confirm this desktop is signed in and try again.');
+      const pending = (await listInvites(orgId)).find(entry => entry.email.toLowerCase() === recipient &&
+        entry.status === 'pending' && Date.parse(entry.expires_at) > Date.now());
+      const token = pending?.token || (await createInvite(orgId, recipient)).token;
+      const image = await QRCode.toDataURL(invitationAcceptanceUrl(token), {width: 232, margin: 4, errorCorrectionLevel: 'M'});
+      setInvite({image, email: recipient});
+    } catch (error) {
+      setIssue(describeDbError(error, 'Couldn’t create a workspace invitation.'));
     } finally {
-      if (alive.current) setBusy(false);
+      requestRunning.current = false;
+      setBusy(false);
     }
   };
 
-  useEffect(() => {
-    if (!pair) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const check = async () => {
-      try {
-        const next = await pairStatus(pair.id);
-        if (stopped) return;
-        setStatus(next);
-        if (next === 'connected') { onConnected(); return; }
-        if (next === 'expired') return;
-        setIssue('');
-      } catch {
-        if (stopped) return;
-        setIssue('Scout couldn’t check the connection. Retrying…');
-      }
-      timer = setTimeout(() => void check(), 2500);
-    };
-    void check();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      void cancelPair(pair.id).catch(() => {});
-    };
-  }, [pair, onConnected]);
-
   return <div className="device-pairing">
-    {!pair && <button className="primary" type="button" onClick={() => void open()} disabled={busy}>
-      <QrCode size={16} /> {busy ? 'Creating a code…' : 'Connect a device'}
+    {!open && <button className="primary" type="button" onClick={() => setOpen(true)}>
+      <QrCode size={16} /> Invite a device
     </button>}
-    {pair && <section className="device-pairing-panel" aria-label="Connect an iPhone or iPad">
-      <div className="device-pairing-head"><h2>Connect an iPhone or iPad</h2>
-        <button type="button" className="ghost" aria-label="Close pairing" onClick={() => {setPair(null); setIssue('');}}><X size={17} /></button>
+    {open && <section className="device-pairing-panel" aria-label="Workspace invitation">
+      <div className="device-pairing-head"><h2>Invite a device</h2>
+        <button type="button" className="ghost" aria-label="Close invitation" disabled={busy}
+          onClick={() => {setOpen(false); setInvite(null); setEmail(''); setIssue('');}}><X size={17} /></button>
       </div>
-      {status === 'waiting' && <>
-        <p>In Scout on your iPhone or iPad, open Settings, tap Connect to desktop, and scan this code. Use the same Scout account and workspace on both devices.</p>
-        <img src={pair.image} width="232" height="232" alt="Scout device pairing QR code" />
-        <button type="button" className="ghost" onClick={() => void navigator.clipboard.writeText(pair.code)
-          .then(() => setCopied(true), () => setIssue('Couldn’t copy the code. Try scanning the QR code.'))}>
-          {copied ? 'Copied' : 'Copy pairing code'}
+      {invite ? <>
+        <p>Scan this in Scout on the other device, signed into <strong>{invite.email}</strong>. The invitation grants member access to this workspace.</p>
+        <img src={invite.image} width="232" height="232" alt="Scout workspace invitation QR code" />
+        <p className="hardware-detail">You can revoke the invitation in Settings → Team.</p>
+      </> : <form onSubmit={event => {event.preventDefault(); void generate();}}>
+        <p>Devices on your own Scout account appear here automatically. To invite another account, enter the email the recipient uses for Scout.</p>
+        <label>Email address <input type="email" required autoComplete="off" value={email}
+          disabled={busy} onChange={event => setEmail(event.target.value)} /></label>
+        <button className="primary" type="submit" disabled={busy || !email.trim()}>
+          {busy ? 'Creating…' : 'Show invitation QR'}
         </button>
-        <p className="hardware-detail">This code expires after five minutes.</p>
-      </>}
-      {status === 'connected' && <p role="status"><Check size={17} /> Device connected</p>}
-      {status === 'expired' && <><p role="status">This code has expired.</p>
-        <button type="button" className="primary" onClick={() => void open()} disabled={busy}>Create a new code</button></>}
+      </form>}
+      {issue && <p className="form-error" role="alert">{issue}</p>}
     </section>}
-    {issue && <p className="form-error" role="alert">{issue}</p>}
   </div>;
 }

@@ -81,10 +81,8 @@ function useLiveScreen(phoneId: string | null, enabled: boolean) {
 }
 
 export function HardwareSection() {
-  const {orgId, userId} = useOrg();
+  const {orgId, userId, email, isOwner} = useOrg();
   const [device, setDevice] = useState<DeviceInfo | null>(null);
-  const [inventoryVersion, setInventoryVersion] = useState(0);
-  const paired = useCallback(() => setInventoryVersion(version => version + 1), []);
   useEffect(() => {
     let stopped = false;
     void native?.deviceInfo?.().then((info) => { if (!stopped) setDevice(info); }).catch(() => undefined);
@@ -189,7 +187,7 @@ export function HardwareSection() {
     return (
       <section className="hardware">
         <div className="hardware-head"><span>{summary}</span></div>
-        {orgId && userId && device && <DevicePairing key={`${userId}:${orgId}`} device={device} orgId={orgId} onConnected={paired} />}
+        {orgId && userId && isOwner && <DevicePairing key={`${userId}:${orgId}`} orgId={orgId} ownEmail={email} />}
         <div className="hardware-grid" aria-label="Hardware devices">
           {orgId && <EnvironmentSetup key={`environment:${orgId}`} orgId={orgId} hardware />}
           <section className="hardware-card" aria-label="Android phone">
@@ -216,7 +214,7 @@ export function HardwareSection() {
           </section>
           {orgId && <WindowsWorkerCard key={`worker:${orgId}`} orgId={orgId} onOpen={() => setSelected('machine')} className="hardware-card" />}
         </div>
-        <ConnectedComputers key={`${orgId}:${inventoryVersion}`} orgId={orgId} />
+        <ConnectedComputers orgId={orgId} />
         {(loadError || error) && <p className="form-error" role="alert">{loadError || error}</p>}
       </section>
     );
