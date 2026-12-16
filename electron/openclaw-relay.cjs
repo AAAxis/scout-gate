@@ -1,9 +1,10 @@
-const { spawn } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { createWriteStream, existsSync } = require('node:fs');
 const { mkdtemp, rm } = require('node:fs/promises');
 const { join } = require('node:path');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
+const { promisify } = require('node:util');
 const { homedir, tmpdir } = require('node:os');
 
 const candidates = ['/opt/homebrew/bin/openclaw', '/usr/local/bin/openclaw', `${homedir()}/.local/bin/openclaw`];
@@ -81,6 +82,45 @@ function runOpenClaw(executable, job, maxBytes = 8000) {
   });
 }
 
+const runRead = promisify(execFile);
+let lastScheduleScope = '';
+let lastScheduleAt = 0;
+let readingSchedule = false;
+
+async function syncAutomations(executable, scope, send) {
+  if (readingSchedule || (lastScheduleScope === scope && Date.now() - lastScheduleAt < 45000)) return;
+  readingSchedule = true;
+  lastScheduleScope = scope;
+  lastScheduleAt = Date.now();
+  try {
+    const options = {timeout:8000, maxBuffer:2 * 1024 * 1024,
+      env:{...process.env,PATH:`/opt/homebrew/bin:/usr/local/bin:${process.env.PATH || ''}`}};
+    const [listing,status] = await Promise.all([
+      runRead(executable, ['cron','list','--all','--json'], options),
+      runRead(executable, ['cron','status','--json'], options),
+    ]);
+    const {jobs,hasMore} = JSON.parse(listing.stdout);
+    const {enabled} = JSON.parse(status.stdout);
+    if (!Array.isArray(jobs) || typeof enabled !== 'boolean') return;
+    const rows = jobs.filter(job => uuid.test(job?.id ?? '') && typeof job.name === 'string');
+    const automations = {
+      schedulerEnabled: enabled,
+      truncated: hasMore === true || rows.length > 50,
+      jobs:rows.slice(0,50).map(job => {
+        const date = new Date(job.state?.nextRunAtMs ?? job.nextRunAtMs ?? NaN);
+        return {id:job.id, name:String(job.displayName || job.name).trim().slice(0,120) || 'OpenClaw automation',
+          enabled:job.enabled === true, running:Boolean(job.state?.runningAtMs),
+          nextRunAt:Number.isNaN(date.getTime()) ? null : date.toISOString()};
+      }),
+    };
+    await send({automations});
+  } catch {
+    // Keep the preceding snapshot until it expires. A failed read isn't an empty schedule.
+  } finally {
+    readingSchedule = false;
+  }
+}
+
 let running = false;
 let pending = null;
 async function pollOpenClaw({token, orgId, deviceId}) {
@@ -114,6 +154,7 @@ async function pollOpenClaw({token, orgId, deviceId}) {
       return;
     }
     const {job} = await send();
+    if (ready) void syncAutomations(executable, orgId, send);
     if (ready && job && uuid.test(job.id)) {
       pending = {orgId, id: job.id, expiresAt: Date.now() + 90000, reply: await deliverAssets(executable, job)};
       await send({finished: pending.id, ...(pending.reply ? {reply: pending.reply} : {})});
