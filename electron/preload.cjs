@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
     ipcRenderer.on('scout:notification-click', listener);
     return () => ipcRenderer.removeListener('scout:notification-click', listener);
   },
+  canLaunchBrowserProfile: process.platform === 'win32' && Boolean(process.env.SCOUT_RUNNER_CONFIG),
   launchProfile: (payload, extraArgs) => ipcRenderer.invoke('scout:launch-profile', payload, extraArgs),
   listApiKeys: (ownerUserId) => ipcRenderer.invoke('scout:list-api-keys', ownerUserId),
   createApiKey: (name, folderScope, meta) =>

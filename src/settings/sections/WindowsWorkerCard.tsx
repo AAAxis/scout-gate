@@ -25,10 +25,10 @@ export function WindowsWorkerCard({ orgId, onOpen, className }: { orgId: string;
     void load();
     return () => { stopped = true; clearTimeout(timer); };
   }, [orgId]);
-  return <button type="button" onClick={onOpen} className={className} aria-label="Windows Worker settings">
+  return <button type="button" onClick={onOpen} className={className} aria-label="Cloud browser settings">
     <span className="hardware-icon machine"><Server size={20} aria-hidden /></span>
     <span>
-      <span className="hardware-title">Windows Worker</span>
+      <span className="hardware-title">Cloud browser</span>
       <span className="hardware-detail">Windows · Cloud runner</span>
       <span className="hardware-detail">{status}</span>
       <span className="hardware-caption">Separate from this machine. Worker presence does not mean a task is running.</span>

@@ -20,6 +20,8 @@ const RUNNER_CONFIG = (() => {
     return null;
   }
 })();
+const HOSTED_BROWSER = process.platform === 'win32' && Boolean(RUNNER_CONFIG);
+const HOSTED_BROWSER_REQUIRED = 'Scout runs browser automations on its hosted runner.';
 const {spawn, spawnSync} = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -2615,6 +2617,7 @@ function spawnProfileBrowserDirectly(resolved, args, timezone) {
 // lets the automation path append --remote-debugging-port for CDP without
 // exposing it on ordinary launches.
 async function spawnProfile(payload, extraArgs = []) {
+  if (!HOSTED_BROWSER) return {ok: false, error: HOSTED_BROWSER_REQUIRED};
   try {
     return await spawnProfileUnchecked(payload, extraArgs);
   } catch (error) {
@@ -4508,6 +4511,7 @@ async function saveRowsToApp(profileId, request) {
 }
 
 ipcMain.handle('scout:start-automation-run', async (_event, payload) => {
+  if (!HOSTED_BROWSER) return {ok: false, error: HOSTED_BROWSER_REQUIRED};
   try {
     const runId = await automationRunner.start({
       app,
@@ -4742,6 +4746,7 @@ ipcMain.handle('scout:profile-window-open', async (_event, {profileId}) => {
 
 ipcMain.handle('scout:run-lead-search',
     async (event, {jobId, profileId, profileName, cdpUrl, network, query, closeAfter, startUrl, purpose}) => {
+      if (!HOSTED_BROWSER) return {ok: false, error: HOSTED_BROWSER_REQUIRED};
       drivingState.runActive(profileId, 'Lead search');
       let stepNo = 0;
       // Each step, with its screenshot, goes to the renderer, which uploads it
@@ -4786,6 +4791,7 @@ function endRecordingWindow(recordingId) {
 }
 
 ipcMain.handle('scout:recorder-start', async (event, {profileId, cdpUrl, startUrl, closeAfter}) => {
+  if (!HOSTED_BROWSER) return {ok: false, error: HOSTED_BROWSER_REQUIRED};
   try {
     const recording = await recorder.startRecording({
       cdpUrl,
@@ -5295,6 +5301,7 @@ function handleOAuthAuthorize(req, res, parsedUrl) {
 // session, the runner call) has to be identical or the two routes quietly grow
 // different behaviour for the same button.
 async function startTileForEntry(entry, tile, trigger) {
+  if (!HOSTED_BROWSER) throw Object.assign(new Error(HOSTED_BROWSER_REQUIRED), {status: 409});
   // Set when this profile has no value for a required parameter. Refused here,
   // before a session is resolved: the alternative is a run that starts, drives
   // a browser and dies on an unresolved {{vars.x}} in a sentence about

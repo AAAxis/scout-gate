@@ -319,7 +319,7 @@ export function ProfilesTab({
         <h2>No agents yet</h2>
         <p>
           An agent is a separate browser with its own cookies, fingerprint and
-          proxy. Make one and it appears here, ready to launch.
+          proxy. Make one and it appears here.
         </p>
         <div className="tab-empty-actions">
           <button onClick={onNewProfile} type="button">
@@ -595,26 +595,16 @@ export function ProfilesTab({
                           </>
                         ) : (
                           <>
-                            <BusyButton
-                              className="launch"
-                              busy={isPending(`launch-${profile.id}`)}
-                              icon={<Play size={16} />}
-                              onClick={() => void run(`launch-${profile.id}`, () => profiles.launch(profile))}
-                            >
-                              Launch
-                            </BusyButton>
-                            {/* The manual proxy re-check used to be a fifth button
-                              * here. It is now the Proxy check chip itself, which
-                              * is the thing it acts on -- and a row of five
-                              * controls was already one too many (see below). */}
-                            {/* Bare, with the affordance moved into the hover
-                              * plate -- see .row-action in styles.css. This was
-                              * bordered on the argument that a naked glyph beside
-                              * a filled Launch reads as decoration; what settled
-                              * it the other way is that the argument cost three
-                              * outlines in every row of a twenty-five row table,
-                              * and Launch is the only one of the four you came to
-                              * the row for. */}
+                            {native?.canLaunchBrowserProfile && (
+                              <BusyButton
+                                className="launch"
+                                busy={isPending(`launch-${profile.id}`)}
+                                icon={<Play size={16} />}
+                                onClick={() => void run(`launch-${profile.id}`, () => profiles.launch(profile))}
+                              >
+                                Launch
+                              </BusyButton>
+                            )}
                             <button
                               aria-label={`Edit ${profile.name}`}
                               className="icon-button row-action"
