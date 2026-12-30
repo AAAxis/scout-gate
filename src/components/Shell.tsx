@@ -49,8 +49,8 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
   const focusSearch = useRef(false);
   // The box is only there when the rail is open.
   const term = collapsed ? '' : find.trim().toLowerCase();
-  const rail = tabs.filter((tab) => tab.label.toLowerCase().includes(term) &&
-    (tab.id !== 'apps' || figures?.made || activeTab === 'apps'));
+  const rail = tabs.filter((tab) => tab.label.toLowerCase().includes(term));
+  const selectedTab: TabId = activeTab === 'automations' ? 'apps' : activeTab;
   const foundChats = chats.filter((chat) => (chat.title || 'New chat').toLowerCase().includes(term));
 
   // Cmd+K / Ctrl+K, as on the website. Not from under an open dialog.
@@ -141,7 +141,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
           const most = leads ? 999 : 9;
           return (
             <button
-              aria-current={activeTab === tab.id ? 'page' : undefined}
+              aria-current={selectedTab === tab.id ? 'page' : undefined}
               // Unconditional, not `collapsed && …`: .nav-label is hidden with
               // display: none, which takes the label out of the accessibility tree
               // along with it. The title is conditional because a tooltip
@@ -151,7 +151,7 @@ export function Sidebar({activeTab, onTab, onSettings, onSignOut, onCreateWorksp
               // same reasons: a title would not be read out, and collapsed the
               // title is the only thing naming the tab at all.
               aria-label={leads ? `${tab.label}, ${leads} new leads` : added ? `${tab.label}, ${added} added since you last looked` : tab.label}
-              className={activeTab === tab.id ? 'active' : ''}
+              className={selectedTab === tab.id ? 'active' : ''}
               key={tab.id}
               onClick={() => onTab(tab.id)}
               title={collapsed ? tab.label : undefined}

@@ -1,5 +1,5 @@
 import {
-  Monitor, PanelsTopLeft, Puzzle, Sparkles, Workflow,
+  Monitor, PanelsTopLeft, Puzzle, Sparkles,
 } from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 
@@ -8,12 +8,11 @@ export type TabId = 'profiles' | 'automations' |
 
 // The website's menu in the website's order. Team, Hardware and Proxies are in Settings.
 export const tabs: Array<{id: TabId; label: string; icon: LucideIcon}> = [
-  {id: 'automations', label: 'Automations', icon: Workflow},
   // Connected accounts and browser extensions, one page on the website. Gmail
   // and WhatsApp open from it.
   {id: 'integrations', label: 'Extensions', icon: Puzzle},
   {id: 'profiles', label: 'Agents', icon: Monitor},
-  // Shown once New chat has built an app or a landing page (Shell.tsx).
+  // Library always shows apps and existing automations; legacy ID stays routable.
   {id: 'apps', label: 'My Library', icon: PanelsTopLeft},
   // Last, as on the website: the recent chats are listed right under it.
   {id: 'chat', label: 'New chat', icon: Sparkles},
