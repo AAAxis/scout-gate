@@ -49,6 +49,7 @@ export async function list(orgId: string): Promise<DesktopDevice[]> {
       .from('desktop_devices' as never)
       .select('id,name,platform,app_version,ip,last_seen_at,signed_out_at')
       .eq('org_id', orgId)
+      .in('platform', ['macOS', 'Windows', 'Linux'])
       .order('last_seen_at', {ascending: false})
       .limit(20);
   raise(error, 'desktopDevices.list');

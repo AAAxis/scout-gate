@@ -5,6 +5,9 @@ import {setupAction} from './environmentPresentation';
 import {windowsWorkerStatus} from './windowsWorkerStatus';
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 describe('hardware cards', () => {
+  it('lists only desktop execution devices, never iOS or iPadOS client presence', () => {
+    expect(source('../db/desktopDevices.ts')).toContain(".in('platform', ['macOS', 'Windows', 'Linux'])");
+  });
   it('keeps responsive card dimensions uniform and surface buttons legible', () => {
     const css = source('../styles/features/phones.css');
     expect(css).toMatch(/\.hardware-grid\s*\{[^}]*grid-auto-rows: 1fr;[^}]*align-items: stretch/s);
