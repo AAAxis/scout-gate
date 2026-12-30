@@ -513,6 +513,9 @@ type ScoutNative = {
     Promise<{ok: boolean; status: number; body: any}>;
   environmentApi?(payload: {method: 'GET' | 'POST'; token: string; orgId: string}):
     Promise<{ok: boolean; status: number; body: any}>;
+  /** Read only Scout Cloud capability for this signed-in workspace. */
+  cloudExecutionStatus?(payload: {token: string; orgId: string}):
+    Promise<{ok: boolean; status: number; body: unknown}>;
   /** The website's /api/runners/mode: where the workspace's jobs run. */
   runnerApi?(payload: {method?: 'GET' | 'POST'; token: string; body?: unknown}):
     Promise<{ok: boolean; status: number; body: any}>;

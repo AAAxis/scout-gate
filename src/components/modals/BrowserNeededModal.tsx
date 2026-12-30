@@ -21,7 +21,7 @@ export function BrowserNeededModal({agent, state, onDownload, onClose}: {
     <Modal
       className="small-modal"
       onClose={onClose}
-      title={ready ? 'Scout Browser is ready' : 'Download Scout Browser?'}
+      title={ready ? 'Local Scout Browser is ready' : 'Download local Scout Browser?'}
       footer={ready ? <button onClick={onClose}>Done</button> : (
         <>
           <button className="ghost" onClick={onClose}>{busy ? 'Hide' : 'Not now'}</button>
@@ -37,8 +37,8 @@ export function BrowserNeededModal({agent, state, onDownload, onClose}: {
       <p className="modal-detail" role="status">
         {ready ?
           (agent ? `You can open ${agent} now.` : 'Waiting searches start within a minute.') :
-          `${agent ? `${agent} can’t open` : 'A search is waiting'}: this computer doesn’t have Scout Browser, ` +
-          `which agents open in. It downloads once${size}.`}
+          `${agent ? `${agent} can’t open` : 'A search is waiting'}: this computer doesn’t have a local Scout Browser, ` +
+          `which desktop agents open in. It downloads once${size}. Hosted Scout Cloud chat uses its own browser and does not need this download.`}
       </p>
       {status === 'error' && state?.error && <p className="error-detail" role="alert">{state.error}</p>}
     </Modal>

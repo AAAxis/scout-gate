@@ -10,7 +10,7 @@
 import {useEffect, useRef} from 'react';
 import type {ReactNode} from 'react';
 import {
-  Bell, CreditCard, PackageOpen, Palette, SlidersHorizontal, User, Users, Waypoints, X,
+  Bell, Cloud, CreditCard, PackageOpen, Palette, SlidersHorizontal, User, Users, Waypoints, X,
 } from 'lucide-react';
 import * as db from '../db';
 import type {ShareRequest} from '../components/modals/ShareModal';
@@ -22,6 +22,7 @@ import {NotificationsSection} from './sections/NotificationsSection';
 import {AccountSection} from './sections/AccountSection';
 import {AppearanceSection} from './sections/AppearanceSection';
 import {GeneralSection} from './sections/GeneralSection';
+import {ExecutionSection} from './sections/ExecutionSection';
 import {DevicePairing} from './sections/DevicePairing';
 import {PlanUsageSection} from './sections/PlanUsageSection';
 import {TeamSection} from './sections/TeamSection';
@@ -29,7 +30,7 @@ import type {TeamView} from './sections/TeamSection';
 import {UpdatesSection} from './sections/UpdatesSection';
 
 export type SettingsSectionId =
-  'account' | 'plan' | 'team' | 'proxies' | 'appearance' | 'general' | 'notifications' | 'updates';
+  'account' | 'plan' | 'team' | 'proxies' | 'appearance' | 'general' | 'execution' | 'notifications' | 'updates';
 
 type SectionDef = {
   id: SettingsSectionId;
@@ -51,6 +52,7 @@ const SECTIONS: SectionDef[] = [
   // and moved to Automations → Connectors, taking the group with them.
   {id: 'appearance', label: 'Appearance', group: 'App', icon: Palette},
   {id: 'general', label: 'General', group: 'App', icon: SlidersHorizontal},
+  {id: 'execution', label: 'Execution', group: 'App', icon: Cloud},
   {id: 'notifications', label: 'Notifications', group: 'App', icon: Bell},
   {id: 'updates', label: 'Updates', group: 'App', icon: PackageOpen},
 ];
@@ -63,6 +65,7 @@ export type SettingsDialogProps = {
   // Replays the profiles walkthrough. Closes this dialog on the way, so the two
   // are never stacked.
   onOpenIntro: () => void;
+  onOpenChat: () => void;
   // Closes this dialog and lands on the Plans tab, for the same reason.
   onOpenPlans: () => void;
   // This app's own update, whose state App holds for the corner notice too.
@@ -228,6 +231,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 onOpenIntro={props.onOpenIntro}
               />
             )}
+            {active === 'execution' && <ExecutionSection key={`${org.userId}:${org.orgId}`} onOpenChat={props.onOpenChat} />}
             {active === 'notifications' && <NotificationsSection key={`${org.userId}:${org.orgId}`} />}
             {active === 'updates' && (
               <UpdatesSection

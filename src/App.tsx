@@ -546,6 +546,7 @@ export function App() {
           }}
           // Plans have no tab of their own any more: the picker, pricing and
           // checkout live on the website.
+          onOpenChat={() => {setSettingsOpen(false); showChat(null);}}
           onOpenPlans={() => openAccountPage(SITE_LINKS.pricing)}
           onOpenSite={openAccountPage}
           onSectionChange={setSettingsSection}

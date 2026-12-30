@@ -41,6 +41,28 @@ async function environmentApi({method = 'GET', token, orgId}) {
   return siteApi('/api/environments', {method, token, orgId, body: method === 'POST' ? {} : undefined});
 }
 
+// Read only, explicitly hosted OpenClaw. Do not change the selected connection,
+// send a provider credential or accept a caller-controlled URL.
+async function cloudExecutionStatus({token, orgId}) {
+  if (typeof token !== 'string' || !token || typeof orgId !== 'string' ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orgId)) {
+    return {ok: false, status: 400, body: {}};
+  }
+  const result = await siteApi('/api/openclaw/setup', {
+    method: 'GET', token, orgId, connection: 'cloud', redirect: 'error', timeout: 12000,
+  });
+  if (!result.ok) return {ok: false, status: result.status, body: {}};
+  const body = result.body;
+  // Only the public, scoped capability flags leave this process. Old servers may
+  // omit browserAvailable; omission must not be interpreted as availability.
+  return {ok: true, status: result.status, body: {
+    mode: body?.mode === 'cloud' ? 'cloud' : null,
+    state: ['choose', 'deploy', 'resume', 'starting', 'configure', 'paused', 'ready', 'member', 'unavailable'].includes(body?.state) ? body.state : 'unavailable',
+    cloudIncluded: body?.cloudIncluded === true,
+    ...(typeof body?.browserAvailable === 'boolean' ? {browserAvailable: body.browserAvailable} : {}),
+  }};
+}
+
 // "Create with AI" on Automations: a description in, steps out. A hard request
 // can take the site two or three tries.
 async function createAutomation({token, text}) {
@@ -119,7 +141,7 @@ async function saveToApp(who, request) {
   return out.body;
 }
 
-async function siteApi(route, {method, token, body, orgId, agentId, redirect = 'follow', timeout = 90000}) {
+async function siteApi(route, {method, token, body, orgId, agentId, connection, redirect = 'follow', timeout = 90000}) {
   try {
     const res = await fetch(`${SITE}${route}`, {
       method,
@@ -129,6 +151,7 @@ async function siteApi(route, {method, token, body, orgId, agentId, redirect = '
         'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json',
         ...(orgId ? {'x-scout-org': orgId} : {}),
         ...(agentId ? {'x-scout-agent': agentId} : {}),
+        ...(connection ? {'x-scout-connection': connection} : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeout),
@@ -223,4 +246,4 @@ function closeAll() {
   for (const id of [...tunnels.keys()]) closeTunnel(id);
 }
 
-module.exports = {metaApi, editAutomation, environmentApi, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};
+module.exports = {metaApi, editAutomation, environmentApi, cloudExecutionStatus, appsApi, saveToApp, phoneView, phonesApi, runnerApi, createAutomation, deleteChat, openTunnel, closeTunnel, openTunnels, closeAll};

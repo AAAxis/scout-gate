@@ -4898,6 +4898,11 @@ ipcMain.handle('scout:environment-api', (event, payload) => {
       event.senderFrame !== mainWindow.webContents.mainFrame) return {ok: false, status: 403, body: {}};
   return phones.environmentApi(payload || {});
 });
+ipcMain.handle('scout:cloud-execution-status', (event, payload) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== mainWindow.webContents.mainFrame) return {ok: false, status: 403, body: {}};
+  return phones.cloudExecutionStatus(payload || {});
+});
 ipcMain.handle('scout:runner-api', async (_event, payload) => phones.runnerApi(payload || {}));
 ipcMain.handle('scout:meta-api', (event, payload) => {
   if (!mainWindow || event.sender !== mainWindow.webContents ||

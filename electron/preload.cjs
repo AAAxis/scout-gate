@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('scoutNative', {
   phonesApi: (payload) => ipcRenderer.invoke('scout:phones-api', payload),
   environmentApi: (payload) => ipcRenderer.invoke('scout:environment-api', payload),
   runnerApi: (payload) => ipcRenderer.invoke('scout:runner-api', payload),
+  cloudExecutionStatus: (payload) => ipcRenderer.invoke('scout:cloud-execution-status', payload),
   appsApi: (payload) => ipcRenderer.invoke('scout:apps-api', payload),
   metaApi: (payload) => ipcRenderer.invoke('scout:meta-api', payload),
   editAutomationWithAi: (payload) => ipcRenderer.invoke('scout:automation-edit-ai', payload),
